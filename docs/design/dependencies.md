@@ -67,7 +67,7 @@ Vendored front-end libraries (if any) are listed by the UI job with their licenc
 | playwright | 1.65.3 | Apache-2.0 | headless UI test (J8) | browsers are downloaded by `python -m playwright install chromium` (Chromium: BSD-3-Clause and others) |
 | anthropic | 2.17.0 | Apache-2.0 | optional datasheet LLM layer (only with `ANTHROPIC_API_KEY`) | never produces numbers by itself |
 | joblib | 1.6.0 | BSD-3-Clause | PyPEEC dependency | |
-| pypeec | 5.8.0 | MPL-2.0 | optional PEEC cross-check | installed `--no-deps` with scilogger 1.2.5 (BSD-2-Clause) and scisave 1.6.0 (BSD-2-Clause): its viewer stack (PySide6 LGPL-3.0, VTK BSD-3-Clause, pyvista MIT, rasterio BSD-3-Clause; about 1 GB) is not needed for solving and is left out |
+| pypeec | 5.8.0 | MPL-2.0 | optional PEEC cross-check | installed `--no-deps` from the pinned `scripts/requirements-crosscheck.txt` together with scilogger 1.2.5 (BSD-2-Clause), scisave 1.6.0 (BSD-2-Clause), jsonschema 4.26.0 (MIT), jsonschema-specifications 2025.9.1 (MIT), referencing 0.37.0 (MIT), rpds-py 2026.9.1 (MIT), attrs 26.1.0 (MIT) msgpack 1.2.4 (Apache-2.0) and joblib 1.6.0 (BSD-3-Clause): its viewer stack (PySide6 LGPL-3.0, VTK BSD-3-Clause, pyvista MIT, rasterio BSD-3-Clause; about 1 GB) is not needed for meshing and solving and is left out |
 
 ## External, never bundled
 
@@ -83,3 +83,19 @@ Vendored front-end libraries (if any) are listed by the UI job with their licenc
 `pyproject.toml`). DOLFINx is not on pip, so `--refine` (tier 2) then stops with a clear
 "tier 2 needs FEniCSx/DOLFINx ... create the conda environment" message
 (`pcb_em_sim.errors.FeatureUnavailable`); `pcb-em-sim doctor` shows which tiers are available.
+
+## PyPEEC cross-check install (optional)
+
+pypeec 5.8.0 declares its Qt/VTK viewer as hard dependencies, and a pip extra cannot say
+`--no-deps`. The lean install, verbatim from the repository root in either environment:
+
+```
+python -m pip install --no-deps -r scripts/requirements-crosscheck.txt
+```
+
+`scripts/requirements-crosscheck.txt` pins pypeec and every runtime dependency that the conda
+environment or the `core` extra does not already provide. The `crosscheck` extra in
+`pyproject.toml` pins the same dependencies except pypeec itself
+(`pip install -e ".[core,crosscheck]"` followed by `pip install --no-deps pypeec==5.8.0`).
+Checked on 2026-12-06: `pypeec.run_mesher_data` and `pypeec.run_solver_data` (all of pypeec except the viewer) import without the
+viewer stack; only `run_viewer_*` / `run_plotter_*` need it.

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..errors import InputFileError
 from .model import Board
-from .stackup import apply_user_stackup, complete_stackup
+from .stackup import apply_user_stackup, complete_stackup, flag_cad_default_stackup
 
 GERBER_EXT = {".gbr", ".ger", ".gtl", ".gbl", ".gto", ".gbo", ".gts", ".gbs", ".gtp", ".gbp", ".gm1", ".gko",
               ".gml", ".gbrjob", ".drl", ".xln", ".exc", ".txt", ".nc", ".cmp", ".sol", ".art", ".pho"}
@@ -87,6 +87,7 @@ def load_board(path: str | Path, stackup: str | Path | None = None, workdir: str
     if stackup is not None:
         apply_user_stackup(board, stackup)
     complete_stackup(board, board.meta.get("stackup_reason", "the input has no stackup data"))
+    flag_cad_default_stackup(board)
     board.invalidate()
     return board
 

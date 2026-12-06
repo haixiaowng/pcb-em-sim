@@ -123,3 +123,61 @@ def test_tier2_unavailable_message(monkeypatch):
     monkeypatch.setitem(sys.modules, "dolfinx", None)
     with pytest.raises(FeatureUnavailable, match="DOLFINx"):
         env.import_dolfinx()
+
+
+ESP32_PCB = ROOT / "examples/boards/esp32-poe-m1/ESP32-PoE_Rev_M1.kicad_pcb"
+
+
+def _cad_default(b):
+    return [a for a in b.assumptions if a.category == "cad_default"]
+
+
+@pytest.mark.parametrize("path", [ESP32_PCB, FIX / "esp32-poe-m1_ipc2581.zip", FIX / "mppt-2420-hc_ipc2581.zip"])
+def test_kicad_default_stackup_flagged(path):
+    """KiCad writes its default stackup (εr 4.5, tan δ 0.02, 3 x 0.48 mm) into the board and its exports:
+    values stay tagged 'file' but are listed as low-confidence assumptions with a warning."""
+    b = load_board(path)
+    diel = [L for L in b.stackup if L.type == "dielectric"]
+    assert all(L.sources["er"] == "file" and L.er == pytest.approx(4.5) for L in diel)
+    flagged = {a.field.split("[")[0] for a in _cad_default(b)}
+    assert flagged == {"er", "loss_tangent", "dielectric_thickness"}
+    assert len(_cad_default(b)) == 3 * len(diel)
+    assert any("KiCad's built-in default" in w for w in b.warnings)
+    assert board_summary(b)["stackup_confidence"] == "cad_default"
+
+
+def test_gbrjob_default_thicknesses_flagged():
+    b = load_board(FIX / "mppt-2420-hc_gerbers.zip")
+    fields = {a.field.split("[")[0] for a in _cad_default(b)}
+    assert fields == {"dielectric_thickness"}  # the job file carries no εr: that one is a plain default
+    w = next(w for w in b.warnings if "KiCad's built-in default" in w)
+    assert "εr 4.5" not in w
+
+
+def test_designer_stackup_not_flagged(tmp_path):
+    text = ESP32_PCB.read_text(encoding="utf-8").replace("(epsilon_r 4.5)", "(epsilon_r 4.3)", 1)
+    p = tmp_path / "edited.kicad_pcb"
+    p.write_text(text, encoding="utf-8")
+    b = load_board(p)
+    assert not _cad_default(b)
+    assert board_summary(b)["stackup_confidence"] == "file"
+
+
+def test_user_stackup_clears_cad_default(tmp_path):
+    y = tmp_path / "stackup.yaml"
+    y.write_text("layers:\n" + "".join(
+        f"  - {{name: {n}, type: copper, thickness_m: 35e-6}}\n" + (
+            f"  - {{name: d{i}, type: dielectric, thickness_m: 0.2e-3, er: 4.2, loss_tangent: 0.015}}\n" if i < 3 else "")
+        for i, n in enumerate(["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"])))
+    b = load_board(ESP32_PCB, stackup=y)
+    assert not _cad_default(b)
+    assert board_summary(b)["stackup_confidence"] == "user"
+
+
+def test_odbpp_without_stackup_values_warns():
+    b = load_board(FIX / "esp32-poe-m1_odb.tgz")
+    assert any("ODB++ job carries no stackup values" in w for w in b.warnings)
+    diel = [L for L in b.stackup if L.type == "dielectric"]
+    assert len(diel) == 3 and all(L.sources["er"] == "default" for L in diel)
+    assert not _cad_default(b)
+    assert board_summary(b)["stackup_confidence"] == "default"

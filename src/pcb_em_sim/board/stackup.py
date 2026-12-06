@@ -109,6 +109,78 @@ def complete_stackup(board: Board, reason: str = _REASON_NO_STACKUP) -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# CAD-tool default stackups
+# ---------------------------------------------------------------------------------------------
+KICAD_DEFAULT_ER = 4.5
+KICAD_DEFAULT_TAN_D = 0.02
+KICAD_DEFAULT_COPPER_M = 35e-6
+KICAD_DEFAULT_MASK_M = 10e-6
+_TOL_M = 1e-6
+
+
+def is_kicad_generated(board: Board) -> bool:
+    gen = f"{board.source.format} {board.source.generator}".lower()
+    return "kicad" in gen or "pcbnew" in gen
+
+
+def flag_cad_default_stackup(board: Board) -> bool:
+    """Flag a stackup that was read from the file but is exactly KiCad's built-in default.
+
+    KiCad writes its default stackup (εr 4.5, tan δ 0.02, 35 µm copper, the board thickness minus
+    copper and 10 µm masks split equally over the dielectrics) into every export (.kicad_pcb
+    stackup block, IPC-2581, .gbrjob) even when the designer never edited it. Those values stay
+    tagged ``file`` but each one is listed as a low-confidence assumption (category ``cad_default``)
+    and a warning is added, so the user knows to confirm them with a ``stackup.yaml``.
+    Returns True when the stackup was flagged.
+    """
+    if not is_kicad_generated(board):
+        return False
+    diel = [L for L in board.stackup if L.type == "dielectric"]
+    copper = [L for L in board.stackup if L.type == "copper"]
+    if not diel or not copper:
+        return False
+    file_vals = []  # (field, value, unit) read from the file
+    for L in diel:
+        th_src = L.sources.get("thickness_m", L.source)
+        if th_src != SOURCE_FILE or L.thickness_m is None:
+            return False  # no file thicknesses: nothing to judge (or the user / defaults already rule)
+        file_vals.append((f"dielectric_thickness[{L.name}]", L.thickness_m, "m"))
+        if L.sources.get("er") == SOURCE_FILE:
+            if L.er is None or abs(L.er - KICAD_DEFAULT_ER) > 1e-9:
+                return False
+            file_vals.append((f"er[{L.name}]", L.er, ""))
+        if L.sources.get("loss_tangent") == SOURCE_FILE:
+            if L.loss_tangent is None or abs(L.loss_tangent - KICAD_DEFAULT_TAN_D) > 1e-9:
+                return False
+            file_vals.append((f"loss_tangent[{L.name}]", L.loss_tangent, ""))
+    if any(L.sources.get(k) == SOURCE_USER for L in diel + copper for k in ("thickness_m", "er", "loss_tangent")):
+        return False  # the user has (partly) specified the stackup: trust the mix
+    if any(L.thickness_m is None or abs(L.thickness_m - KICAD_DEFAULT_COPPER_M) > _TOL_M for L in copper):
+        return False
+    th = [L.thickness_m for L in diel]
+    if max(th) - min(th) > _TOL_M:
+        return False
+    total = board.thickness_m
+    if total:
+        masks = sum(L.thickness_m or KICAD_DEFAULT_MASK_M for L in board.stackup if L.type == "mask") or 2 * KICAD_DEFAULT_MASK_M
+        split = (total - sum(L.thickness_m for L in copper) - masks) / len(diel)
+        if abs(split - th[0]) > _TOL_M:
+            return False
+    what = ", ".join([*(["εr 4.5"] if any(f.startswith("er[") for f, _, _ in file_vals) else []),
+                      *(["tan δ 0.02"] if any(f.startswith("loss_tangent[") for f, _, _ in file_vals) else []),
+                      "35 µm copper", "dielectrics split equally"])
+    reason = (f"read from the file, but the file's stackup equals KiCad's built-in default ({what}); it is "
+              "probably the CAD tool's default, not designer data - confirm with a stackup.yaml")
+    for f, v, u in file_vals:
+        board.assume(f, v, u, reason, category="cad_default")
+    board.warn(f"stackup values in the file are KiCad's built-in default ({what}), not necessarily the designer's: "
+               "they are used as read but listed as low-confidence assumptions; give the fabricator's stackup "
+               "with --stackup stackup.yaml")
+    board.meta["stackup_confidence"] = "cad_default"
+    return True
+
+
+# ---------------------------------------------------------------------------------------------
 # .gbrjob (Gerber job file, JSON)
 # ---------------------------------------------------------------------------------------------
 def _num(d: dict, *keys: str) -> float | None:

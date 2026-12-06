@@ -45,8 +45,8 @@ body{font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,
 h1{font-size:22px;margin:0 0 4px} h2{font-size:18px;margin:28px 0 8px} .meta{color:#5b636b;margin-bottom:18px}
 table{border-collapse:collapse;background:#fff;margin:8px 0 14px;font-variant-numeric:tabular-nums;font-size:12.5px}
 th,td{border:1px solid #d9dde1;padding:3px 6px;text-align:right;white-space:nowrap} th{background:#eef1f4;text-align:center;white-space:normal;vertical-align:bottom}
-td.w{white-space:normal;max-width:150px}
-td.l{text-align:left} .ok{color:#1a7f37;font-weight:600} .bad{color:#b42318;font-weight:600} .def{background:#fff4d6}
+td.w{white-space:normal;max-width:130px} td.r{white-space:normal;text-align:left;min-width:420px}
+td.l{text-align:left} .ok{color:#1a7f37;font-weight:600} .bad{color:#b42318;font-weight:600} .def{background:#fff4d6} .cad{background:#eef4ff}
 img{max-width:100%;border:1px solid #d9dde1;background:#fff} .note{color:#5b636b;font-size:13px;max-width:1100px}
 figure{margin:10px 0 24px} figcaption{color:#5b636b;font-size:13px}
 """
@@ -59,18 +59,23 @@ def _row(label, b, ref, t):
     diffs = [100 * (a - r) / r for a, r in zip(areas, rareas)]
     worst = max(abs(d) for d in diffs) if diffs else float("nan")
     x0, y0, x1, y1 = b.bbox()
-    n_def = sum(1 for a in b.assumptions)
+    n_def = sum(1 for a in b.assumptions if a.category != "cad_default")
+    n_cad = sum(1 for a in b.assumptions if a.category == "cad_default")
     er = sorted({L.er for L in b.stackup if L.type == "dielectric"})
     er_src = sorted({L.sources.get("er", L.source) for L in b.stackup if L.type == "dielectric"})
     s.append(f"<td class=l>{html.escape(label)}</td><td class=l>{b.source.format} {html.escape(b.source.format_version)}</td>")
     s.append(f"<td>{len(b.copper_layers)}</td><td class='l w'>{html.escape(', '.join(b.copper_layer_names))}</td>")
     s.append(f"<td>{(x1 - x0) * 1e3:.2f} x {(y1 - y0) * 1e3:.2f}</td><td>{(b.thickness_m or 0) * 1e3:.3f}</td>")
     s.append(f"<td>{len(b.nets) if b.has_nets else '(none)'}</td><td>{len(b.footprints)}</td><td>{len(b.vias)}</td>")
-    s.append("<td>" + " / ".join(f"{a * 1e6:.1f}" for a in areas) + "</td>")
+    s.append("<td class=w>" + " / ".join(f"{a * 1e6:.1f}" for a in areas) + "</td>")
     cls = "ok" if worst <= 1.0 else "bad"
     s.append(f"<td class={cls}>{worst:.3f} %</td>")
-    s.append(f"<td class={'def' if 'default' in er_src else ''}>{', '.join(f'{e:g}' for e in er)} ({', '.join(er_src)})</td>")
-    s.append(f"<td>{n_def}</td><td>{t:.2f}</td>")
+    cad = b.meta.get("stackup_confidence") == "cad_default"
+    cad_er = cad and any(a.category == "cad_default" and a.field.startswith("er[") for a in b.assumptions)
+    src_txt = "KiCad default" if cad_er else ", ".join(er_src)
+    cls_er = "def" if "default" in er_src else ("cad" if cad_er else "")
+    s.append(f"<td class='{cls_er} w'>{', '.join(f'{e:g}' for e in er)} ({src_txt})</td>")
+    s.append(f"<td>{n_def}{f' + {n_cad} CAD default' if n_cad else ''}</td><td>{t:.2f}</td>")
     return "<tr>" + "".join(s) + "</tr>"
 
 
@@ -88,7 +93,9 @@ def main() -> None:
              "input (report defaults, listed as assumptions). Gerber, ODB++ and IPC-2581 fixtures were exported with "
              "KiCad 9.0.9 (tests/fixtures/README.md). The remaining 0.02-0.06 % difference is copper text "
              "(e.g. the '70µm' label on the MPPT top layer), which the exported formats contain and the KiCad importer "
-             "skips with a warning.</p>"]
+             "skips with a warning. Blue cells: values read from the file that equal KiCad's built-in default stackup "
+             "(εr 4.5, tan δ 0.02, equal dielectric split); KiCad writes it whether or not the designer set it, so they "
+             "are counted as low-confidence 'CAD default' assumptions. KiCad's ODB++ export carries no stackup values at all.</p>"]
     for key, spec in BOARDS.items():
         t0 = time.perf_counter()
         ref = load_board(spec["reference"])
@@ -105,15 +112,15 @@ def main() -> None:
         parts.append(f"<h2>{html.escape(spec['title'])}</h2>")
         parts.append("<table><tr><th>input</th><th>format</th><th>Cu layers</th><th>names (top to bottom)</th>"
                      "<th>size (mm)</th><th>thick&shy;ness (mm)</th><th>nets</th><th>foot&shy;prints</th><th>vias</th>"
-                     "<th>copper area per layer (mm&sup2;)</th><th>max area diff vs KiCad</th><th>&epsilon;r (source)</th>"
+                     "<th>copper area per layer (mm&sup2;, top to bottom)</th><th>max area diff vs KiCad</th><th>&epsilon;r (source)</th>"
                      "<th>assump&shy;tions</th><th>import (s)</th></tr>" + "".join(rows) + "</table>")
         parts.append(f"<figure><img src='import/{img.name}' alt='{key} copper layers'><figcaption>{html.escape(ref.name)}: "
                      "copper per layer coloured by net (KiCad import), drilled holes black, board outline grey, "
                      "reference designators on the outer layers. Coordinates in mm, KiCad frame (y down).</figcaption></figure>")
         if ref.assumptions:
             parts.append("<table><tr><th>assumption (KiCad import)</th><th>value</th><th>unit</th><th>reason</th></tr>" +
-                         "".join(f"<tr class=def><td class=l>{html.escape(a.field)}</td><td>{a.value:.4g}</td>"
-                                 f"<td>{html.escape(a.unit)}</td><td class=l>{html.escape(a.reason)}</td></tr>"
+                         "".join(f"<tr class={'cad' if a.category == 'cad_default' else 'def'}><td class=l>{html.escape(a.field)}</td><td>{a.value:.4g}</td>"
+                                 f"<td>{html.escape(a.unit)}</td><td class=r>{html.escape(a.reason)}</td></tr>"
                                  for a in ref.assumptions) + "</table>")
     parts.append("</body></html>")
     page = "\n".join(parts)

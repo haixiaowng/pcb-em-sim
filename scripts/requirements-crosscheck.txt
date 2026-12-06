@@ -1,0 +1,21 @@
+# Optional PEEC cross-check (pypeec), lean install without its viewer stack
+# (PySide6 / VTK / pyvista / rasterio, about 1 GB, LGPL-3.0 Qt; only needed for pypeec's viewer).
+# The mesher and solver modules (pypeec.run_mesher_data / run_solver_data) import without them.
+#
+# Install VERBATIM from the repository root with --no-deps (every runtime dependency is pinned
+# below; numpy, scipy, matplotlib, shapely, Pillow and PyYAML come from environment.yml or
+# the "core" extra):
+#
+#   python -m pip install --no-deps -r scripts/requirements-crosscheck.txt
+#
+# Versions = the ones tested in the reference environment (environment.yml, 2026-12-06).
+pypeec==5.8.0
+scilogger==1.2.5
+scisave==1.6.0
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+referencing==0.37.0
+rpds-py==2026.9.1
+attrs==26.1.0
+msgpack==1.2.4
+joblib==1.6.0

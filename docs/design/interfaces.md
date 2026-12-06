@@ -49,7 +49,9 @@ canonical `F.Cu` of a layer the designer named `Top`), `board_area_m2` (area of 
 `stackup[].copper_weight_oz` (copper layers, derived from the thickness), `stackup[].subtype` (`core`, `prepreg`, ...),
 `stackup[].sources` (per value: `{"thickness_m": "file", "er": "default", ...}`; `stackup[].source` is the weakest of them),
 `has_nets` (false for Gerbers without X2 net attributes), `n_pads`, `n_arcs`, `n_holes {plated, non_plated}`,
-`import_time_s`, and `assumptions[].category` (`stackup` here). Copper areas exclude drilled holes for every format.
+`import_time_s`, `stackup_confidence` (`user`, `file`, `cad_default`, `partial` = file values plus report defaults,
+`default` = no stackup values in the input), and `assumptions[].category` (`stackup` for report defaults, `cad_default`
+for values read from the file that equal the CAD tool's built-in default). Copper areas exclude drilled holes for every format.
 Option `--preview PNG` writes a matplotlib picture of every copper layer.
 
 Import rules worth knowing (J2):
@@ -64,6 +66,14 @@ Import rules worth knowing (J2):
   `<Stackup>`/`<Spec>`, ODB++ layer `attrlist`) > report defaults (FR-4 εr 4.4, tan δ 0.02, 1.6 mm, 35 µm copper; dielectric
   thickness = (board thickness - copper) split equally). Each default is an `assumptions` entry (`board_thickness`,
   `copper_thickness[<layer>]`, `dielectric_thickness[<layer>]`, `er[<layer>]`, `loss_tangent[<layer>]`).
+- KiCad writes its built-in default stackup (εr 4.5, tan δ 0.02, 35 µm copper, board thickness minus copper and 10 µm
+  masks split equally) into the board and every export, whether or not the designer set it. When a KiCad-generated
+  input's stackup equals that default exactly, its values keep source `file` but each one is also listed as an
+  assumption with category `cad_default` (same field names as above), a warning is added and `stackup_confidence` is
+  `cad_default`. A `stackup.yaml` that sets the values removes those assumptions.
+- ODB++: KiCad 9 writes no stackup values (empty `attrlist` files, no `matrix/stackup.xml`); the layer order and the
+  core/prepreg rows come from `matrix/matrix`, the values are report defaults, and a warning says so.
+  `matrix/stackup.xml` is not read.
 
 ### Render geometry (`--geometry`, run folder `geometry.json`, `schema: "pcbem.geometry/1"`)
 

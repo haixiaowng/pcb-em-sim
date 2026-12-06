@@ -5,7 +5,7 @@
 #   ~/opt/bin/micromamba create -y -p ~/opt/envs/pcbem -f environment.yml
 #   ~/opt/envs/pcbem/bin/python -m pip install --no-deps -e .
 #   # optional PyPEEC cross-check without its Qt/VTK viewer stack (see docs/design/dependencies.md):
-#   ~/opt/envs/pcbem/bin/python -m pip install --no-deps pypeec==5.8.0 scilogger==1.2.5 scisave==1.6.0
+#   ~/opt/envs/pcbem/bin/python -m pip install --no-deps -r scripts/requirements-crosscheck.txt
 #
 # Licences of every dependency: docs/design/dependencies.md.
 name: pcbem

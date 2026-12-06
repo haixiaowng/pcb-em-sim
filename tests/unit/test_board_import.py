@@ -139,7 +139,8 @@ def test_esp_stackup_from_file(esp):
     assert len(d) == 3
     for L in d:
         assert L.source == "file" and L.er == 4.5 and L.thickness_m == pytest.approx(0.48e-3) and L.loss_tangent == 0.02
-    assert not [a for a in esp.assumptions if a.field.startswith("er[")]
+    # read from the file (no report default), but flagged as KiCad's built-in default stackup
+    assert all(a.category == "cad_default" for a in esp.assumptions if a.field.startswith("er["))
 
 
 def test_per_net_union_matches_layer_area(esp):

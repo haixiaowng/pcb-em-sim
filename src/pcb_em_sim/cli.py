@@ -40,7 +40,8 @@ def print_board_summary(s: dict, out=sys.stdout) -> None:
           f" [{s.get('thickness_source')}]", file=out)
     print(f"Counts   {s['n_copper_layers']} copper layers, {s['n_nets']} nets, {s['n_footprints']} footprints, "
           f"{s['n_pads']} pads, {s['n_vias']} vias, {s['n_tracks']} tracks, {s['n_zones']} zones", file=out)
-    print("Stackup (top -> bottom):", file=out)
+    conf = s.get("stackup_confidence")
+    print("Stackup (top -> bottom)" + (f", confidence: {conf}" if conf else "") + ":", file=out)
     print(f"  {'layer':<16} {'type':<10} {'thickness':>11} {'er':>6} {'tan d':>7}  {'material':<10} source", file=out)
     area = {L["name"]: L["copper_area_m2"] for L in s["copper_layers"]}
     for L in s["stackup"]:
@@ -54,7 +55,10 @@ def print_board_summary(s: dict, out=sys.stdout) -> None:
     if s["assumptions"]:
         print(f"Assumptions ({len(s['assumptions'])}, * = default value not read from the input):", file=out)
         for a in s["assumptions"]:
-            print(f"  - {a['field']} = {a['value']} {a.get('unit') or ''}: {a['reason']}", file=out)
+            tag = " [CAD default]" if a.get("category") == "cad_default" else ""
+            print(f"  - {a['field']} = {a['value']:.6g} {a.get('unit') or ''}{tag}: {a['reason']}"
+                  if isinstance(a["value"], float) else
+                  f"  - {a['field']} = {a['value']} {a.get('unit') or ''}{tag}: {a['reason']}", file=out)
     for wmsg in s["warnings"]:
         print(f"Warning: {wmsg}", file=out)
 

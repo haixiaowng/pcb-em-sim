@@ -4,7 +4,14 @@ Read: ``matrix/matrix`` (layer order and types), ``steps/<step>/layers/<layer>/f
 lines, arcs, surfaces with polarity; standard and user symbols), ``steps/<step>/profile`` (outline),
 drill layers (+ ``tools``), ``steps/<step>/eda/data`` (nets: ``NET`` / ``SNT`` / ``FID`` records,
 vias), ``comp_+_top`` / ``comp_+_bot`` ``components`` (reference designators, values, pins), and the
-optional stackup data (layer ``attrlist`` values and ``stackup.xml`` where an exporter writes them).
+optional stackup values in the board layers' ``attrlist`` files (thickness, dielectric constant, loss
+tangent; several common attribute spellings). The layer order and the dielectric rows (core/prepreg)
+always come from ``matrix/matrix``.
+
+``matrix/stackup.xml`` (the optional ODB++ 8 stackup file) is not read: no exporter available to us
+writes it (KiCad 9.0.9 writes neither it nor any stackup attributes - every ``attrlist`` is empty), so
+its schema cannot be verified here. Without values a warning says so and the report defaults are used
+and flagged as assumptions.
 
 ODB++ is y-up with clockwise angles; the model is KiCad's y-down frame with counter-clockwise
 angles, so ``y_model = -y_odb`` and ``rotation_model = -rotation_odb``.
@@ -419,6 +426,11 @@ def _read(root: Path, orig: Path) -> Board:
         apply_file_stackup(board, st, None, "ODB++ matrix")
     board.meta["stackup_reason"] = ("ODB++ job without stackup thickness/permittivity data" if not have_vals
                                     else "ODB++ stackup incomplete")
+    if not have_vals:
+        extra = " (matrix/stackup.xml is present but not read)" if (root / "matrix" / "stackup.xml").exists() else ""
+        board.warn(f"ODB++ job carries no stackup values (layer attrlists have no thickness, permittivity or loss "
+                   f"tangent){extra}: the layer order is used, values are report defaults; give the real stackup "
+                   f"with --stackup stackup.yaml")
 
     # ---- copper features ---------------------------------------------------------------------
     feats: dict[str, _Features] = {}

@@ -43,6 +43,7 @@ def board_summary(board: Board) -> dict[str, Any]:
         "thickness_m": board.thickness_m,
         "thickness_source": board.thickness_source,
         "stackup": [L.to_dict() for L in board.stackup],
+        "stackup_confidence": _stackup_confidence(board),
         "has_nets": board.has_nets,
         "n_nets": len(board.nets),
         "nets": sorted(board.nets),
@@ -60,6 +61,20 @@ def board_summary(board: Board) -> dict[str, Any]:
         "assumptions": [a.to_dict() for a in board.assumptions],
         "warnings": list(board.warnings),
     }
+
+
+def _stackup_confidence(board: Board) -> str:
+    """``user`` (stackup.yaml involved), ``cad_default`` (file values equal to the CAD tool's built-in
+    default), ``file``, ``partial`` (file plus report defaults) or ``default`` (no stackup values in the input)."""
+    if board.meta.get("stackup_confidence"):
+        return board.meta["stackup_confidence"]
+    srcs = {v for L in board.stackup if L.type in ("copper", "dielectric")
+            for k, v in L.sources.items() if k in ("thickness_m", "er", "loss_tangent")}
+    if "user" in srcs:
+        return "user"
+    if "file" in srcs:
+        return "partial" if "default" in srcs else "file"
+    return "default"
 
 
 def _r(v: float) -> float:
