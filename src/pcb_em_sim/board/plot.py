@@ -48,13 +48,18 @@ def plot_board(board: Board, out: str | Path, layers: list[str] | None = None, d
     cmap = plt.get_cmap("tab20")
     outline = board.outline_polygon()
     hl = set(highlight_nets or [])
+    if board.has_nets:
+        layer_nets = board.net_geometry
+    else:  # no netlist: colour by synthetic (connectivity) nets
+        from .islands import island_nets
+        layer_nets = island_nets(board).layer_nets
     for ax, name in zip(axes.flat, names):
         ax.set_facecolor("#1d2125")
         if not outline.is_empty:
             p = _patches(outline, facecolor="#2b3a2f", edgecolor="#d8d8d8", lw=0.8, zorder=0)
             if p is not None:
                 ax.add_patch(p)
-        for net, g in sorted(board.net_geometry(name).items()):
+        for net, g in sorted(layer_nets(name).items()):
             if g.is_empty:
                 continue
             col = "#b87333" if not net else cmap((sum(map(ord, net)) * 7) % 20)
@@ -83,8 +88,12 @@ def plot_board(board: Board, out: str | Path, layers: list[str] | None = None, d
         ax.set_ylabel("y (mm)", fontsize=8)
     for ax in list(axes.flat)[len(names):]:
         ax.axis("off")
-    fig.suptitle(f"{board.name} ({board.source.format}) - {len(names)} copper layers, {len(board.nets)} nets",
-                 fontsize=10)
+    if board.has_nets:
+        nets_txt = f"{len(board.nets)} nets"
+    else:
+        from .islands import island_nets
+        nets_txt = f"no netlist: {len(island_nets(board).members)} synthetic nets from copper connectivity"
+    fig.suptitle(f"{board.name} ({board.source.format}) - {len(names)} copper layers, {nets_txt}", fontsize=10)
     fig.tight_layout()
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)

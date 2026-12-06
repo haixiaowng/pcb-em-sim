@@ -100,8 +100,18 @@ repeated at the end).
   "holes": [ {"x", "y", "d", "plated": bool, "end": [x, y] | null} ],      # end = slot end point
   "footprints": [ {"ref", "value", "x", "y", "rotation_deg", "side", "lib_id",
                    "bbox": [x0, y0, x1, y1] | null, "courtyard": [[[x, y], ...], ...], "pads": [numbers]} ],
-  "nets": [names], "has_nets": bool }
+  "nets": [names], "has_nets": bool,
+  "nets_synthetic": bool, "islands": {synthetic net: [island ids]} (only when nets_synthetic) }
 ```
+**Boards without a netlist** (Gerbers without X2 `.N` attributes, `has_nets: false`): every copper island gets a stable
+id `island:L<layer 1..n>:<k>` (islands numbered by bounding-box lower edge, then left edge) and islands joined through a
+via (its pad layers) or a plated hole / through-hole pad (every layer) form one synthetic net `~net<k>`. Then
+`nets_synthetic` is true, `nets` lists the synthetic names, each `layers[].nets[]` entry is one island
+(`{"net": "~net7", "island": "island:L2:31", "area_m2", ...}`; several entries may share a net) and `vias[].net` is the
+via's synthetic net. Connections made only through components (resistors, 0 Ω links) are not visible. On both example
+boards the synthetic nets reproduce the X2 netlist exactly (no mixed, no split nets). The board summary then carries
+`synthetic_nets: {"n_islands", "n_nets", "method"}`. `pcb_em_sim.board.islands.island_nets(board)` gives the same data
+in Python (`layer_nets(layer)` -> `{net: geometry}`) for the J3 DC solver.
 The per-net polygons of a layer tile that layer's copper (their union is the layer's copper); a UI highlights a net by
 drawing its polygons on every layer, plus its pads and vias.
 

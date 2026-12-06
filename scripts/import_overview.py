@@ -48,7 +48,7 @@ th,td{border:1px solid #d9dde1;padding:3px 6px;text-align:right;white-space:nowr
 td.w{white-space:normal;max-width:130px} td.r{white-space:normal;text-align:left;min-width:420px}
 td.l{text-align:left} .ok{color:#1a7f37;font-weight:600} .bad{color:#b42318;font-weight:600} .def{background:#fff4d6} .cad{background:#eef4ff}
 img{max-width:100%;border:1px solid #d9dde1;background:#fff} .note{color:#5b636b;font-size:13px;max-width:1100px}
-figure{margin:10px 0 24px} figcaption{color:#5b636b;font-size:13px}
+figure{margin:10px 0 24px} h3{font-size:15px;margin:18px 0 6px} .warns{max-width:1100px;font-size:13px} details{margin:2px 0} details ul{margin:4px 0 8px;color:#3d444b} figcaption{color:#5b636b;font-size:13px}
 """
 
 
@@ -121,9 +121,14 @@ def main() -> None:
         tref = time.perf_counter() - t0
         rows = [_row("KiCad (reference)", ref, ref, tref)]
         notes = []
+        warn_lists = [("KiCad (reference)", ref.warnings)]
+        nonet = None
         for label, p in spec["others"]:
             t0 = time.perf_counter()
             b = load_board(p)
+            warn_lists.append((label, b.warnings))
+            if not b.has_nets and nonet is None:
+                nonet = (label, b)
             _ = [b.copper_area(n) for n in b.copper_layer_names]
             rows.append(_row(label, b, ref, time.perf_counter() - t0))
             if b.footprints:
@@ -145,6 +150,23 @@ def main() -> None:
         parts.append(f"<figure><img src='import/{img.name}' alt='{key} copper layers'><figcaption>{html.escape(ref.name)}: "
                      "copper per layer coloured by net (KiCad import), drilled holes black, board outline grey, "
                      "reference designators on the outer layers. Coordinates in mm, KiCad frame (y down).</figcaption></figure>")
+        if nonet is not None:
+            label, nb = nonet
+            img2 = IMG / f"{key}_synthetic_nets.png"
+            plot_board(nb, img2, dpi=90)
+            from pcb_em_sim.board.islands import island_nets
+            r = island_nets(nb)
+            parts.append(f"<figure><img src='import/{img2.name}' alt='{key} synthetic nets'><figcaption>{html.escape(label)}: "
+                         f"no net data in the files, so the {sum(len(v) for v in r.islands.values())} copper islands are "
+                         f"joined through vias and plated holes into {len(r.members)} synthetic nets (one colour each). "
+                         f"Checked against the X2 netlist of the same board: no synthetic net mixes two real nets and "
+                         f"no real net is split (tests/unit/test_import_formats.py).</figcaption></figure>")
+        items = []
+        for label, ws in warn_lists:
+            body = "".join(f"<li>{html.escape(w)}</li>" for w in ws) or "<li><i>none</i></li>"
+            items.append(f"<details><summary><b>{html.escape(label)}</b>: {len(ws)} warning{'s' if len(ws) != 1 else ''}"
+                         f"</summary><ul>{body}</ul></details>")
+        parts.append("<h3>Import warnings per format</h3><div class=warns>" + "".join(items) + "</div>")
         if ref.assumptions:
             parts.append("<table><tr><th>assumption (KiCad import)</th><th>value</th><th>unit</th><th>reason</th></tr>" +
                          "".join(f"<tr class={'cad' if a.category == 'cad_default' else 'def'}><td class=l>{html.escape(a.field)}</td><td>{a.value:.4g}</td>"

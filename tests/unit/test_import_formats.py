@@ -245,11 +245,12 @@ def test_geometry_lod_shrinks_output(ref):
         board_geometry(b, lod="tiny")
 
 
-def test_synthetic_nets_match_real_nets():
+@pytest.mark.parametrize("path", [FIX / "mppt-2420-hc_gerbers.zip", ROOT / "examples/boards/esp32-poe-m1/Gerbers"])
+def test_synthetic_nets_match_real_nets(path):
     """Island connectivity (ignoring the X2 nets) reproduces the real netlist: no synthetic net mixes two real
     nets and no real net is split over several synthetic nets."""
     from pcb_em_sim.board.islands import island_nets
-    b = load_board(FIX / "mppt-2420-hc_gerbers.zip")
+    b = load_board(path)
     r = island_nets(b)
     real_of: dict[str, set] = {}
     for L in b.copper_layer_names:
