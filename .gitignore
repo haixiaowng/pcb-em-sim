@@ -7,3 +7,4 @@ __pycache__/
 docs/research/trials/**/out/
 docs/research/trials/**/build/
 docs/research/trials/**/src/
+.DS_Store
