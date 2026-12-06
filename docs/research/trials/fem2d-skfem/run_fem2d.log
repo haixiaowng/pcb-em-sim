@@ -1,0 +1,53 @@
+B1 conv scale=2.0: ndofs=11295 Z0=50.1221 eeff=3.3043 (0.17s)
+B1 conv scale=1.0: ndofs=43168 Z0=50.1429 eeff=3.3034 (0.82s)
+B1 conv scale=0.5: ndofs=166650 Z0=50.1509 eeff=3.3030 (4.58s)
+B1 conv scale=0.25: ndofs=657833 Z0=50.1550 eeff=3.3027 (41.33s)
+B1 box 400 mm: Z0=50.1445 eeff=3.3036 (0.77s)
+B1 Richardson: Z0=50.1590 eeff=3.3024
+B1b 50.593793627445514 3.3258867338214886 4.4765046699994855
+B2 47.86832058736864 3.0082394549999663
+B10 31.610056362036588 62.58952522175282 8.669009705999997
+B5 conv scale=2.0: ndofs=17400 E=822801.5 (0.23s)
+B5 conv scale=1.0: ndofs=67066 E=813717.5 (0.86s)
+B5 conv scale=0.5: ndofs=260933 E=807833.7 (5.22s)
+B5 conv scale=0.25: ndofs=1029861 E=805070.1 (44.50s)
+B5 805070.0774884894 44.50366876099997
+B9 4.049689900980881 11.01180500099963
+B9s 4.846739830686701 49.55608649399983
+B4b/B6 5.048881887766415e-08 35.7725381303561 0.5483302619995811
+
+benchmark                                        qty                 ref            sim     err%    t[s]     dofs
+B1 microstrip w3.0/h1.6/t35um/er4.4              Z0               50.166         50.155   -0.022   41.33   657833
+B1 microstrip w3.0/h1.6/t35um/er4.4              eps_eff          3.3008        3.30275    0.059   41.33   657833
+B1b microstrip t=0                               Z0              50.6173        50.5938   -0.046    4.48   164404
+B1b microstrip t=0                               eps_eff         3.32545        3.32589    0.013    4.48   164404
+B2 stripline w0.5/b1.0/t0/er4.4                  Z0              47.9124        47.8683   -0.092    3.01   203963
+B10 coupled microstrip w3.0/s0.2/h1.6/t0/er4.4   Z0_odd              nan        31.6101        -    8.67   209289
+B5 two cylinders a0.5/D3.0 mm, 1000 V            E_peak           802278         805070    0.348   44.50  1029861
+B9 round wire d1.0 mm @1 MHz                     Rac/Rdc         4.04973        4.04969   -0.001   11.01   166903
+B9s square Cu bar 1x1 mm @1 MHz                  Rac/Rdc             nan        4.84674        -   49.56   278936
+B4b circular loop R10/r0.25 mm (DC)              L           5.04957e-08    5.04888e-08   -0.014    0.55    42893
+B6 H on loop axis, R10 mm, z5 mm, 1 A            H               35.7771        35.7725   -0.013    0.55    42893
+	Command being timed: "/home/haix/opt/envs/pcbem/bin/python /home/haix/mimiteam-projects/pcb-em-sim/docs/research/trials/fem2d-skfem/run_fem2d.py"
+	User time (seconds): 1016.30
+	System time (seconds): 85.90
+	Percent of CPU this job got: 624%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:56.44
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5034880
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4392174
+	Voluntary context switches: 404
+	Involuntary context switches: 27418
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 56
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

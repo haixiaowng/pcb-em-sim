@@ -1,0 +1,78 @@
+{
+  "jobs": [
+    {
+      "key": "J1",
+      "title": "Deep research, hands-on solver trials and approaches report",
+      "depends_on": [],
+      "tier": 2,
+      "brief": "Research every way to build a fast, trustworthy PCB electromagnetic field simulator, run hands-on trials of the 2-3 most promising solvers, and write the report Haixiao will use to choose the approach. This is the only job in this plan: after Haixiao answers which approach to build, the project is re-planned (his interview answer Q4 = B). Build no tool code beyond trial scripts.\n\nCONTEXT FROM THE PLANNING INTERVIEW (state these in the report): no COMSOL or Ansys Maxwell licence and no workstation yet, so verification relies on analytic/published references plus exported COMSOL (MPh / Java API) and PyAEDT scripts Haixiao can run later; the tool is for internal use, so GPL dependencies are acceptable and approaches are ranked purely on accuracy, speed, coverage and build risk (still record every licence); the core must run offline, with an optional Anthropic API layer for datasheet reading, setup and explanation (never for numbers); the 10-minute first-pass budget is measured on this Linux/WSL2 machine (record its CPU model, core count and RAM in the report), macOS support is documented and spot-checked by Haixiao. Check `.mimiteam/uploads/` for boards, datasheets or reference results; if empty, say so and use open-source KiCad boards with public datasheets, recording where each came from.\n\nRESEARCH METHOD: a long, thorough session. Use a deep-research skill or /deep-research if available; otherwise WebSearch + WebFetch and parallel sub-agents (Agent tool), one per approach family, each told to read primary sources: solver documentation, papers, benchmark and validation studies (especially published comparisons against COMSOL, Ansys HFSS/Maxwell/Q3D/SIwave, CST), GitHub repositories, their release cadence and issue trackers (open bugs relevant to PCB use, platform breakage). Verify every number you quote against its source; mark anything you could not verify.\n\nAPPROACHES TO COVER (at least; add others you find, e.g. integral-equation/MoM PCB tools, Sonnet-style 2.5D planar MoM, open-source SI/PI tools, KiCad-native field solvers, PyAEDT-free alternatives):\n(a) open-source 3D FEM: Elmer, FEniCSx/DOLFINx, Palace, GetDP/ONELAB, MFEM, NGSolve, with gmsh or similar meshing; (b) 2D/2.5D: cross-section field solvers for per-unit-length RLGC (e.g. scikit-rf/atlc/2D FEM), 2D magnetics (FEMM/pyFEMM, under Linux via Wine or alternatives), boundary-element and method-of-moments solvers; (c) FDTD: openEMS with gerber2ems-style PCB import, MEEP; (d) PEEC and partial inductance/capacitance extraction: FastHenry, FastCap/FasterCap, and Python PEEC codes; (e) closed-form/empirical: IPC-2141, Wheeler, Hammerstad-Jensen, Kirschning-Jansen, Wadell, Grover/Ruehli loop and partial inductance, Biot-Savart, Dowell/skin-depth AC resistance; (f) script + LLM pipeline (LLM reads datasheets/drawings, sets up and runs a solver, interprets) and (g) LLM alone: actually test whether an LLM can estimate field quantities with no solver: pose at least 5 benchmark questions (e.g. microstrip Z0, stripline Z0, loop inductance, peak gap E-field, H-field above a loop) to an LLM with no tools (use the Anthropic API if ANTHROPIC_API_KEY is set; otherwise a fresh sub-agent told not to compute or use tools), and record its answers against the references with errors; (h) surrogate/ML models trained on solver results; (i) hybrid tiered pipelines (whole-board fast screening, then detailed FEM/FDTD/PEEC on flagged regions).\n\nAlso research and give a short section on each of: PCB input libraries (Gerber RS-274X + Excellon parsers e.g. gerbonara/pygerber, KiCad .kicad_pcb via kiutils/pcbnew/KiCad IPC API, ODB++, IPC-2581; licence and maturity); datasheet extraction options (pdfplumber/PyMuPDF/camelot tables, regex, optional LLM) with page-level provenance; how each candidate supports the nice-to-haves (full-wave radiation and plane/cavity resonance, drawing/image import, Joule heating/thermal, local web UI, automatic COMSOL runs, frequency sweeps and PDN impedance); and the verification tolerances: either endorse the brief's defaults (Z0/eps_eff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, field-map L2 10 %) or propose changes with reasons (changing them is a one-way question to Haixiao, asked together with the approach question).\n\nHANDS-ON TRIALS: pick the 2-3 most promising non-closed-form candidates (justify the pick). For each: install it on this machine (pip/conda/apt/source; record exact commands, versions, minutes spent and every failure), simulate at least one benchmark from Must have 6 (e.g. 50-ohm-class microstrip Z0 and eps_eff on FR-4, stripline Z0, a hot-loop inductance, peak E-field at a clearance gap), using a reference whose source is stated (published measurement/solver data, or a high-accuracy analytic/converged reference; closed-form estimates such as Hammerstad-Jensen may be a reference only with their own stated accuracy). Also run the closed-form models on the same benchmarks as a baseline. Ideally run the same benchmark on every candidate so the numbers are comparable; include a mesh/convergence note and wall-clock time; estimate the run time for a 4-layer 100 x 100 mm board from what you measured. Keep trial scripts, inputs and logs under `docs/research/trials/<candidate>/` (one folder per candidate, each with a README.md giving install commands, the script to rerun, and what broke). Large binaries, meshes and solver outputs are not committed (gitignore them); keep commits small.\n\nOUTPUT FILES AND FORMAT (the gate test checks these):\n1. `docs/research/approaches_report.md`, at least 8000 words, starting with an executive summary (the recommendation in a few lines with the key numbers). One level-2 section per approach whose heading starts with `## Approach` (e.g. `## Approach 3: FDTD (openEMS, MEEP)`); at least 9 such sections, together covering families (a) to (i), with (f) and (g) allowed in one section. Every approach section contains these labelled fields, each as a bold label or level-3/4 heading with this wording: How it works; Physics covered (state for each of electrostatics, DC current flow / IR drop, magnetostatics / magneto-quasistatics with eddy currents, full-wave / radiation); Accuracy vs COMSOL / Maxwell (with evidence and citations); Speed on a realistic board (numbers); PCB input support; Maturity and maintenance; Licence (and what a GPL dependency means); Platform support (macOS, Linux, Windows/WSL); Effort and risk to build; Advantages; Disadvantages. Then level-2 sections with these exact headings: `## Input import options`, `## Datasheet extraction options`, `## Nice-to-have support`, `## Comparison matrix` (a markdown table with one row per approach, at least 9 rows, and columns for each physics domain, accuracy, speed, PCB input, licence, platform, effort/risk), `## Hands-on trial results` (a table of candidate, benchmark, reference value and source, simulated value, error %, run time, install effort, what broke; plus the LLM-alone results table and the closed-form baseline), `## Tolerances` (endorse or propose), `## Ranked recommendation` (a numbered list of at least 3 ranked options, each a concrete architecture, e.g. 'tier 1 closed-form + 2D cross-section + PEEC screening, tier 2 Elmer/Palace FEM on flagged regions', with reasons, risks, expected accuracy and the rough job breakdown and cost it implies), `## Verification plan` (for the top-ranked option: benchmark list with geometry, reference source and tolerance for each Must-have-6 benchmark, how COMSOL/MPh and PyAEDT scripts will mirror the model, the reference-result file format, the pass/fail table). Cite sources inline as [S<n>] matching sources.md; cite at least 30 distinct sources in the report.\n2. `docs/research/sources.md`: numbered entries `[S1]`, `[S2]`, ... each with title, an http(s) link, the kind (docs / paper / benchmark / repo / issue / validation) and one line on what it supports; at least 40 distinct URLs, most of them primary sources.\n3. `docs/research/trials/results.json`: a JSON object with key `trials`, a list of entries with fields: candidate, solver, solver_version, benchmark, quantity, unit, reference_value, reference_source, simulated_value, error_pct (signed, 100*(simulated-reference)/reference), runtime_s, settings (mesh/frequency/boundary conditions), install_minutes, issues. Use candidate 'closed-form' for the baseline and 'llm-only' for the LLM-alone answers (at least 5 llm-only entries; runtime_s may be 0 for these). At least 2 other distinct candidates must have entries, each with a folder `docs/research/trials/<candidate>/` holding a README.md and at least one script.\n\nFINISH: commit everything, then ask Haixiao ONE one-way, blocking question naming the ranked options (each with a one-line summary, expected accuracy and rough cost) plus 'other / combine (explain)': python3 /home/haix/mimiteam/mt.py ask 4 \"Which approach should we build? See docs/research/approaches_report.md ...\" --options=\"1: ...|2: ...|3: ...|Other\" --oneway --blocking . If you propose tolerance changes, ask that as a separate one-way question. If a dependency's licence restricts commercial use or distribution, ask about it (one-way). Then end your turn. Log reversible judgment calls with mt.py assume."
+    }
+  ],
+  "coverage": {
+    "1": ["J1"],
+    "2": ["J1"],
+    "3": ["J1"],
+    "4": "OUT: deferred to the re-plan after Haixiao chooses the approach (interview Q4 = B); J1 researches input libraries",
+    "5": "OUT: deferred to the re-plan after the approach choice; J1 researches datasheet extraction options",
+    "6": "OUT: deferred to the re-plan after the approach choice; this is what the approach decides",
+    "7": "OUT: deferred to the re-plan after the approach choice; J1 writes the verification plan",
+    "8": "OUT: deferred to the re-plan after the approach choice",
+    "9": "OUT: deferred to the re-plan after the approach choice",
+    "10": "OUT: deferred to the re-plan; J1 assesses full-wave support per approach",
+    "11": "OUT: deferred to the re-plan; J1 assesses drawing import",
+    "12": "OUT: deferred to the re-plan; J1 assesses thermal coupling",
+    "13": "OUT: deferred to the re-plan; J1 assesses web UI options",
+    "14": "OUT: no COMSOL licence or workstation yet (interview Q1 = D); revisit in the re-plan if one is configured",
+    "15": "OUT: deferred to the re-plan; J1 assesses frequency sweep / PDN support",
+    "16": "OUT: out of scope per brief",
+    "17": "OUT: out of scope per brief",
+    "18": "OUT: out of scope per brief",
+    "19": "OUT: out of scope per brief (J1's LLM-alone test only measures this, it never feeds the tool)",
+    "20": ["J1"],
+    "21": ["J1"],
+    "22": ["J1"],
+    "23": "OUT: deferred to the re-plan (applies to the suggestions engine)",
+    "24": "OUT: deferred to the re-plan (applies to the built tool); J1 trials record accuracy",
+    "25": "OUT: deferred to the re-plan (applies to the built tool's field maps)",
+    "26": ["J1"],
+    "27": "OUT: deferred to the re-plan; J1 endorses or proposes tolerances",
+    "28": "OUT: deferred to the re-plan",
+    "29": "OUT: deferred to the re-plan",
+    "30": "OUT: deferred to the re-plan",
+    "31": "OUT: deferred to the re-plan",
+    "32": ["J1"],
+    "33": ["J1"],
+    "34": ["J1"],
+    "35": ["J1"],
+    "36": ["J1"],
+    "37": ["J1"],
+    "38": ["J1"]
+  },
+  "quality_bar": [
+    "Haixiao can choose the approach from the report alone: every approach has concrete numbers (error vs COMSOL/Ansys/measurement, run time, mesh size, board size) with an [S<n>] citation, not generic pros and cons.",
+    "Every quoted number is traceable to a source or to a committed trial script and log; unverified claims are marked as such.",
+    "Hands-on trials are reproducible: each candidate folder has exact install commands with versions, a script that reruns the benchmark, the measured result, wall-clock time on this machine (CPU stated) and an honest list of what broke.",
+    "Trial accuracy is reported against a reference whose own accuracy is stated; mesh convergence is shown or its absence admitted.",
+    "The LLM-alone test is a fair numeric experiment (the questions, the model, the answers and the errors are all recorded) and its conclusion follows from the numbers.",
+    "The ranked recommendation turns into a buildable architecture: which solver handles which physics (DC/IR drop, loop inductance and near H-field, clearance E-field, impedance and crosstalk), how the 10-minute budget for a 4-layer 100 x 100 mm board is met, how region refinement works, the risks, and a rough job breakdown and cost within the remaining ~$240 / ~16 h.",
+    "Licences of every candidate dependency are listed, with GPL implications stated even though GPL is acceptable for internal use.",
+    "The verification plan names, for each Must-have-6 benchmark, a geometry, a reference with its source, a tolerance and how the COMSOL (MPh/Java) and PyAEDT scripts will mirror it.",
+    "Writing is tight and scannable: executive summary first, consistent headings, tables over prose where comparing."
+  ],
+  "extras": [
+    "A one-page decision brief at the top of the report: the top 3 options side by side with accuracy, speed, coverage of the four Must-have-5 physics, build cost and main risk.",
+    "Run the same benchmark (e.g. microstrip Z0 and a hot-loop inductance) on every trialled candidate plus the closed-form baseline, so accuracy and speed are directly comparable.",
+    "A mesh-convergence plot or table for at least one trial.",
+    "A short list of open-source KiCad boards with public datasheets (one with a switching regulator) suitable for the later 'analyse' tests, with links and licences.",
+    "A third hands-on trial if the first two finish early.",
+    "Note which trial scripts can be reused directly by the build jobs after the re-plan."
+  ],
+  "contract": {
+    "usd": 300,
+    "job_usd": 60,
+    "job_minutes": 240,
+    "hours": {"gpu": 0, "comsol": 0, "cpu": 0},
+    "paths": ["docs/**", ".gitignore", "README.md"],
+    "pinned": [".mimiteam/uploads/**"]
+  }
+}

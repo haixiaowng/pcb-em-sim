@@ -1,0 +1,127 @@
+{
+ "machine": "AMD Ryzen 7 9800X3D 8-core/16-thread, 15 GiB RAM, WSL2",
+ "freq_Hz": 1.0,
+ "geometry": "1 mm x 35 um U-trace 20 x 10 mm, two 0.3 mm vias, solid plane 0.2 mm below, square window W centred on the loop",
+ "runs": [
+  {
+   "engine": "fasthenry_0.25mm_nw9",
+   "W_mm": 30.0,
+   "pitch_mm": 0.25,
+   "trace_nwinc": 9,
+   "plane_seg": 120,
+   "plane_nodes": 14641,
+   "L": 2.352055410989266e-08,
+   "R": 0.0207764,
+   "runtime_s": 7.154407715999696,
+   "peak_rss_MB": 236.75390625
+  },
+  {
+   "engine": "fasthenry_0.5mm_nw9",
+   "W_mm": 30.0,
+   "pitch_mm": 0.5,
+   "trace_nwinc": 9,
+   "plane_seg": 60,
+   "plane_nodes": 3721,
+   "L": 2.352214565932358e-08,
+   "R": 0.0206651,
+   "runtime_s": 0.5097956440004054,
+   "peak_rss_MB": 66.0703125
+  },
+  {
+   "engine": "pypeec",
+   "W_mm": 30.0,
+   "pitch_mm": 0.5,
+   "grid": [
+    60,
+    60,
+    6
+   ],
+   "n_conductor_voxels": 3794,
+   "L": 2.251572036817255e-08,
+   "R": 0.019428553297968422,
+   "runtime_s": 0.3403728929997669,
+   "solver_ok": true,
+   "peak_rss_MB": 98.375
+  },
+  {
+   "engine": "pypeec_0.125mm",
+   "W_mm": 30.0,
+   "pitch_mm": 0.125,
+   "grid": [
+    240,
+    240,
+    6
+   ],
+   "n_conductor_voxels": 60728,
+   "L": 2.2728602217721395e-08,
+   "R": 0.019445013517700598,
+   "runtime_s": 3.0799194769997484,
+   "solver_ok": true,
+   "peak_rss_MB": 428.953125
+  },
+  {
+   "engine": "pypeec_0.125mm_fhport",
+   "W_mm": 30.0,
+   "pitch_mm": 0.125,
+   "grid": [
+    240,
+    240,
+    6
+   ],
+   "n_conductor_voxels": 60240,
+   "L": 2.3298373088880558e-08,
+   "R": 0.020122012085401233,
+   "runtime_s": 3.0640483990000575,
+   "solver_ok": true,
+   "peak_rss_MB": 429.3125
+  },
+  {
+   "engine": "pypeec_0.25mm",
+   "W_mm": 30.0,
+   "pitch_mm": 0.25,
+   "grid": [
+    120,
+    120,
+    6
+   ],
+   "n_conductor_voxels": 15180,
+   "L": 2.2648306217939662e-08,
+   "R": 0.019426808075540192,
+   "runtime_s": 0.622072942000159,
+   "solver_ok": true,
+   "peak_rss_MB": 155.65625
+  },
+  {
+   "engine": "pypeec_0.25mm_fhport",
+   "W_mm": 30.0,
+   "pitch_mm": 0.25,
+   "grid": [
+    120,
+    120,
+    6
+   ],
+   "n_conductor_voxels": 15060,
+   "L": 2.3440917144481147e-08,
+   "R": 0.020335664103654883,
+   "runtime_s": 0.6061837600000217,
+   "solver_ok": true,
+   "peak_rss_MB": 156.19921875
+  },
+  {
+   "engine": "pypeec_fhport",
+   "W_mm": 30.0,
+   "pitch_mm": 0.5,
+   "grid": [
+    60,
+    60,
+    6
+   ],
+   "n_conductor_voxels": 3768,
+   "L": 2.3599228199078026e-08,
+   "R": 0.020410939217643535,
+   "runtime_s": 0.20763582800009317,
+   "solver_ok": true,
+   "peak_rss_MB": 98.1484375
+  }
+ ]
+}

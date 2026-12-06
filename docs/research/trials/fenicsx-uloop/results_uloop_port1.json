@@ -1,0 +1,39 @@
+{
+ "solver": "DOLFINx 0.11.0, PETSc 3.25.6, gmsh 4.15.2",
+ "geometry": "peec-window U-loop: 1 mm x 35 um trace, 20 x 10 mm, plane 30 x 30 mm x 35 um at 0.2 mm, 0.3 mm right via, port column",
+ "frequency": "DC",
+ "runs": [
+  {
+   "scale": 1.0,
+   "port_mm": 1.0,
+   "cells": 165271,
+   "cu_cells": 37385,
+   "ndofs": 195098,
+   "R_dc": 0.01967011086895268,
+   "L_energy": 2.2355658772943848e-08,
+   "L_JA": 0.07518925747341373,
+   "L_JA_copper_only": 0.06815043962830145,
+   "cg_iterations": 19,
+   "converged_reason": 2,
+   "t_mesh_s": 8.269018743999368,
+   "t_solve_s": 4.344525160000558,
+   "runtime_s": 13.62127542899998
+  },
+  {
+   "scale": 0.7,
+   "port_mm": 1.0,
+   "cells": 436273,
+   "cu_cells": 75490,
+   "ndofs": 512372,
+   "R_dc": 0.019742711966686293,
+   "L_energy": 2.258706843663968e-08,
+   "L_JA": 0.07243787894928147,
+   "L_JA_copper_only": 0.06554744024845521,
+   "cg_iterations": 20,
+   "converged_reason": 2,
+   "t_mesh_s": 13.227824628000235,
+   "t_solve_s": 13.696531966999828,
+   "runtime_s": 29.467911980999816
+  }
+ ]
+}

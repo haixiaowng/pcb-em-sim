@@ -1,0 +1,26 @@
+{"h_mm": 0.8, "nodes_per_layer": 23029, "ndofs_total": 90458, "n_vias": 50, "n_layers": 4, "load_drop_mV": [5.434148252113462, 5.023463364315873, 5.027189723571334, 4.732941991729921], "layer_max_drop_mV": [4.516142543795723, 4.548168378366165, 4.846859596806085, 5.434148252113462], "I_vrm_A": 9.99999999999895, "t_mesh_s": 0.44142453000040405, "t_assemble_s": 0.2974743760005367, "t_solve_s": 0.35373659699962445, "runtime_s": 1.0932724940003027}
+{"h_mm": 0.4, "nodes_per_layer": 88159, "ndofs_total": 349887, "n_vias": 50, "n_layers": 4, "load_drop_mV": [5.451885301375767, 5.040243645683444, 5.043977531705329, 4.749310983788863], "layer_max_drop_mV": [4.529555520686, 4.561547332319779, 4.859707034279834, 5.451885301375767], "I_vrm_A": 9.999999999981657, "t_mesh_s": 1.7742673760003527, "t_assemble_s": 1.1525983900000938, "t_solve_s": 2.047575356999914, "runtime_s": 4.976714061000166}
+{"h_mm": 0.2, "nodes_per_layer": 347510, "ndofs_total": 1382357, "n_vias": 50, "n_layers": 4, "load_drop_mV": [5.457651159932421, 5.045694190476317, 5.0494173916881655, 4.754691072476204], "layer_max_drop_mV": [4.533851191978852, 4.565831844010628, 4.863826530630925, 5.457651159932421], "I_vrm_A": 9.99999999989512, "t_mesh_s": 9.696028276000106, "t_assemble_s": 5.170307976000004, "t_solve_s": 15.34584791099951, "runtime_s": 30.222635187999913}
+	Command being timed: "timeout 1500 python /home/haix/mimiteam-projects/pcb-em-sim/docs/research/trials/fem2d-skfem/run_dc_sheet.py --board4 0.8 0.4 0.2"
+	User time (seconds): 31.97
+	System time (seconds): 5.02
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:37.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4489024
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1570861
+	Voluntary context switches: 395
+	Involuntary context switches: 137
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

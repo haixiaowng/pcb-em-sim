@@ -1,0 +1,194 @@
+{
+ "solver": "scikit-fem 12.0.2 + gmsh 4.15.2",
+ "element": "P2 Lagrange triangles",
+ "convergence_B1": [
+  {
+   "scale": 2.0,
+   "ndofs": 11295.0,
+   "Z0": 50.12214666359606,
+   "eeff": 3.304329498221796,
+   "runtime_s": 0.1724920619999466
+  },
+  {
+   "scale": 1.0,
+   "ndofs": 43168.0,
+   "Z0": 50.142898802485796,
+   "eeff": 3.303404307304002,
+   "runtime_s": 0.8233423829997264
+  },
+  {
+   "scale": 0.5,
+   "ndofs": 166650.0,
+   "Z0": 50.15092753345033,
+   "eeff": 3.3029939392637235,
+   "runtime_s": 4.584863476000464
+  },
+  {
+   "scale": 0.25,
+   "ndofs": 657833.0,
+   "Z0": 50.15496168500575,
+   "eeff": 3.3027478641773342,
+   "runtime_s": 41.326027479000004
+  }
+ ],
+ "convergence_B5": [
+  {
+   "scale": 2.0,
+   "ndofs": 17400.0,
+   "E_peak": 822801.4596097656,
+   "err_pct": 2.558127450605685,
+   "runtime_s": 0.23162288299954525
+  },
+  {
+   "scale": 1.0,
+   "ndofs": 67066.0,
+   "E_peak": 813717.4750460689,
+   "err_pct": 1.425853758377671,
+   "runtime_s": 0.8580169779997959
+  },
+  {
+   "scale": 0.5,
+   "ndofs": 260933.0,
+   "E_peak": 807833.7305161603,
+   "err_pct": 0.6924741388624645,
+   "runtime_s": 5.216134174000217
+  },
+  {
+   "scale": 0.25,
+   "ndofs": 1029861.0,
+   "E_peak": 805070.0774884894,
+   "err_pct": 0.3479984744955811,
+   "runtime_s": 44.50366876099997
+  }
+ ],
+ "richardson_B1": {
+  "Z0": 50.15903580072742,
+  "eeff": 3.3023792972564276
+ },
+ "box400mm_B1": {
+  "Z0": 50.144452257337214,
+  "eeff": 3.303552356726785
+ },
+ "rows": [
+  {
+   "benchmark": "B1 microstrip w3.0/h1.6/t35um/er4.4",
+   "quantity": "Z0",
+   "unit": "ohm",
+   "reference_value": 50.16596082814224,
+   "reference_source": "Hammerstad-Jensen 1980 incl. thickness correction (t=0 part <0.2 %; thickness correction adds uncertainty, est. <0.5 %)",
+   "simulated_value": 50.15496168500575,
+   "runtime_s": 41.326027479000004,
+   "ndofs": 657833.0,
+   "error_pct": -0.0219255107545298
+  },
+  {
+   "benchmark": "B1 microstrip w3.0/h1.6/t35um/er4.4",
+   "quantity": "eps_eff",
+   "unit": "-",
+   "reference_value": 3.300804585348324,
+   "reference_source": "Hammerstad-Jensen 1980 incl. thickness correction",
+   "simulated_value": 3.3027478641773342,
+   "runtime_s": 41.326027479000004,
+   "ndofs": 657833.0,
+   "error_pct": 0.058872883224781535
+  },
+  {
+   "benchmark": "B1b microstrip t=0",
+   "quantity": "Z0",
+   "unit": "ohm",
+   "reference_value": 50.617261641174224,
+   "reference_source": "Hammerstad & Jensen 1980 closed form, t=0, stated accuracy Z0(air)<0.03 %, eps_eff<0.2 % [S HJ]",
+   "simulated_value": 50.593793627445514,
+   "runtime_s": 4.4765046699994855,
+   "ndofs": 164404.0,
+   "error_pct": -0.046363657313338566
+  },
+  {
+   "benchmark": "B1b microstrip t=0",
+   "quantity": "eps_eff",
+   "unit": "-",
+   "reference_value": 3.3254548131553996,
+   "reference_source": "Hammerstad & Jensen 1980, t=0, stated accuracy <0.2 %",
+   "simulated_value": 3.3258867338214886,
+   "runtime_s": 4.4765046699994855,
+   "ndofs": 164404.0,
+   "error_pct": 0.01298831860172409
+  },
+  {
+   "benchmark": "B2 stripline w0.5/b1.0/t0/er4.4",
+   "quantity": "Z0",
+   "unit": "ohm",
+   "reference_value": 47.91243840299214,
+   "reference_source": "Cohn 1954 exact conformal mapping (t=0)",
+   "simulated_value": 47.86832058736864,
+   "runtime_s": 3.0082394549999663,
+   "ndofs": 203963.0,
+   "error_pct": -0.09208008837375072
+  },
+  {
+   "benchmark": "B10 coupled microstrip w3.0/s0.2/h1.6/t0/er4.4",
+   "quantity": "Z0_odd",
+   "unit": "ohm",
+   "reference_value": null,
+   "reference_source": "self-converged (no closed-form reference of stated accuracy)",
+   "simulated_value": 31.610056362036588,
+   "runtime_s": 8.669009705999997,
+   "ndofs": 209289.0,
+   "Z0_even": 62.58952522175282
+  },
+  {
+   "benchmark": "B5 two cylinders a0.5/D3.0 mm, 1000 V",
+   "quantity": "E_peak",
+   "unit": "V/m",
+   "reference_value": 802278.1617244771,
+   "reference_source": "exact image line-charge solution, two parallel cylinders",
+   "simulated_value": 805070.0774884894,
+   "runtime_s": 44.50366876099997,
+   "ndofs": 1029861.0,
+   "error_pct": 0.34799847449558147
+  },
+  {
+   "benchmark": "B9 round wire d1.0 mm @1 MHz",
+   "quantity": "Rac/Rdc",
+   "unit": "-",
+   "reference_value": 4.049727622042174,
+   "reference_source": "exact Bessel solution J0/J1, isolated round wire",
+   "simulated_value": 4.049689900980881,
+   "runtime_s": 11.01180500099963,
+   "ndofs": 166903.0,
+   "error_pct": -0.0009314468728186105
+  },
+  {
+   "benchmark": "B9s square Cu bar 1x1 mm @1 MHz",
+   "quantity": "Rac/Rdc",
+   "unit": "-",
+   "reference_value": null,
+   "reference_source": "self (cross-check for FastHenry)",
+   "simulated_value": 4.846739830686701,
+   "runtime_s": 49.55608649399983,
+   "ndofs": 278936.0
+  },
+  {
+   "benchmark": "B4b circular loop R10/r0.25 mm (DC)",
+   "quantity": "L",
+   "unit": "H",
+   "reference_value": 5.049571088060535e-08,
+   "reference_source": "ring formula mu0 R (ln 8R/r - 7/4), DC",
+   "simulated_value": 5.048881887766415e-08,
+   "runtime_s": 0.5483302619995811,
+   "ndofs": 42893.0,
+   "error_pct": -0.013648689801579314
+  },
+  {
+   "benchmark": "B6 H on loop axis, R10 mm, z5 mm, 1 A",
+   "quantity": "H",
+   "unit": "A/m",
+   "reference_value": 35.77708763999664,
+   "reference_source": "exact Biot-Savart, circular filament on axis",
+   "simulated_value": 35.7725381303561,
+   "runtime_s": 0.5483302619995811,
+   "ndofs": 42893.0,
+   "error_pct": -0.01271626602567357
+  }
+ ]
+}

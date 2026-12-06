@@ -1,0 +1,6 @@
+{"engine": "pypeec", "W_mm": 40.0, "grid": [80, 80, 7], "n_conductor_voxels": 6600, "L": 7.1872596867113395e-09, "R": 0.02368175851296453, "runtime_s": 0.6557461810007226, "solver_ok": true, "peak_rss_MB": 115.671875}
+{"engine": "pypeec", "W_mm": 60.0, "grid": [120, 120, 7], "n_conductor_voxels": 14600, "L": 7.1855613615768275e-09, "R": 0.02367973184067215, "runtime_s": 1.1290780029994494, "solver_ok": true, "peak_rss_MB": 165.28515625}
+{"engine": "pypeec", "W_mm": 100.0, "grid": [200, 200, 7], "n_conductor_voxels": 40200, "L": 7.184607812954902e-09, "R": 0.02367986057271511, "runtime_s": 5.6471657060001235, "solver_ok": true, "peak_rss_MB": 320.64453125}
+{"engine": "fasthenry", "W_mm": 40.0, "plane_seg": 80, "plane_nodes": 6561, "L": 6.685589863472629e-09, "R": 0.0299301, "runtime_s": 1.790959840999676, "peak_rss_MB": 113.7421875}
+{"engine": "fasthenry", "W_mm": 60.0, "plane_seg": 120, "plane_nodes": 14641, "L": 6.689950708913347e-09, "R": 0.0299235, "runtime_s": 8.59311272999912, "peak_rss_MB": 236.484375}
+{"engine": "fasthenry", "W_mm": 100.0, "plane_seg": 200, "plane_nodes": 40401, "L": 6.683138877349014e-09, "R": 0.0299271, "runtime_s": 86.13165690299957, "peak_rss_MB": 713.87109375}

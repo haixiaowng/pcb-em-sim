@@ -1,0 +1,9 @@
+*.msh
+*.vtu
+*.xdmf
+*.h5
+*.pvd
+__pycache__/
+docs/research/trials/**/out/
+docs/research/trials/**/build/
+docs/research/trials/**/src/

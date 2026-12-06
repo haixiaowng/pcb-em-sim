@@ -1,0 +1,27 @@
+{"scale": 2.0, "port_mm": 0.3, "cells": 29301, "cu_cells": 9827, "ndofs": 35010, "R_dc": 0.019588640998533094, "L_energy": 2.1783113056702646e-08, "L_JA": 0.14709608593648318, "L_JA_copper_only": 0.1118804326753195, "cg_iterations": 18, "converged_reason": 2, "t_mesh_s": 6.230717363999247, "t_solve_s": 0.6324993919997723, "runtime_s": 7.213929808999637}
+{"scale": 1.4, "port_mm": 0.3, "cells": 69751, "cu_cells": 19510, "ndofs": 82788, "R_dc": 0.019789978393754425, "L_energy": 2.230409463673452e-08, "L_JA": 0.18731439461358193, "L_JA_copper_only": 0.13783850494301156, "cg_iterations": 18, "converged_reason": 2, "t_mesh_s": 11.458490431999962, "t_solve_s": 1.6036721220007166, "runtime_s": 13.59927635099939}
+{"scale": 1.0, "port_mm": 0.3, "cells": 165202, "cu_cells": 37431, "ndofs": 195008, "R_dc": 0.019958593656938427, "L_energy": 2.266192181539281e-08, "L_JA": 0.11803729975513903, "L_JA_copper_only": 0.07304405894535992, "cg_iterations": 18, "converged_reason": 2, "t_mesh_s": 10.196497251999972, "t_solve_s": 3.9770712079998702, "runtime_s": 15.213122422999731}
+{"scale": 0.7, "port_mm": 0.3, "cells": 435289, "cu_cells": 75386, "ndofs": 511230, "R_dc": 0.020043765470687452, "L_energy": 2.2904012893130652e-08, "L_JA": 0.10460594417908657, "L_JA_copper_only": 0.06657634919616258, "cg_iterations": 19, "converged_reason": 2, "t_mesh_s": 14.180129951999334, "t_solve_s": 13.333697144000325, "runtime_s": 29.979067341999325}
+	Command being timed: "timeout 3000 python /home/haix/mimiteam-projects/pcb-em-sim/docs/research/trials/fenicsx-uloop/run_uloop.py 2.0 1.4 1.0 0.7"
+	User time (seconds): 64.00
+	System time (seconds): 2.72
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:06.97
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1656472
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 99
+	Minor (reclaiming a frame) page faults: 981109
+	Voluntary context switches: 1526
+	Involuntary context switches: 685
+	Swaps: 0
+	File system inputs: 18723
+	File system outputs: 704
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

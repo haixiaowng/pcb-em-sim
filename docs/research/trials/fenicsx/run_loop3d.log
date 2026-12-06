@@ -1,0 +1,28 @@
+{"scale": 2.0, "cells": 20377, "ndofs": 24623, "L": 3.6589747169474644e-08, "Hz": 34.65637590026889, "cg_iterations": 11, "t_mesh_s": 0.20248045500011358, "t_solve_s": 0.22983902299984038, "runtime_s": 0.5427737010004421, "L_err_pct": -12.345552281294204, "H_err_pct": -4.753152089466617}
+{"scale": 1.4, "cells": 56164, "ndofs": 66887, "L": 3.877718083569915e-08, "Hz": 40.56400677672025, "cg_iterations": 11, "t_mesh_s": 0.3898851990006733, "t_solve_s": 0.8607989410002119, "runtime_s": 1.5895860020000327, "L_err_pct": -7.105333237250832, "H_err_pct": 11.482914290358393}
+{"scale": 1.0, "cells": 146867, "ndofs": 173645, "L": 3.969124603912255e-08, "Hz": 38.88260182523766, "cg_iterations": 13, "t_mesh_s": 1.2572079869996742, "t_solve_s": 2.8275194790003297, "runtime_s": 5.104662765999819, "L_err_pct": -4.91559740185793, "H_err_pct": 6.861873644021288}
+{"scale": 0.7, "cells": 435383, "ndofs": 511459, "L": 4.0770064495121305e-08, "Hz": 38.44291652051445, "cg_iterations": 14, "t_mesh_s": 3.740079872000024, "t_solve_s": 10.670173982999586, "runtime_s": 17.68252378299985, "L_err_pct": -2.331178452163518, "H_err_pct": 5.653477259241124}
+{"scale": 0.5, "cells": 1186655, "ndofs": 1388406, "L": 4.120750287684168e-08, "Hz": 36.245308727446755, "cg_iterations": 15, "t_mesh_s": 10.447606226999596, "t_solve_s": 35.8263446710007, "runtime_s": 55.842426806999356, "L_err_pct": -1.283250474332287, "H_err_pct": -0.38625453024752066}
+	Command being timed: "python /home/haix/mimiteam-projects/pcb-em-sim/docs/research/trials/fenicsx/run_loop3d.py 2.0 1.4 1.0 0.7 0.5"
+	User time (seconds): 73.86
+	System time (seconds): 7.21
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:21.98
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3843848
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 99
+	Minor (reclaiming a frame) page faults: 2694702
+	Voluntary context switches: 988
+	Involuntary context switches: 36543
+	Swaps: 0
+	File system inputs: 18723
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

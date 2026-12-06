@@ -1,0 +1,120 @@
+{
+ "solver": "FastHenry 3.0.1 (28May12)",
+ "rows": [
+  {
+   "benchmark": "B4 rectangular loop 20x10 mm, r0.25 mm (DC, equal-GMD square 0.4355 mm)",
+   "quantity": "L",
+   "unit": "H",
+   "reference_value": 4.1743172333816724e-08,
+   "reference_source": "as above + internal inductance mu0/8pi per m (uniform DC current)",
+   "simulated_value": 4.17296303039795e-08,
+   "runtime_s": 0.022013397999671724,
+   "settings": "1 Hz, sigma Cu, 8 segs/side, nwinc=nhinc=5, multipole order 2, tol 1e-3",
+   "error_pct": -0.032441304961027796
+  },
+  {
+   "benchmark": "B4b circular loop R10 mm, r0.25 mm (DC, 128-gon, equal-GMD square)",
+   "quantity": "L",
+   "unit": "H",
+   "reference_value": 5.049571088060535e-08,
+   "reference_source": "ring formula mu0 R (ln 8R/r - 7/4), DC",
+   "simulated_value": 5.0399277519024315e-08,
+   "runtime_s": 0.06789494399981777,
+   "settings": "1 Hz, 128 segments, area-preserving polygon, nwinc=nhinc=3",
+   "error_pct": -0.19097337159792604
+  },
+  {
+   "benchmark": "B9s square Cu bar 1x1 mm, 1 MHz",
+   "quantity": "Rac/Rdc",
+   "unit": "-",
+   "reference_value": null,
+   "reference_source": "scikit-fem 2D eddy-current solve of the same cross-section (see fem2d-skfem)",
+   "simulated_value": 4.832552325581395,
+   "runtime_s": 26.292998706999697,
+   "settings": "1 MHz, nwinc=nhinc=25, rw=rh=1.5, length 100 mm"
+  }
+ ],
+ "convergence": [
+  {
+   "benchmark": "B4",
+   "nwinc": 1,
+   "seg_per_side": 1,
+   "L": 4.172453734580056e-08,
+   "runtime_s": 0.0015037799998935952
+  },
+  {
+   "benchmark": "B4",
+   "nwinc": 3,
+   "seg_per_side": 4,
+   "L": 4.172740213477621e-08,
+   "runtime_s": 0.0033311560000583995
+  },
+  {
+   "benchmark": "B4",
+   "nwinc": 5,
+   "seg_per_side": 8,
+   "L": 4.17296303039795e-08,
+   "runtime_s": 0.022013397999671724
+  },
+  {
+   "benchmark": "B4b",
+   "sides": 32,
+   "L": 5.049859020351366e-08,
+   "runtime_s": 0.01598747700018066
+  },
+  {
+   "benchmark": "B4b",
+   "sides": 64,
+   "L": 5.044559160746406e-08,
+   "runtime_s": 0.031403935000071215
+  },
+  {
+   "benchmark": "B4b",
+   "sides": 128,
+   "L": 5.0399277519024315e-08,
+   "runtime_s": 0.06789494399981777
+  },
+  {
+   "benchmark": "B9s",
+   "nwinc": 7,
+   "rw": 1.0,
+   "RacRdc": 3.5959186046511626,
+   "runtime_s": 0.014787402999900223
+  },
+  {
+   "benchmark": "B9s",
+   "nwinc": 15,
+   "rw": 1.5,
+   "RacRdc": 4.824290697674418,
+   "runtime_s": 1.207347518000006
+  },
+  {
+   "benchmark": "B9s",
+   "nwinc": 25,
+   "rw": 1.5,
+   "RacRdc": 4.832552325581395,
+   "runtime_s": 26.292998706999697
+  },
+  {
+   "benchmark": "B12",
+   "plane_seg": 20,
+   "L": 5.406031867496719e-09,
+   "R": 0.0222626,
+   "runtime_s": 0.02999675199998819
+  },
+  {
+   "benchmark": "B12",
+   "plane_seg": 40,
+   "L": 5.042426484508974e-09,
+   "R": 0.0224627,
+   "runtime_s": 0.17942608200019095
+  },
+  {
+   "benchmark": "B12",
+   "plane_seg": 60,
+   "L": 4.973671549093276e-09,
+   "R": 0.0224786,
+   "runtime_s": 0.8610571999997774
+  }
+ ]
+}

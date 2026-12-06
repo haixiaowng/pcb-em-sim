@@ -1,0 +1,15 @@
+B4 n_inc=1 seg/side=1: L=41.7245 nH (0.00s)
+B4 n_inc=3 seg/side=4: L=41.7274 nH (0.00s)
+B4 n_inc=5 seg/side=8: L=41.7296 nH (0.02s)
+B4b N=32: L=50.4986 nH (0.02s)
+B4b N=64: L=50.4456 nH (0.03s)
+B4b N=128: L=50.3993 nH (0.07s)
+B9s n=7 rw=1.0: Rac/Rdc=3.5959 (0.01s)
+B9s n=15 rw=1.5: Rac/Rdc=4.8243 (1.21s)
+B9s n=25 rw=1.5: Rac/Rdc=4.8326 (26.29s)
+B12 plane seg=20: L=5.4060 nH R=22.263 mohm (0.03s)
+B12 plane seg=40: L=5.0424 nH R=22.463 mohm (0.18s)
+B12 plane seg=60: L=4.9737 nH R=22.479 mohm (0.86s)
+B4 rectangular loop 20x10 mm, r0.25 mm (DC, equal-GMD square 0.4355 mm) 4.17296303039795e-08 -0.032441304961027796
+B4b circular loop R10 mm, r0.25 mm (DC, 128-gon, equal-GMD square) 5.0399277519024315e-08 -0.19097337159792604
+B9s square Cu bar 1x1 mm, 1 MHz 4.832552325581395 None
