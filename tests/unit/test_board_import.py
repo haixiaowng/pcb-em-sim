@@ -283,3 +283,16 @@ def test_synthetic_kicad8(tmp_path):
     assert abs(p1.at[0] - 3e-3) < 1e-12 and abs(p1.at[1] - 8.8e-3) < 1e-12
     assert fp.courtyard and fp.bbox is not None
     assert b.bbox() == pytest.approx((0.0, 0.0, 0.01, 0.01))
+
+
+def test_net_classes_and_queries(mppt):
+    assert set(mppt.net_classes) == {"Default", "Power"}
+    assert mppt.net_classes["Power"]["track_width_m"] == pytest.approx(0.4e-3)
+    assert mppt.net_class("GND") == "Power" and mppt.net_class("/BAT+") == "Default"
+    assert mppt.footprint("U1") is not None
+    assert {"LM5107", "LMR16006X"} <= {f.value for f in mppt.footprints}
+    assert len(mppt.vias_of_net("GND")) > 10 and mppt.pads_of_net("GND")
+    assert "GND" in mppt.net_layers("GND")
+    s = board_summary(mppt)
+    assert {c["name"] for c in s["net_classes"]} == {"Default", "Power"}
+    assert all(L["n_islands"] >= 1 for L in s["copper_layers"])

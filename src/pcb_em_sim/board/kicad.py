@@ -150,6 +150,7 @@ def read_kicad(path: str | Path) -> Board:
     if not ctx.nets_by_code:  # KiCad 10: nets only referenced by name
         pass
     _read_stackup(ctx, root)
+    _read_net_classes(ctx, root, path)
 
     for node in root.children():
         h = node.head
@@ -706,3 +707,55 @@ def _drop_unused_layers(ctx: _Ctx) -> None:
             item.layers = keep
     if removed:
         board.meta["unused_layers_removed"] = removed
+
+
+def _read_net_classes(ctx: _Ctx, root: SList, path: Path) -> None:
+    """Net classes: KiCad 5 ``(net_class ...)`` blocks in the board, KiCad 6+ ``net_settings`` in the
+    sibling ``.kicad_pro`` (classes, explicit assignments and wildcard patterns)."""
+    import fnmatch
+    import json
+
+    classes: dict[str, dict] = {}
+    for nc in root.find_all("net_class"):
+        if len(nc) < 2:
+            continue
+        name = str(nc[1])
+
+        def v(key):
+            c = nc.find(key)
+            return ctx.num(c) * MM if c is not None else None
+        classes[name] = {"clearance_m": v("clearance"), "track_width_m": v("trace_width"),
+                         "via_diameter_m": v("via_dia"), "via_drill_m": v("via_drill"),
+                         "nets": [str(a[1]) for a in nc.find_all("add_net") if len(a) > 1], "source": "kicad_pcb"}
+    pro = path.with_suffix(".kicad_pro")
+    if not classes and pro.exists():
+        try:
+            ns = json.loads(pro.read_text(encoding="utf-8")).get("net_settings", {}) or {}
+        except (OSError, json.JSONDecodeError):
+            ns = {}
+            ctx.board.warn(f"{pro.name}: unreadable project file, net classes not loaded")
+        for c in ns.get("classes", []) or []:
+            def mm(key):
+                x = c.get(key)
+                return float(x) * MM if isinstance(x, (int, float)) else None
+            classes[c.get("name", "?")] = {"clearance_m": mm("clearance"), "track_width_m": mm("track_width"),
+                                           "via_diameter_m": mm("via_diameter"), "via_drill_m": mm("via_drill"),
+                                           "nets": list(c.get("nets", []) or []), "source": pro.name}
+        assigned = ns.get("netclass_assignments") or {}
+        pats = ns.get("netclass_patterns") or []
+        for net in ctx.board.nets:
+            cls = assigned.get(net)
+            if isinstance(cls, list):
+                cls = cls[0] if cls else None
+            if not cls:
+                for pt in pats:
+                    if fnmatch.fnmatchcase(net, pt.get("pattern", "")):
+                        cls = pt.get("netclass")
+                        break
+            if cls and cls in classes and net not in classes[cls]["nets"]:
+                classes[cls]["nets"].append(net)
+    if classes:
+        listed = {n for c in classes.values() for n in c["nets"]}
+        if "Default" in classes:
+            classes["Default"]["nets"] += [n for n in ctx.board.nets if n not in listed]
+        ctx.board.net_classes = classes

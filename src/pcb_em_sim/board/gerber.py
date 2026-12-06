@@ -149,16 +149,34 @@ def read_gerber(folder: str | Path) -> Board:
 
     # ---- components from X2 .P pin attributes ------------------------------------------------
     for ref, pins in sorted(pin_pads.items()):
-        pads = []
+        pads: list[Pad] = []
         for pin, net, lname, obj in pins:
-            x, y = obj.x * (25.4 if str(obj.unit) == "inch" else 1.0) * MM, obj.y * (25.4 if str(obj.unit) == "inch" else 1.0) * MM
-            pads.append(Pad(ref, pin, "smd", "flash", (x, -y), (0.0, 0.0), 0.0, [], net))
+            u = _unit_mm(obj)
+            at = (round(obj.x * u * MM, 9), round(-obj.y * u * MM, 9))
+            same = next((p for p in pads if p.number == pin and math.dist(p.at, at) < 1e-6), None)
+            if same is not None:  # the same pin on another layer (through-hole)
+                if lname not in same.layers:
+                    same.layers.append(lname)
+                    same.kind = "thru_hole"
+                continue
+            parts = [_prim_geom(pr) for pr in obj.to_primitives(GMM)]
+            parts = [q for q in parts if q is not None and not q.is_empty]
+            outline: list = []
+            if parts:
+                g = _flip(shapely.union_all(parts))
+                if g.geom_type == "MultiPolygon":
+                    g = max(g.geoms, key=lambda q: q.area)
+                if g.geom_type == "Polygon":
+                    outline = [(float(a), float(b)) for a, b in g.exterior.coords[:-1]]
+            pads.append(Pad(ref, pin, "smd", "flash", at, (_flash_size(obj), _flash_size(obj)), 0.0, [lname], net,
+                            outline=outline, copper_in_shapes=True))
         xs = [p.at[0] for p in pads]
         ys = [p.at[1] for p in pads]
         side = "bottom" if all(pl[2] == board.copper_layers[-1].name for pl in pins) else "top"
         fp = Footprint(ref, "", ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2), 0.0, side)
         fp.bbox = (min(xs), min(ys), max(xs), max(ys))
-        board.footprints.append(fp)  # pads stay out of the copper (already drawn as features)
+        fp.pads = pads  # copper_in_shapes: their copper is already in the layer features
+        board.footprints.append(fp)
     if pin_pads:
         board.warn(f"{len(pin_pads)} components located from Gerber X2 pin attributes (.P): position = centre of "
                    "their pads, rotation and value unknown")

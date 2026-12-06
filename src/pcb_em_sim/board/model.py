@@ -14,6 +14,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from shapely.geometry import Polygon as _Polygon
+
+_EMPTY_GEOM = _Polygon()
+
 Point = tuple[float, float]
 
 SOURCE_FILE = "file"
@@ -239,6 +243,8 @@ class Board:
     assumptions: list[Assumption] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     has_nets: bool = True
+    # net classes: {name: {"clearance_m", "track_width_m", "via_diameter_m", "via_drill_m", "nets": [...], "source"}}
+    net_classes: dict[str, dict[str, Any]] = field(default_factory=dict)
     meta: dict[str, Any] = field(default_factory=dict)
     _cache: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -256,6 +262,40 @@ class Board:
     @property
     def pads(self) -> list[Pad]:
         return [p for f in self.footprints for p in f.pads]
+
+    # ---- queries used by the analyses ------------------------------------------------------------
+    def footprint(self, ref: str) -> Footprint | None:
+        """Footprint by reference designator (None if absent)."""
+        for f in self.footprints:
+            if f.ref == ref:
+                return f
+        return None
+
+    def pad(self, ref: str, number: str) -> Pad | None:
+        f = self.footprint(ref)
+        if f is None:
+            return None
+        return next((p for p in f.pads if p.number == number), None)
+
+    def pads_of_net(self, net: str) -> list[Pad]:
+        return [p for f in self.footprints for p in f.pads if p.net == net]
+
+    def vias_of_net(self, net: str) -> list[Via]:
+        return [v for v in self.vias if v.net == net]
+
+    def tracks_of_net(self, net: str) -> list[Track | ArcTrack]:
+        return [t for t in self.tracks if t.net == net] + [a for a in self.arcs if a.net == net]
+
+    def net_class(self, net: str) -> str | None:
+        """Name of the net class ``net`` belongs to (``Default`` if classes exist but none lists it)."""
+        for name, c in self.net_classes.items():
+            if net in c.get("nets", ()):
+                return name
+        return "Default" if "Default" in self.net_classes else None
+
+    def net_layers(self, net: str) -> list[str]:
+        """Copper layers that carry copper of ``net``."""
+        return [L for L in self.copper_layer_names if not self.net_geometry(L).get(net, _EMPTY_GEOM).is_empty]
 
     def assume(self, field_: str, value: Any, unit: str, reason: str, category: str = "stackup") -> None:
         """Record a value that was not read from the input (de-duplicated by field)."""

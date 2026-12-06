@@ -23,9 +23,11 @@ def board_summary(board: Board) -> dict[str, Any]:
     x0, y0, x1, y1 = board.bbox()
     cl = []
     for L in board.copper_layers:
+        g = board.layer_geometry(L.name)
+        n_isl = len(g.geoms) if hasattr(g, "geoms") else (0 if g.is_empty else 1)
         cl.append({"name": L.name, "index": L.index, "thickness_m": L.thickness_m,
                    "copper_area_m2": board.copper_area(L.name), "source": L.source, "kind": L.kind,
-                   "aliases": list(L.aliases)})
+                   "aliases": list(L.aliases), "n_islands": n_isl})
     outline = board.outline_polygon()
     return {
         "schema": SUMMARY_SCHEMA,
@@ -44,6 +46,8 @@ def board_summary(board: Board) -> dict[str, Any]:
         "has_nets": board.has_nets,
         "n_nets": len(board.nets),
         "nets": sorted(board.nets),
+        "net_classes": [{"name": k, **{kk: vv for kk, vv in v.items() if kk != "nets"}, "n_nets": len(v.get("nets", ())),
+                         "nets": list(v.get("nets", ()))} for k, v in board.net_classes.items()],
         "n_footprints": len(board.footprints),
         "footprints": [f.to_summary() for f in board.footprints],
         "n_pads": sum(len(f.pads) for f in board.footprints),
@@ -123,6 +127,8 @@ def board_geometry(board: Board, simplify_m: float = 0.5e-6) -> dict[str, Any]:
                                       for c in f.courtyard],
                         "pads": [p.number for p in f.pads]} for f in board.footprints],
         "nets": sorted(board.nets),
+        "net_classes": {k: {kk: vv for kk, vv in v.items() if kk != "nets"} | {"nets": list(v.get("nets", ()))}
+                        for k, v in board.net_classes.items()},
         "has_nets": board.has_nets,
     }
 
