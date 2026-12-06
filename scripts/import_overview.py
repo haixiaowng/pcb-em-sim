@@ -116,8 +116,11 @@ def main() -> None:
                                  f"<td>{html.escape(a.unit)}</td><td class=l>{html.escape(a.reason)}</td></tr>"
                                  for a in ref.assumptions) + "</table>")
     parts.append("</body></html>")
-    (OUT / "index.html").write_text("\n".join(parts), encoding="utf-8")
-    print(f"wrote {OUT / 'index.html'}")
+    page = "\n".join(parts)
+    (OUT / "index.html").write_text(page, encoding="utf-8")
+    # the project root page (served by the review gate) is the same page with paths relative to the root
+    (ROOT / "index.html").write_text(page.replace("src='import/", "src='docs/import/"), encoding="utf-8")
+    print(f"wrote {OUT / 'index.html'} and {ROOT / 'index.html'}")
 
 
 if __name__ == "__main__":
