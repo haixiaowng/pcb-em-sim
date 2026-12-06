@@ -39,6 +39,7 @@ class _Ctx:
         self.nets_by_code: dict[str, str] = {}
         self.copper_text = 0
         self.unsupported: dict[str, int] = {}
+        self.unused_layer_items: list = []  # (pad or via, keep_end_layers) with remove_unused_layers set
 
     # -- numbers ---------------------------------------------------------------------------------
     def num(self, node: SList, i: int = 1) -> float:
@@ -178,6 +179,8 @@ def read_kicad(path: str | Path) -> Board:
     if ctx.copper_text:
         board.warn(f"{ctx.copper_text} text item(s) on copper layers are not converted to copper geometry "
                    "(their area is usually negligible)")
+    if ctx.unused_layer_items:
+        _drop_unused_layers(ctx)
     if not board.outline:
         board.warn("no Edge.Cuts outline found; the board size is taken from the copper extent")
     return board
@@ -323,6 +326,8 @@ def _via(ctx: _Ctx, n: SList) -> None:
         kind = "blind"
     d = ctx.num(drill) * MM
     v = Via(at, ctx.num(size) * MM, d, cu, ctx.net_of(n), kind)
+    if _flag(n, "remove_unused_layers"):
+        ctx.unused_layer_items.append((v, _flag(n, "keep_end_layers", default=True)))
     ctx.board.vias.append(v)
     ctx.board.holes.append(Hole(at, d, True))
 
@@ -412,6 +417,8 @@ def _pad(ctx: _Ctx, n: SList, fp: Footprint, g, fp_rot: float) -> Pad | None:
     lay = n.find("layers")
     layers = ctx.layers_of(lay.atoms() if lay is not None else [])
     pad = Pad(fp.ref, number, kind, shape, at, size, prot, layers, ctx.net_of(n), drill, offset)
+    if kind == "thru_hole" and _flag(n, "remove_unused_layers"):
+        ctx.unused_layer_items.append((pad, _flag(n, "keep_end_layers", default=True)))
 
     # holes
     if drill and drill[0] > 0:
@@ -630,3 +637,72 @@ def _zone(ctx: _Ctx, n: SList) -> None:
         if len(ring) >= 3:
             z.fills.setdefault(L, []).append(ring)
     ctx.board.zones.append(z)
+
+
+def _flag(n: SList, name: str, default: bool = False) -> bool:
+    """KiCad boolean flag: ``(name)``, ``(name yes|no)`` or a bare atom ``name``."""
+    c = n.find(name)
+    if c is not None:
+        return not (len(c) > 1 and str(c[1]).lower() in ("no", "false"))
+    if n.has_atom(name):
+        return True
+    return default
+
+
+def _drop_unused_layers(ctx: _Ctx) -> None:
+    """Pads/vias with ``remove_unused_layers`` have no annulus on layers where nothing of their net
+    connects (KiCad 6+). A layer is kept if a track/arc end of the same net lies within the pad, or a
+    zone fill of the same net covers it; the outer layers stay when ``keep_end_layers`` is set."""
+    import shapely
+    from shapely.strtree import STRtree
+
+    board = ctx.board
+    names = board.copper_layer_names
+    ends: dict[tuple[str, str], list] = {}
+    for t in board.tracks:
+        ends.setdefault((t.layer, t.net), []).extend([t.start, t.end])
+    for a in board.arcs:
+        ends.setdefault((a.layer, a.net), []).extend([a.start, a.end])
+    fills: dict[tuple[str, str], list] = {}
+    for z in board.zones:
+        if z.keepout:
+            continue
+        for L, rings in z.fills.items():
+            fills.setdefault((L, z.net), []).extend(G.polygon_from_ring(r) for r in rings)
+    trees: dict = {}
+
+    def tree(kind, key, items):
+        k = (kind, key)
+        if k not in trees:
+            geoms = [shapely.Point(p) for p in items] if kind == "pt" else items
+            trees[k] = (STRtree(geoms), geoms) if geoms else None
+        return trees[k]
+
+    removed = 0
+    for item, keep_ends in ctx.unused_layer_items:
+        at = item.at
+        r = (item.diameter / 2) if isinstance(item, Via) else max(item.size) / 2
+        probe = shapely.Point(at).buffer(max(r, 1e-6))
+        keep = []
+        for L in item.layers:
+            if keep_ends and L in (names[0], names[-1]):
+                keep.append(L)
+                continue
+            ok = False
+            if item.net:
+                t = tree("pt", (L, item.net), ends.get((L, item.net), []))
+                if t is not None and len(t[0].query(probe, predicate="intersects")):
+                    ok = True
+                if not ok:
+                    f = tree("poly", (L, item.net), fills.get((L, item.net), []))
+                    if f is not None and len(f[0].query(shapely.Point(at), predicate="intersects")):
+                        ok = True
+            if ok:
+                keep.append(L)
+        removed += len(item.layers) - len(keep)
+        if isinstance(item, Via):
+            item.pad_layers = keep
+        else:
+            item.layers = keep
+    if removed:
+        board.meta["unused_layers_removed"] = removed

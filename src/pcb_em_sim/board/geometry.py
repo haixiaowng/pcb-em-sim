@@ -226,7 +226,7 @@ def _layer_items(board: "Board", layer: str) -> tuple[dict[str, list[BaseGeometr
         if a.layer == layer:
             add(a.net, stroke(a.points or [a.start, a.mid, a.end], a.width))
     for v in board.vias:
-        if layer in v.layers:
+        if layer in (v.pad_layers if v.pad_layers is not None else v.layers):
             add(v.net, circle_polygon(v.at, v.diameter / 2))
     for fp in board.footprints:
         for p in fp.pads:

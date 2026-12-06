@@ -235,3 +235,51 @@ def test_truncated_kicad_reports_line(tmp_path):
     with pytest.raises(BoardParseError) as e:
         load_board(bad)
     assert e.value.line and "broken.kicad_pcb" in str(e.value)
+
+
+# ---------------------------------------------------------------- synthetic KiCad 8 board
+KICAD8 = '''(kicad_pcb (version 20240108) (generator "pcbnew") (generator_version "8.0")
+  (general (thickness 1.6))
+  (layers (0 "F.Cu" signal) (1 "In1.Cu" signal) (2 "In2.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
+  (net 0 "") (net 1 "A") (net 2 "GND")
+  (gr_rect (start 0 0) (end 10 10) (stroke (width 0.1) (type default)) (fill none) (layer "Edge.Cuts"))
+  (segment (start 2 5) (end 5 5) (width 0.25) (layer "F.Cu") (net 1))
+  (arc (start 5 5) (mid 6.5 3.5) (end 8 5) (width 0.25) (layer "B.Cu") (net 1))
+  (via (at 5 5) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (remove_unused_layers yes) (keep_end_layers yes) (net 1))
+  (via (at 7 7) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net 2))
+  (zone (net 2) (net_name "GND") (layer "In1.Cu") (hatch edge 0.5) (connect_pads (clearance 0.2))
+    (min_thickness 0.25) (filled_areas_thickness no) (fill yes)
+    (polygon (pts (xy 6 6) (xy 9 6) (xy 9 9) (xy 6 9)))
+    (filled_polygon (layer "In1.Cu") (pts (xy 6 6) (xy 9 6) (xy 9 9) (xy 6 9))))
+  (footprint "R_0603" (layer "B.Cu") (at 3 8 90)
+    (property "Reference" "R1" (at 0 0 0) (layer "B.SilkS"))
+    (property "Value" "10k" (at 0 0 0) (layer "B.Fab"))
+    (pad "1" smd roundrect (at -0.8 0 90) (size 0.9 0.95) (layers "B.Cu" "B.Mask") (roundrect_rratio 0.25) (net 1 "A"))
+    (pad "2" smd roundrect (at 0.8 0 90) (size 0.9 0.95) (layers "B.Cu" "B.Mask") (roundrect_rratio 0.25) (net 2 "GND"))
+    (fp_line (start -1.5 -0.8) (end 1.5 -0.8) (stroke (width 0.05) (type solid)) (layer "B.CrtYd")))
+)'''
+
+
+def test_synthetic_kicad8(tmp_path):
+    p = tmp_path / "k8.kicad_pcb"
+    p.write_text(KICAD8)
+    b = load_board(p)
+    assert b.copper_layer_names == ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
+    assert set(b.nets) == {"A", "GND"}
+    v1, v2 = b.vias
+    # remove_unused_layers: annulus only where net A connects (outer layers kept)
+    assert v1.pad_layers == ["F.Cu", "B.Cu"] and v2.pad_layers is None
+    assert v1.layers == ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
+    # In2.Cu holds only the GND via annulus (0.6 mm pad minus 0.3 mm hole)
+    ann = math.pi * (0.3e-3 ** 2 - 0.15e-3 ** 2)
+    assert abs(b.copper_area("In2.Cu") - ann) / ann < 0.01
+    # the arc track is a half circle of radius 1.5 mm
+    a = b.arcs[0]
+    assert all(abs(math.dist(q, (6.5e-3, 5e-3)) - 1.5e-3) < 1e-9 for q in a.points)
+    fp = b.footprints[0]
+    assert fp.ref == "R1" and fp.value == "10k" and fp.side == "bottom" and fp.rotation_deg == 90
+    # pad 1 at local (-0.8, 0) rotated by 90 deg (KiCad sense) -> global (3, 8.8)
+    p1 = fp.pads[0]
+    assert abs(p1.at[0] - 3e-3) < 1e-12 and abs(p1.at[1] - 8.8e-3) < 1e-12
+    assert fp.courtyard and fp.bbox is not None
+    assert b.bbox() == pytest.approx((0.0, 0.0, 0.01, 0.01))

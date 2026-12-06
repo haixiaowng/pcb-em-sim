@@ -43,6 +43,54 @@ Board summary JSON (`schema: "pcbem.board_summary/1"`):
 `copper_area_m2` = area of the union of all copper on the layer (tracks, arcs, pads, via annuli, filled zones / regions; for Gerber: dark minus clear polarity).
 `--geometry` writes the render geometry the UI and report use (per-layer polygons, outline, pads, vias, footprints, nets); its format is the builder's choice, documented in this file by J2.
 
+**J2 additions to the board summary** (all optional for readers): `name`, `tool_version`, `source.generator`,
+`copper_layers[].kind` (KiCad layer type / ODB++ type), `copper_layers[].aliases` (other names of the layer, e.g. the
+canonical `F.Cu` of a layer the designer named `Top`), `board_area_m2` (area of the outline polygon), `thickness_source`,
+`stackup[].copper_weight_oz` (copper layers, derived from the thickness), `stackup[].subtype` (`core`, `prepreg`, ...),
+`stackup[].sources` (per value: `{"thickness_m": "file", "er": "default", ...}`; `stackup[].source` is the weakest of them),
+`has_nets` (false for Gerbers without X2 net attributes), `n_pads`, `n_arcs`, `n_holes {plated, non_plated}`,
+`import_time_s`, and `assumptions[].category` (`stackup` here). Copper areas exclude drilled holes for every format.
+Option `--preview PNG` writes a matplotlib picture of every copper layer.
+
+Import rules worth knowing (J2):
+- Copper layer names: KiCad 5 uses the file's names (`Top`, `GND`, ...); KiCad 6-9 use the designer's user name when the
+  layer table gives one (`(0 "F.Cu" signal "Top")` -> `Top`, alias `F.Cu`), else the canonical name; Gerbers use the
+  `.gbrjob` copper names if present, else `F.Cu`, `In1.Cu`, ..., `B.Cu` by order; ODB++ and IPC-2581 use their layer names.
+- Gerber nets come from X2 object attributes (`.N`); copper islands (pours) inherit the majority net of the netted pads and
+  tracks inside them; components come from `.P` pin attributes (position = centre of their pads, value unknown); vias from
+  X2 `ViaPad` flashes over plated holes, else (no X2) from plated round holes <= 0.6 mm that are not pins (flagged in
+  `warnings`). Gerber, ODB++ and IPC-2581 coordinates keep the file origin (KiCad's aux origin if one was used to plot).
+- Stackup priority: user `stackup.yaml` > the input (KiCad `(setup (stackup))`, `.gbrjob` `MaterialStackup`, IPC-2581
+  `<Stackup>`/`<Spec>`, ODB++ layer `attrlist`) > report defaults (FR-4 εr 4.4, tan δ 0.02, 1.6 mm, 35 µm copper; dielectric
+  thickness = (board thickness - copper) split equally). Each default is an `assumptions` entry (`board_thickness`,
+  `copper_thickness[<layer>]`, `dielectric_thickness[<layer>]`, `er[<layer>]`, `loss_tangent[<layer>]`).
+
+### Render geometry (`--geometry`, run folder `geometry.json`, `schema: "pcbem.geometry/1"`)
+
+Metres, KiCad frame (x right, y down), coordinates rounded to 0.1 µm, copper polygons simplified with a 0.5 µm tolerance.
+A polygon is `{"exterior": [[x, y], ...], "holes": [[[x, y], ...], ...]}` (rings not repeated at the end).
+```
+{ "schema": "pcbem.geometry/1", "tool_version", "units": "m", "frame", "board": name,
+  "bbox_m": [x0, y0, x1, y1],
+  "outline": {"polygons": [polygon],                      # board shape (cut-outs as holes)
+              "segments": [[[x, y], ...], ...]},          # Edge.Cuts / profile centre lines as drawn
+  "copper_layers": [names, top -> bottom],
+  "layers": [ {"name", "index", "side": "top|inner|bottom", "copper_area_m2",
+               "nets": [ {"net": name ("" = no net), "area_m2", "polygons": [polygon]} ]} ],   # union per net per layer
+  "pads": [ {"footprint": ref, "number", "net", "kind": "smd|thru_hole|np_thru_hole|connect|feature",
+             "shape", "x", "y", "rotation_deg", "size": [w, h], "layers": [names], "drill": [dx, dy] | null,
+             "outline": [[x, y], ...]} ],
+  "vias": [ {"x", "y", "d", "drill", "net", "layers": [names], "kind": "through|blind|micro"} ],
+  "holes": [ {"x", "y", "d", "plated": bool, "end": [x, y] | null} ],      # end = slot end point
+  "footprints": [ {"ref", "value", "x", "y", "rotation_deg", "side", "lib_id",
+                   "bbox": [x0, y0, x1, y1] | null, "courtyard": [[[x, y], ...], ...], "pads": [numbers]} ],
+  "nets": [names], "has_nets": bool }
+```
+The per-net polygons of a layer tile that layer's copper (their union is the layer's copper); a UI highlights a net by
+drawing its polygons on every layer, plus its pads and vias.
+
+`pcb-em-sim doctor [--json]` (J2 addition) prints dependency versions, the machine and whether tier 2 (DOLFINx) is available.
+
 `stackup.yaml` (user override, all keys optional except `layers`):
 ```yaml
 board_thickness_m: 1.6e-3

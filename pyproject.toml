@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Tiered PCB electromagnetic field simulator (closed forms, 2D/2.5D FEM, PEEC, local 3D FEM) with a local web UI"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "Proprietary (internal use)" }
+license = "LicenseRef-Proprietary"
 authors = [{ name = "Haixiao" }]
 classifiers = [
     "Programming Language :: Python :: 3",

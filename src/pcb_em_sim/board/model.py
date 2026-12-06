@@ -120,6 +120,7 @@ class Via:
     layers: list[str]
     net: str = ""
     kind: str = "through"  # through / blind / micro
+    pad_layers: list[str] | None = None  # layers with a copper annulus (None = every spanned layer)
 
 
 @dataclass
