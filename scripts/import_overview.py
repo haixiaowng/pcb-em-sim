@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Import cross-check page: imports both example boards in every supported format and writes
+``docs/index.html`` (a table comparing each format with the KiCad import) plus layer previews in
+``docs/import/``.
+
+Run with the project environment:  ~/opt/envs/pcbem/bin/python scripts/import_overview.py
+"""
+from __future__ import annotations
+
+import html
+import time
+from datetime import date
+from pathlib import Path
+
+from pcb_em_sim import __version__
+from pcb_em_sim.board import load_board
+from pcb_em_sim.board.plot import plot_board
+from pcb_em_sim.env import machine_info
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "docs"
+IMG = OUT / "import"
+
+BOARDS = {
+    "mppt-2420-hc": {
+        "title": "LibreSolar MPPT 2420 HC (primary, KiCad 5)",
+        "reference": ROOT / "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+        "others": [("KiCad 9 (re-saved)", ROOT / "tests/fixtures/mppt-2420-hc_kicad9.zip"),
+                   ("Gerber X2 + Excellon + .gbrjob", ROOT / "tests/fixtures/mppt-2420-hc_gerbers.zip"),
+                   ("ODB++", ROOT / "tests/fixtures/mppt-2420-hc_odb.tgz"),
+                   ("IPC-2581", ROOT / "tests/fixtures/mppt-2420-hc_ipc2581.zip")],
+    },
+    "esp32-poe-m1": {
+        "title": "Olimex ESP32-PoE rev M1 (second board, KiCad 7 with stackup)",
+        "reference": ROOT / "examples/boards/esp32-poe-m1/ESP32-PoE_Rev_M1.kicad_pcb",
+        "others": [("Gerber X2 + Excellon (repository)", ROOT / "examples/boards/esp32-poe-m1/Gerbers"),
+                   ("Gerber without X2 / netlist", ROOT / "tests/fixtures/esp32-poe-m1_gerbers_nox2.zip"),
+                   ("ODB++", ROOT / "tests/fixtures/esp32-poe-m1_odb.tgz"),
+                   ("IPC-2581", ROOT / "tests/fixtures/esp32-poe-m1_ipc2581.zip")],
+    },
+}
+
+CSS = """
+body{font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;margin:24px 32px;color:#1d2125;background:#fafafa}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:18px;margin:28px 0 8px} .meta{color:#5b636b;margin-bottom:18px}
+table{border-collapse:collapse;background:#fff;margin:8px 0 14px;font-variant-numeric:tabular-nums;font-size:12.5px}
+th,td{border:1px solid #d9dde1;padding:3px 6px;text-align:right;white-space:nowrap} th{background:#eef1f4;text-align:center;white-space:normal;vertical-align:bottom}
+td.w{white-space:normal;max-width:150px}
+td.l{text-align:left} .ok{color:#1a7f37;font-weight:600} .bad{color:#b42318;font-weight:600} .def{background:#fff4d6}
+img{max-width:100%;border:1px solid #d9dde1;background:#fff} .note{color:#5b636b;font-size:13px;max-width:1100px}
+figure{margin:10px 0 24px} figcaption{color:#5b636b;font-size:13px}
+"""
+
+
+def _row(label, b, ref, t):
+    s = []
+    areas = [b.copper_area(n) for n in b.copper_layer_names]
+    rareas = [ref.copper_area(n) for n in ref.copper_layer_names]
+    diffs = [100 * (a - r) / r for a, r in zip(areas, rareas)]
+    worst = max(abs(d) for d in diffs) if diffs else float("nan")
+    x0, y0, x1, y1 = b.bbox()
+    n_def = sum(1 for a in b.assumptions)
+    er = sorted({L.er for L in b.stackup if L.type == "dielectric"})
+    er_src = sorted({L.sources.get("er", L.source) for L in b.stackup if L.type == "dielectric"})
+    s.append(f"<td class=l>{html.escape(label)}</td><td class=l>{b.source.format} {html.escape(b.source.format_version)}</td>")
+    s.append(f"<td>{len(b.copper_layers)}</td><td class='l w'>{html.escape(', '.join(b.copper_layer_names))}</td>")
+    s.append(f"<td>{(x1 - x0) * 1e3:.2f} x {(y1 - y0) * 1e3:.2f}</td><td>{(b.thickness_m or 0) * 1e3:.3f}</td>")
+    s.append(f"<td>{len(b.nets) if b.has_nets else '(none)'}</td><td>{len(b.footprints)}</td><td>{len(b.vias)}</td>")
+    s.append("<td>" + " / ".join(f"{a * 1e6:.1f}" for a in areas) + "</td>")
+    cls = "ok" if worst <= 1.0 else "bad"
+    s.append(f"<td class={cls}>{worst:.3f} %</td>")
+    s.append(f"<td class={'def' if 'default' in er_src else ''}>{', '.join(f'{e:g}' for e in er)} ({', '.join(er_src)})</td>")
+    s.append(f"<td>{n_def}</td><td>{t:.2f}</td>")
+    return "<tr>" + "".join(s) + "</tr>"
+
+
+def main() -> None:
+    IMG.mkdir(parents=True, exist_ok=True)
+    m = machine_info()
+    parts = [f"<!doctype html><html lang=en><meta charset=utf-8><title>pcb-em-sim import cross-check</title>"
+             f"<style>{CSS}</style><body>",
+             "<h1>pcb-em-sim: board import cross-check (J2)</h1>",
+             f"<div class=meta>pcb-em-sim {__version__} &middot; {date.today().isoformat()} &middot; "
+             f"{html.escape(str(m['cpu']))}, {m['cores']} cores, {m['ram_gb']} GB, {html.escape(m['os'])}</div>",
+             "<p class=note>Every format is imported into the same board model (SI units, KiCad frame) and compared "
+             "with the KiCad import of the same board. Copper area = union of all copper per layer, drilled holes "
+             "removed. Acceptance: copper area within 1 % of the KiCad import. Yellow cells: values not read from the "
+             "input (report defaults, listed as assumptions). Gerber, ODB++ and IPC-2581 fixtures were exported with "
+             "KiCad 9.0.9 (tests/fixtures/README.md). The remaining 0.02-0.06 % difference is copper text "
+             "(e.g. the '70µm' label on the MPPT top layer), which the exported formats contain and the KiCad importer "
+             "skips with a warning.</p>"]
+    for key, spec in BOARDS.items():
+        t0 = time.perf_counter()
+        ref = load_board(spec["reference"])
+        _ = [ref.copper_area(n) for n in ref.copper_layer_names]
+        tref = time.perf_counter() - t0
+        rows = [_row("KiCad (reference)", ref, ref, tref)]
+        for label, p in spec["others"]:
+            t0 = time.perf_counter()
+            b = load_board(p)
+            _ = [b.copper_area(n) for n in b.copper_layer_names]
+            rows.append(_row(label, b, ref, time.perf_counter() - t0))
+        img = IMG / f"{key}_layers.png"
+        plot_board(ref, img, dpi=90)
+        parts.append(f"<h2>{html.escape(spec['title'])}</h2>")
+        parts.append("<table><tr><th>input</th><th>format</th><th>Cu layers</th><th>names (top to bottom)</th>"
+                     "<th>size (mm)</th><th>thick&shy;ness (mm)</th><th>nets</th><th>foot&shy;prints</th><th>vias</th>"
+                     "<th>copper area per layer (mm&sup2;)</th><th>max area diff vs KiCad</th><th>&epsilon;r (source)</th>"
+                     "<th>assump&shy;tions</th><th>import (s)</th></tr>" + "".join(rows) + "</table>")
+        parts.append(f"<figure><img src='import/{img.name}' alt='{key} copper layers'><figcaption>{html.escape(ref.name)}: "
+                     "copper per layer coloured by net (KiCad import), drilled holes black, board outline grey, "
+                     "reference designators on the outer layers. Coordinates in mm, KiCad frame (y down).</figcaption></figure>")
+        if ref.assumptions:
+            parts.append("<table><tr><th>assumption (KiCad import)</th><th>value</th><th>unit</th><th>reason</th></tr>" +
+                         "".join(f"<tr class=def><td class=l>{html.escape(a.field)}</td><td>{a.value:.4g}</td>"
+                                 f"<td>{html.escape(a.unit)}</td><td class=l>{html.escape(a.reason)}</td></tr>"
+                                 for a in ref.assumptions) + "</table>")
+    parts.append("</body></html>")
+    (OUT / "index.html").write_text("\n".join(parts), encoding="utf-8")
+    print(f"wrote {OUT / 'index.html'}")
+
+
+if __name__ == "__main__":
+    main()

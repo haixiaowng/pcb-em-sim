@@ -39,10 +39,11 @@ def plot_board(board: Board, out: str | Path, layers: list[str] | None = None, d
     names = layers or board.copper_layer_names
     x0, y0, x1, y1 = (v * 1e3 for v in board.bbox())
     w, h = max(x1 - x0, 1e-3), max(y1 - y0, 1e-3)
-    ncol = min(len(names), 2 if len(names) > 1 else 1)
+    ncol = min(len(names), 4 if h > 1.6 * w else (2 if len(names) > 1 else 1))  # tall boards: one row
     nrow = int(np.ceil(len(names) / ncol))
     panel = 6.0
-    fig, axes = plt.subplots(nrow, ncol, figsize=(panel * ncol * min(1.6, max(0.5, w / h)) + 0.5, panel * nrow),
+    aspect = min(1.6, max(0.3, w / h))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(panel * ncol * aspect + 0.6 * ncol, panel * nrow + 0.6),
                              squeeze=False)
     cmap = plt.get_cmap("tab20")
     outline = board.outline_polygon()
