@@ -243,3 +243,41 @@ def test_geometry_lod_shrinks_output(ref):
     assert small < 0.5 * full
     with pytest.raises(ValueError):
         board_geometry(b, lod="tiny")
+
+
+def test_synthetic_nets_match_real_nets():
+    """Island connectivity (ignoring the X2 nets) reproduces the real netlist: no synthetic net mixes two real
+    nets and no real net is split over several synthetic nets."""
+    from pcb_em_sim.board.islands import island_nets
+    b = load_board(FIX / "mppt-2420-hc_gerbers.zip")
+    r = island_nets(b)
+    real_of: dict[str, set] = {}
+    for L in b.copper_layer_names:
+        ng = {n: g for n, g in b.net_geometry(L).items() if n}
+        for iid, g in r.islands[L]:
+            inner = g.buffer(-1e-6)
+            real_of.setdefault(r.net_of[iid], set()).update(n for n, rg in ng.items() if rg.intersects(inner))
+    assert all(len(v) <= 1 for v in real_of.values())
+    groups_per_net: dict[str, int] = {}
+    for v in real_of.values():
+        for n in v:
+            groups_per_net[n] = groups_per_net.get(n, 0) + 1
+    assert set(groups_per_net) == {n for n in b.nets if any(n in b.net_geometry(L) for L in b.copper_layer_names)}
+    assert max(groups_per_net.values()) == 1
+
+
+def test_synthetic_nets_in_geometry_without_x2():
+    b = load_board(FIX / "esp32-poe-m1_gerbers_nox2.zip")
+    assert not b.has_nets
+    g = board_geometry(b)
+    assert g["nets_synthetic"] and len(g["nets"]) > 100
+    ids = [e["island"] for L in g["layers"] for e in L["nets"]]
+    assert len(ids) == len(set(ids)) and ids[0] == "island:L1:1"
+    assert set(g["islands"]) == set(g["nets"])
+    assert sum(1 for v in g["vias"] if v["net"]) >= len(g["vias"]) - 5
+    s = board_summary(b)
+    assert s["synthetic_nets"]["n_nets"] == len(g["nets"])
+    again = board_geometry(load_board(FIX / "esp32-poe-m1_gerbers_nox2.zip"))
+    assert again["islands"] == g["islands"]  # stable ids and groups
+    # boards with a netlist keep their real nets
+    assert board_geometry(load_board(FIX / "mppt-2420-hc_gerbers.zip"))["nets_synthetic"] is False

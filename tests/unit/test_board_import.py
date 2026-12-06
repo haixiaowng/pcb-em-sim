@@ -10,7 +10,7 @@ import pytest
 from pcb_em_sim.board import geometry as G
 from pcb_em_sim.board import load_board
 from pcb_em_sim.board.export import board_geometry, board_summary
-from pcb_em_sim.board.safezip import extract_zip
+from pcb_em_sim.board.safezip import extract_tar, extract_zip
 from pcb_em_sim.board.sexpr import Source, parse
 from pcb_em_sim.errors import BoardParseError, InputFileError
 
@@ -311,3 +311,68 @@ def test_errors_inside_archives_name_the_archive(tmp_path):
     zipfile.ZipFile(empty, "w").close()
     with pytest.raises(InputFileError, match="archive contains no recognisable board files"):
         load_board(empty)
+
+
+def _tgz(path, entries):
+    """Build a .tgz from (name, kind, payload) with kind in file|dir|sym|hard|fifo."""
+    import io
+    import tarfile
+    with tarfile.open(path, "w:gz") as tf:
+        for name, kind, payload in entries:
+            ti = tarfile.TarInfo(name)
+            if kind == "file":
+                data = payload.encode() if isinstance(payload, str) else payload
+                ti.size = len(data)
+                tf.addfile(ti, io.BytesIO(data))
+                continue
+            ti.type = {"dir": tarfile.DIRTYPE, "sym": tarfile.SYMTYPE, "hard": tarfile.LNKTYPE,
+                       "fifo": tarfile.FIFOTYPE}[kind]
+            ti.linkname = payload or ""
+            tf.addfile(ti)
+    return path
+
+
+@pytest.mark.parametrize("entries,expect", [
+    ([("../evil.txt", "file", "x")], "path traversal"),
+    ([("odb/../../evil.txt", "file", "x")], "path traversal"),
+    ([("/etc/evil.txt", "file", "x")], "absolute path"),
+    ([("odb/link", "sym", "/etc/passwd")], "links are not allowed"),
+    ([("odb/a.txt", "file", "x"), ("odb/hard", "hard", "odb/a.txt")], "links are not allowed"),
+    ([("odb/pipe", "fifo", None)], "devices and FIFOs"),
+])
+def test_tar_unsafe_members_rejected(tmp_path, entries, expect):
+    arc = _tgz(tmp_path / "bad.tgz", entries)
+    dest = tmp_path / "out"
+    with pytest.raises(InputFileError, match=expect):
+        extract_tar(arc, dest)
+    assert not dest.exists() or not any(dest.rglob("*"))  # nothing written before validation
+    assert not (tmp_path / "evil.txt").exists()
+
+
+def test_tar_rejected_through_load_board(tmp_path):
+    arc = _tgz(tmp_path / "board_odb.tgz", [("odb/matrix/matrix", "file", ""), ("odb/x", "sym", "../../secret")])
+    with pytest.raises(InputFileError, match="links are not allowed") as ei:
+        load_board(arc)
+    assert "board_odb.tgz" in str(ei.value)
+
+
+def test_tar_streams_large_member(tmp_path, monkeypatch):
+    import pcb_em_sim.board.safezip as sz
+    payload = b"0123456789abcdef" * (3 << 16)  # 3 MB: several 1 MB chunks
+    arc = _tgz(tmp_path / "ok.tgz", [("odb", "dir", None), ("odb/big.bin", "file", payload)])
+    out = extract_tar(arc, tmp_path / "out")
+    assert (out / "odb/big.bin").read_bytes() == payload
+    monkeypatch.setattr(sz, "MAX_MEMBER_BYTES", 1 << 20)
+    with pytest.raises(InputFileError, match="limit"):
+        extract_tar(arc, tmp_path / "out2")
+    monkeypatch.setattr(sz, "MAX_MEMBER_BYTES", 300 << 20)
+    monkeypatch.setattr(sz, "MAX_MEMBERS", 1)
+    with pytest.raises(InputFileError, match="more than 1 members"):
+        extract_tar(arc, tmp_path / "out3")
+
+
+def test_tar_corrupt(tmp_path):
+    p = tmp_path / "junk.tgz"
+    p.write_bytes(b"\x1f\x8b\x08\x00" + b"not really gzip" * 20)
+    with pytest.raises(InputFileError, match="tar archive"):
+        extract_tar(p, tmp_path / "o")

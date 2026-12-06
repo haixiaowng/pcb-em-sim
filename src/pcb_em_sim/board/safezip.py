@@ -81,26 +81,39 @@ def extract_zip(archive: str | Path, dest: str | Path) -> Path:
 
 
 def extract_tar(archive: str | Path, dest: str | Path) -> Path:
-    """Extract a tar / tar.gz / tgz archive safely (regular files and directories only)."""
+    """Extract a tar / tar.gz / tgz archive safely (regular files and directories only).
+
+    Every member is validated before anything is written (absolute paths, ``..``, symbolic and hard
+    links, devices and FIFOs are rejected; member count, member size and total size are limited), then
+    regular files are streamed to disk in 1 MB chunks with the byte count re-checked while copying.
+    """
     archive, dest = Path(archive), Path(dest)
     try:
         tf = tarfile.open(archive)
     except (tarfile.TarError, OSError) as e:
         raise InputFileError(archive, f"not a valid tar archive ({e})") from None
     with tf:
-        members = tf.getmembers()
-        if len(members) > MAX_MEMBERS:
-            raise InputFileError(archive, f"archive has {len(members)} members (limit {MAX_MEMBERS})")
+        members = []
         total = 0
-        for m in members:
-            _check_name(archive, m.name)
-            if not (m.isfile() or m.isdir()):
-                raise InputFileError(archive, f"unsafe archive member {m.name!r}: links and devices are not allowed")
-            if m.size > MAX_MEMBER_BYTES:
-                raise InputFileError(archive, f"member {m.name!r} exceeds the size limit")
-            total += m.size
-            if total > MAX_TOTAL_BYTES:
-                raise InputFileError(archive, "archive expands beyond the size limit")
+        try:
+            for m in tf:  # lazy: stops at the member limit instead of indexing a huge archive first
+                members.append(m)
+                if len(members) > MAX_MEMBERS:
+                    raise InputFileError(archive, f"archive has more than {MAX_MEMBERS} members")
+                _check_name(archive, m.name)
+                if m.issym() or m.islnk():
+                    raise InputFileError(archive, f"unsafe archive member {m.name!r}: links are not allowed "
+                                         f"(points to {m.linkname!r})")
+                if not (m.isfile() or m.isdir()):
+                    raise InputFileError(archive, f"unsafe archive member {m.name!r}: devices and FIFOs are not allowed")
+                if m.size > MAX_MEMBER_BYTES:
+                    raise InputFileError(archive, f"member {m.name!r} is {m.size / 1e6:.0f} MB "
+                                         f"(limit {MAX_MEMBER_BYTES / 1e6:.0f} MB)")
+                total += m.size
+                if total > MAX_TOTAL_BYTES:
+                    raise InputFileError(archive, f"archive expands to more than {MAX_TOTAL_BYTES / 1e9:.1f} GB")
+        except (tarfile.TarError, EOFError, OSError) as e:
+            raise InputFileError(archive, f"corrupt tar archive ({e})") from None
         dest.mkdir(parents=True, exist_ok=True)
         root = dest.resolve()
         for m in members:
@@ -115,6 +128,14 @@ def extract_tar(archive: str | Path, dest: str | Path) -> Path:
             if src is None:
                 continue
             with src, open(target, "wb") as out:
-                out.write(src.read())
+                n = 0
+                while True:
+                    chunk = src.read(1 << 20)
+                    if not chunk:
+                        break
+                    n += len(chunk)
+                    if n > MAX_MEMBER_BYTES:
+                        raise InputFileError(archive, f"member {m.name!r} is larger than declared")
+                    out.write(chunk)
             os.chmod(target, 0o644)
     return dest

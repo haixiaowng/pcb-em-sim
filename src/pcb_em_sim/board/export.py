@@ -46,6 +46,7 @@ def board_summary(board: Board) -> dict[str, Any]:
         "stackup_confidence": _stackup_confidence(board),
         "has_nets": board.has_nets,
         "n_nets": len(board.nets),
+        **({"synthetic_nets": _synthetic_summary(board)} if not board.has_nets else {}),
         "nets": sorted(board.nets),
         "net_classes": [{"name": k, **{kk: vv for kk, vv in v.items() if kk != "nets"}, "n_nets": len(v.get("nets", ())),
                          "nets": list(v.get("nets", ()))} for k, v in board.net_classes.items()],
@@ -61,6 +62,13 @@ def board_summary(board: Board) -> dict[str, Any]:
         "assumptions": [a.to_dict() for a in board.assumptions],
         "warnings": list(board.warnings),
     }
+
+
+def _synthetic_summary(board: Board) -> dict[str, Any]:
+    from .islands import island_nets
+    r = island_nets(board)
+    return {"n_islands": sum(len(v) for v in r.islands.values()), "n_nets": len(r.members),
+            "method": "copper islands joined through vias and plated holes (no netlist in the input)"}
 
 
 def _stackup_confidence(board: Board) -> str:
@@ -160,9 +168,29 @@ def board_geometry(board: Board, simplify_m: float | None = None, lod: str = "fu
     tol, quantum = LOD[lod]
     if simplify_m is None:
         simplify_m = tol
+    synth = None
+    if not board.has_nets:
+        from .islands import island_nets
+        synth = island_nets(board)
     layers = []
     for L in board.copper_layers:
         nets = []
+        if synth is not None:
+            # no netlist: one entry per copper island, named by its synthetic (connectivity) net
+            for iid, g in synth.islands.get(L.name, []):
+                if encoding == "flat":
+                    flat = polygons_flat(g, quantum, simplify_m)
+                    if flat:
+                        nets.append({"net": synth.net_of[iid], "island": iid, "area_m2": float(g.area), **flat})
+                else:
+                    polys = polygons_json(g, simplify_m)
+                    if polys:
+                        nets.append({"net": synth.net_of[iid], "island": iid, "area_m2": float(g.area),
+                                     "polygons": polys})
+            layers.append({"name": L.name, "aliases": list(L.aliases), "index": L.index, "side": "top" if L.index == 0
+                           else ("bottom" if L.index == len(board.copper_layers) - 1 else "inner"),
+                           "copper_area_m2": board.copper_area(L.name), "nets": nets})
+            continue
         for net, g in sorted(board.net_geometry(L.name).items()):
             if encoding == "flat":
                 flat = polygons_flat(g, quantum, simplify_m)
@@ -196,9 +224,10 @@ def board_geometry(board: Board, simplify_m: float | None = None, lod: str = "fu
                   "size": [_r(p.size[0]), _r(p.size[1])], "layers": p.layers,
                   "drill": [_r(p.drill[0]), _r(p.drill[1])] if p.drill else None,
                   "outline": _ring(p.outline)} for p in board.pads],
-        "vias": [{"x": _r(v.at[0]), "y": _r(v.at[1]), "d": _r(v.diameter), "drill": _r(v.drill), "net": v.net,
+        "vias": [{"x": _r(v.at[0]), "y": _r(v.at[1]), "d": _r(v.diameter), "drill": _r(v.drill),
+                  "net": v.net if synth is None else synth.via_net.get(i, ""),
                   "layers": v.layers, "pad_layers": v.pad_layers if v.pad_layers is not None else v.layers,
-                  "kind": v.kind} for v in board.vias],
+                  "kind": v.kind} for i, v in enumerate(board.vias)],
         "holes": [{"x": _r(h.at[0]), "y": _r(h.at[1]), "d": _r(h.diameter), "plated": h.plated,
                    "end": [_r(h.end[0]), _r(h.end[1])] if h.end else None} for h in board.holes],
         "footprints": [{"ref": f.ref, "value": f.value, "x": _r(f.at[0]), "y": _r(f.at[1]),
@@ -207,7 +236,9 @@ def board_geometry(board: Board, simplify_m: float | None = None, lod: str = "fu
                         "courtyard": [_ring(c) if c[0] == c[-1] else [[_r(x), _r(y)] for x, y in c]
                                       for c in f.courtyard],
                         "pads": [p.number for p in f.pads]} for f in board.footprints],
-        "nets": sorted(board.nets),
+        "nets": sorted(board.nets) if synth is None else list(synth.members),
+        "nets_synthetic": synth is not None,
+        **({"islands": synth.members} if synth is not None else {}),
         "net_classes": {k: {kk: vv for kk, vv in v.items() if kk != "nets"} | {"nets": list(v.get("nets", ()))}
                         for k, v in board.net_classes.items()},
         "has_nets": board.has_nets,
