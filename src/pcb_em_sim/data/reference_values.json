@@ -1,0 +1,252 @@
+{
+ "_doc": "Pinned benchmark reference values (planner, job 108, 2026-12-06). Computed with docs/research/trials/benchmarks.py (J1 commit 40ecd86) using numpy 2.5.5 / scipy 1.18.1. SI units. Only cases with exact or independently published references are here; self-ref cases (V1b, V3, V4b, V5b, V6b, V6c, V7b) are referenced against the tool's own converged solution and must be labelled SELF-REF. No job may edit this file.",
+ "tolerances_pct": {
+  "Z0": 3,
+  "eeff": 3,
+  "R_dc": 3,
+  "V_drop": 3,
+  "L": 5,
+  "Rac_Rdc": 10,
+  "E_peak": 10,
+  "H_peak": 10,
+  "H": 10,
+  "map_L2": 10
+ },
+ "cases": [
+  {
+   "id": "V1a",
+   "quantity": "Z0",
+   "value": 50.617261641174224,
+   "unit": "ohm",
+   "tolerance_pct": 3,
+   "source": "Hammerstad & Jensen 1980, t=0 (Z0 < 0.03 %)",
+   "geometry": {
+    "w": 0.003,
+    "h": 0.0016,
+    "t": 0.0,
+    "er": 4.4,
+    "box_m": 0.2
+   }
+  },
+  {
+   "id": "V1a",
+   "quantity": "eeff",
+   "value": 3.3254548131553996,
+   "unit": "1",
+   "tolerance_pct": 3,
+   "source": "Hammerstad & Jensen 1980, t=0 (< 0.2 %)",
+   "geometry": {
+    "w": 0.003,
+    "h": 0.0016,
+    "t": 0.0,
+    "er": 4.4,
+    "box_m": 0.2
+   }
+  },
+  {
+   "id": "V2",
+   "quantity": "Z0",
+   "value": 47.91243840299214,
+   "unit": "ohm",
+   "tolerance_pct": 3,
+   "source": "Cohn 1954 exact conformal map, t=0",
+   "geometry": {
+    "w": 0.0005,
+    "b": 0.001,
+    "t": 0.0,
+    "er": 4.4
+   }
+  },
+  {
+   "id": "V4a",
+   "quantity": "R_dc",
+   "value": 0.0003284727357134528,
+   "unit": "ohm",
+   "tolerance_pct": 3,
+   "source": "exact rho ln(b/a)/(2 pi t)",
+   "geometry": {
+    "a": 0.00015,
+    "b": 0.01,
+    "t": 3.5e-05,
+    "rho": 1.72e-08
+   }
+  },
+  {
+   "id": "V5a",
+   "quantity": "L_dc",
+   "value": 4.1743172333816724e-08,
+   "unit": "H",
+   "tolerance_pct": 5,
+   "source": "thin-wire partial inductance (Ruehli/Grover) + mu0/8pi internal, +-0.5 %",
+   "geometry": {
+    "a": 0.02,
+    "b": 0.01,
+    "r": 0.00025,
+    "rho": 1.72e-08
+   }
+  },
+  {
+   "id": "V5a",
+   "quantity": "L_1MHz",
+   "value": 4.0302478042120956e-08,
+   "unit": "H",
+   "tolerance_pct": 5,
+   "source": "thin-wire partial inductance (surface current) + exact Bessel internal inductance at 1 MHz, +-0.5 %",
+   "geometry": {
+    "a": 0.02,
+    "b": 0.01,
+    "r": 0.00025,
+    "rho": 1.72e-08,
+    "f_hz": 1000000.0
+   },
+   "internal_L_per_m": 2.598842847173719e-08
+  },
+  {
+   "id": "V6a",
+   "quantity": "Rac_Rdc",
+   "value": 4.049727622042174,
+   "unit": "1",
+   "tolerance_pct": 10,
+   "source": "exact Bessel J0/J1, isolated round wire",
+   "geometry": {
+    "d": 0.001,
+    "f": 1000000.0,
+    "rho": 1.72e-08
+   }
+  },
+  {
+   "id": "V7a",
+   "quantity": "E_peak",
+   "value": 802278.1617244771,
+   "unit": "V/m",
+   "tolerance_pct": 10,
+   "source": "exact image line-charge solution",
+   "geometry": {
+    "a": 0.0005,
+    "D": 0.003,
+    "V": 1000.0,
+    "note": "cylinders of radius a centred at x = -D/2 and +D/2, voltages +-V/2"
+   },
+   "peak_location_m": [
+    [
+     -0.001,
+     0.0
+    ],
+    [
+     0.001,
+     0.0
+    ]
+   ],
+   "location_tolerance_m": 0.0001
+  },
+  {
+   "id": "V8a",
+   "quantity": "H",
+   "value": 35.77708763999664,
+   "unit": "A/m",
+   "tolerance_pct": 10,
+   "source": "exact Biot-Savart, circular filament on axis",
+   "geometry": {
+    "R": 0.01,
+    "z": 0.005,
+    "I": 1.0
+   },
+   "probe_m": [
+    0,
+    0,
+    0.005
+   ]
+  },
+  {
+   "id": "V8b",
+   "quantity": "H_center",
+   "value": 36.385850724238225,
+   "unit": "A/m",
+   "tolerance_pct": 10,
+   "source": "exact Biot-Savart, rectangular filament",
+   "geometry": {
+    "a": 0.02,
+    "b": 0.01,
+    "z": 0.005,
+    "I": 1.0
+   },
+   "probe_m": [
+    0,
+    0,
+    0.005
+   ]
+  },
+  {
+   "id": "V8b",
+   "quantity": "H_peak",
+   "value": 36.63394517202661,
+   "unit": "A/m",
+   "tolerance_pct": 10,
+   "source": "exact Biot-Savart max of |H| over the 41 x 41 map grid",
+   "geometry": {
+    "a": 0.02,
+    "b": 0.01,
+    "z": 0.005,
+    "I": 1.0,
+    "loop_corners_m": [
+     [
+      -0.01,
+      -0.005,
+      0.0
+     ],
+     [
+      0.01,
+      -0.005,
+      0.0
+     ],
+     [
+      0.01,
+      0.005,
+      0.0
+     ],
+     [
+      -0.01,
+      0.005,
+      0.0
+     ]
+    ],
+    "map": {
+     "x_m": [
+      -0.01,
+      0.01
+     ],
+     "y_m": [
+      -0.01,
+      0.01
+     ],
+     "z_m": 0.005,
+     "n": [
+      41,
+      41
+     ],
+     "exclude_within_m_of_conductor": 0.0002
+    }
+   },
+   "peak_location_m": [
+    -0.004,
+    0.0,
+    0.005
+   ],
+   "location_tolerance_m": 0.0001
+  },
+  {
+   "id": "V8b",
+   "quantity": "map_L2",
+   "value": 0.0,
+   "unit": "1",
+   "tolerance_pct": 10,
+   "source": "relative L2 of |H| map vs exact Biot-Savart on the grid above (the value is the error itself)",
+   "geometry": {
+    "a": 0.02,
+    "b": 0.01,
+    "z": 0.005,
+    "I": 1.0
+   }
+  }
+ ]
+}

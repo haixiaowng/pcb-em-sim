@@ -1,0 +1,26 @@
+{
+  "_doc": "Hand-recorded by the planner (job 108, 2026-12-06) from the TI PDFs in examples/datasheets/. Pages are 1-based PDF page indices. Values are SI. 'pages' lists every page where the value is stated; the tool may cite any of them. 'parameter' is the tool's canonical parameter name (see the J3 brief).",
+  "rel_tol": 0.02,
+  "values": [
+    {"file": "lm5107.pdf", "part": "LM5107", "parameter": "t_rise", "value": 15e-9, "unit": "s", "pages": [1, 6], "text": "Drives 1000 pF Load With 15-ns Rise and Fall Times / Either Output Rise/Fall Time CL = 1000 pF 15"},
+    {"file": "lm5107.pdf", "part": "LM5107", "parameter": "t_fall", "value": 15e-9, "unit": "s", "pages": [1, 6], "text": "15-ns Rise and Fall Times"},
+    {"file": "lm5107.pdf", "part": "LM5107", "parameter": "i_peak_sink", "value": 1.4, "unit": "A", "pages": [1, 5], "text": "High Peak Output Current (1.4-A Sink / 1.3-A Source)"},
+    {"file": "lm5107.pdf", "part": "LM5107", "parameter": "i_peak_source", "value": 1.3, "unit": "A", "pages": [1, 5], "text": "High Peak Output Current (1.4-A Sink / 1.3-A Source)"},
+    {"file": "lm5107.pdf", "part": "LM5107", "parameter": "t_prop", "value": 27e-9, "unit": "s", "pages": [1, 6], "text": "Fast Propagation Times (27-ns Typical)"},
+    {"file": "lmr16006.pdf", "part": "LMR16006X", "parameter": "f_sw", "value": 700e3, "unit": "Hz", "pages": [1, 5, 6], "text": "Switching frequency LMR16006X 595 700 805 kHz / 0.7 MHz"},
+    {"file": "lmr16006.pdf", "part": "LMR16006", "parameter": "v_in_max", "value": 60.0, "unit": "V", "pages": [1], "text": "Input Voltage Range 4 V to 60 V"},
+    {"file": "lmr16006.pdf", "part": "LMR16006", "parameter": "v_in_min", "value": 4.0, "unit": "V", "pages": [1], "text": "Input Voltage Range 4 V to 60 V"},
+    {"file": "lmr16006.pdf", "part": "LMR16006", "parameter": "i_out_max", "value": 0.6, "unit": "A", "pages": [1], "text": "Output Current up to 600 mA"},
+    {"file": "tps62a02a.pdf", "part": "TPS62A02A", "parameter": "f_sw", "value": 2.4e6, "unit": "Hz", "pages": [1, 5, 8], "text": "2.4MHz switching frequency / fSW(FCCM) 2400 kHz"},
+    {"file": "tps62a02a.pdf", "part": "TPS62A02A", "parameter": "v_in_max", "value": 5.5, "unit": "V", "pages": [1, 4], "text": "2.5V to 5.5V input voltage range"},
+    {"file": "tps62a02a.pdf", "part": "TPS62A02A", "parameter": "v_in_min", "value": 2.5, "unit": "V", "pages": [1, 4], "text": "2.5V to 5.5V input voltage range"},
+    {"file": "tps62a02a.pdf", "part": "TPS62A02A", "parameter": "i_out_max", "value": 2.0, "unit": "A", "pages": [1, 4], "text": "1A, 2A, High-Efficiency, Synchronous Buck Converters (TPS62A02 = 2 A)"}
+  ],
+  "sections": [
+    {"file": "lm5107.pdf", "kind": "layout_guidelines", "pages": [17]},
+    {"file": "lmr16006.pdf", "kind": "layout_guidelines", "pages": [17]},
+    {"file": "tps62a02a.pdf", "kind": "layout_guidelines", "pages": [17]},
+    {"file": "lmr16006.pdf", "kind": "pin_functions", "pages": [3]},
+    {"file": "tps62a02a.pdf", "kind": "pin_functions", "pages": [3]}
+  ]
+}

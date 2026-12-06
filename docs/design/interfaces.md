@@ -1,0 +1,216 @@
+# pcb-em-sim interface contract (planner, job 108)
+
+This file fixes the interfaces that the locked functional tests (`tests/functional/test_J*.py`) and the
+jobs rely on. Jobs may **add** commands, options, JSON fields and DOM elements. They must not rename or remove
+anything listed here without a planner change. All JSON is UTF-8. All physical values are **SI** (m, Ω, H, V, A, Hz, s, K, V/m, A/m, A/m²).
+
+## 1. Package and environment
+
+- Package `pcb_em_sim` in `src/pcb_em_sim/` (src layout, `pyproject.toml`, console script `pcb-em-sim`, also `python -m pcb_em_sim`).
+  `pcb_em_sim.__version__` exists. `pcb-em-sim --version` prints it.
+- Suggested layout: `board/` (model, kicad, gerber, odbpp, ipc2581, stackup), `datasheets/`, `tier0/` (closed forms),
+  `solvers/` (`fem2d`, `sheet_dc`, `peec`, `biot_savart`, `fem3d`), `verification/` (benchmark models, runner, export, verify),
+  `analysis/` (orchestrator, findings, suggestions), `report/`, `ui/` (server + vendored static files), `config/thresholds.yaml`, `cli.py`.
+- Environment: `environment.yml` (conda-forge, every package pinned `name=version`; pip section pinned `name==version`),
+  created in user space with `~/opt/bin/micromamba` at `~/opt/envs/pcbem`. Tests use `PCBEM_PYTHON` (default `~/opt/envs/pcbem/bin/python`).
+  DOLFINx JIT needs the env's compilers on `PATH`; the tool must arrange that itself (e.g. prepend `sys.prefix/bin` to `PATH` before importing dolfinx), so tests do not need to.
+- `src/pcb_em_sim/data/reference_values.json` holds the pinned exact references (V1a, V2, V4a, V5a, V6a, V7a, V8a, V8b). It is pinned: read it, never edit it.
+- The core never imports from `docs/research/` and never needs the network. The optional Anthropic layer is used only if `ANTHROPIC_API_KEY` is set.
+
+## 2. Coordinates
+
+Board coordinates are metres in the **KiCad frame** (x to the right, y downwards, KiCad's origin). Gerber, ODB++ and IPC-2581 importers map into the same orientation (y flipped from Gerber's y-up), so a point means the same thing for every format and in the UI. The UI shows the same frame in mm.
+
+## 3. `pcb-em-sim import BOARD [--stackup stackup.yaml] [--json OUT] [--geometry OUT]`
+
+BOARD is a `.kicad_pcb`, a Gerber/Excellon directory or `.zip` (optional `.gbrjob`), an ODB++ directory/`.tgz`, or an IPC-2581 `.xml`/`.cvg`.
+Errors: non-zero exit and a message naming the file and, for parse errors, the line (and column or token).
+
+Board summary JSON (`schema: "pcbem.board_summary/1"`):
+```
+{ "schema", "source": {"path", "format": "kicad|gerber|odbpp|ipc2581", "format_version"},
+  "n_copper_layers": int,
+  "copper_layers": [ {"name", "index", "thickness_m", "copper_area_m2", "source": "file|user|default"} ],   # ordered top -> bottom
+  "board_bbox_m": [x0, y0, x1, y1], "board_size_m": [w, h], "thickness_m",
+  "stackup": [ {"name", "type": "copper|dielectric|mask", "thickness_m", "er", "loss_tangent", "material", "source": "file|user|default"} ],
+  "n_nets": int,            # named nets; the unnamed KiCad net 0 is NOT counted
+  "nets": [names], "n_footprints": int,
+  "footprints": [ {"ref", "value", "x_m", "y_m", "rotation_deg", "side": "top|bottom"} ],
+  "n_vias": int, "n_tracks": int, "n_zones": int,
+  "assumptions": [ {"field", "value", "unit", "reason"} ],   # every default / value not read from the input
+  "warnings": [str] }
+```
+`copper_area_m2` = area of the union of all copper on the layer (tracks, arcs, pads, via annuli, filled zones / regions; for Gerber: dark minus clear polarity).
+`--geometry` writes the render geometry the UI and report use (per-layer polygons, outline, pads, vias, footprints, nets); its format is the builder's choice, documented in this file by J2.
+
+`stackup.yaml` (user override, all keys optional except `layers`):
+```yaml
+board_thickness_m: 1.6e-3
+layers:                      # top -> bottom, copper and dielectric interleaved
+  - {name: F.Cu,  type: copper,     thickness_m: 35e-6}
+  - {name: core1, type: dielectric, thickness_m: 0.48e-3, er: 4.2, loss_tangent: 0.015, material: FR4}
+  ...
+```
+Values from this file get `source: "user"`.
+
+## 4. `pcb-em-sim datasheets PDF_OR_DIR... [--board BOARD] [--overrides FILE] [--out DIR] [--json OUT]`
+
+Writes `DIR/datasheet_values.json` (and `--json OUT` if given) and `DIR/datasheet_overrides.yaml`.
+```
+{ "schema": "pcbem.datasheet_values/1",
+  "files": [ {"file", "sha256", "pages", "part"} ],
+  "values": [ {"part", "parameter", "value", "unit", "file", "page", "bbox": [x0, top, x1, bottom],
+               "text", "confidence": 0..1, "method": "table|labelled_line|free_text|llm_cited",
+               "status": "accepted|needs_review|confirmed|overridden", "original_value"} ],
+  "sections": [ {"file", "kind": "layout_guidelines|pin_functions|electrical_characteristics|...", "title", "page", "bbox"} ],
+  "pins": [ {"part", "pin", "name", "function", "file", "page"} ] }
+```
+`file` is the PDF's basename; `page` is 1-based. Canonical parameter names: `f_sw`, `t_rise`, `t_fall`, `t_prop`,
+`i_peak_source`, `i_peak_sink`, `i_out_max`, `i_limit`, `v_in_min`, `v_in_max`, `v_out`, `v_fb`, `v_supply_min`, `v_supply_max`.
+When a part has variants (e.g. LMR16006X / Y) and `--board` is given, the value for the variant on the board is the accepted one.
+
+`datasheet_overrides.yaml`, read back with `--overrides` (also by `analyse`):
+```yaml
+overrides:
+  - {file: lmr16006.pdf, part: LMR16006X, parameter: f_sw, value: 700e3, unit: Hz, status: confirmed}      # or status: overridden
+```
+An overridden value keeps its original provenance (`file`, `page`, `text`) and records `original_value`.
+
+## 5. `pcb-em-sim benchmarks [--quick] [--only V1,V5,...] [--json OUT] [--maps-dir DIR]`
+
+Prints the pass/fail table and writes JSON (`schema: "pcbem.benchmarks/1"`):
+```
+{ "schema", "profile": "quick|full", "created", "tool_version", "machine": {"cpu", "cores", "ram_gb", "os"},
+  "rows": [ {"benchmark", "quantity", "tool_value", "reference_value", "unit", "error_pct", "tolerance_pct",
+             "status": "PASS|FAIL|SELF-REF", "self_ref_ok": bool|null, "reference_source",
+             "tool_location_m": [..]|null, "peak_location_error_mm": float|null,
+             "map_file": path|null,          # relative to the JSON file's folder, or absolute
+             "provenance": {"tier", "method", "solver", "solver_version", "mesh", "dofs", "frequency_hz",
+                            "boundary_conditions", "convergence"} } ] }
+```
+Exit code 0 when no row is FAIL. Rows (benchmark / quantity) that must exist:
+
+| benchmark | quantities | status |
+|---|---|---|
+| V1a | Z0, eeff | PASS (Hammerstad-Jensen, t = 0) |
+| V1b | Z0, eeff | SELF-REF (t = 35 µm) |
+| V2 | Z0 | PASS (Cohn) |
+| V3 | Z0_even, Z0_odd, C11, C12, L11, L12, NEXT, FEXT | SELF-REF |
+| V4a | R_dc | PASS |
+| V4b | V_probe1 … V_probe9, J_map_L2 | SELF-REF |
+| V5a | L_dc, L_1MHz (tier-1 PEEC), L_dc_tier2 (DOLFINx) | PASS |
+| V5b | L_dc, L_1MHz | SELF-REF |
+| V6a | Rac_Rdc | PASS |
+| V6b, V6c | Rac_Rdc | SELF-REF |
+| V7a | E_peak (+ location) | PASS |
+| V7b | E_peak | SELF-REF |
+| V8a | H | PASS |
+| V8b | H_center, H_peak, map_L2 (+ `map_file`) | PASS |
+
+A SELF-REF row's `error_pct` is against the tool's own converged (Richardson) value and `self_ref_ok` says whether that is within tolerance; SELF-REF is never shown as PASS.
+`--quick` must still meet every tolerance and run all V1-V8 in ≤ 6 min on this machine; the default (full) profile is what `docs/verification/benchmarks_full.json` records.
+
+Field-map CSV (tool output and reference input), the report's documented format: header `x,y,z,<f>x,<f>y,<f>z`, SI, one row per grid point (e.g. `x,y,z,Hx,Hy,Hz`; V4b uses `Jx,Jy,Jz`).
+
+## 6. `pcb-em-sim export-reference (--benchmark ID | --all | --run RUN_DIR --region x0,y0,x1,y1) --out DIR`
+
+Per model writes `<id>_model.json`, `<id>_mph.py` (MPh), `<id>_comsol.java` (comsolbatch) and `<id>_pyaedt.py` (PyAEDT).
+`<id>_model.json` (`schema: "pcbem.reference_model/1"`): `{"id", "description", "dimension": "2d|2d_axisymmetric|3d", "units": "SI", "physics", "frequency_hz", "geometry": [...], "materials": [...], "excitations": [...], "probes": [...], "outputs": [...]}`.
+Every number under `geometry`, `materials`, `excitations` and `probes` appears as a numeric literal, in SI, in each of the three scripts (the test parses them).
+The scripts write `refs/<id>.csv` with header `benchmark_id,quantity,unit,value,x,y,z,source,solver,solver_version,mesh_info` and maps as `refs/<id>_<field>.csv`, so `verify --refs` reads their output directly.
+
+## 7. `pcb-em-sim verify --refs DIR [--results BENCHMARKS_JSON]`
+
+Without `--results` it runs `benchmarks --quick` itself. Reads, per benchmark:
+- `<id>.csv` (scalars, header above) or `<id>.txt` (COMSOL table export: `%` header lines; the last `%` line names the columns as `quantity (unit)`; then whitespace-separated value rows);
+- `<id>_<field>.csv` (maps, header above) or `<id>_<field>.txt` (COMSOL data export: `%` header lines, last one like `% x  y  z  mf.Hx (A/m)  mf.Hy (A/m)  mf.Hz (A/m)`, then whitespace-separated rows).
+
+Prints `benchmark | quantity | tool value | reference value | unit | error % (signed) | tolerance % | PASS/FAIL | peak location error (mm) | reference source`,
+for maps the relative L2 error, peak value error and peak-location distance, then the summary line `N passed, M failed`. Exit code non-zero on any FAIL.
+A SELF-REF case with an external reference becomes PASS/FAIL against that reference.
+
+## 8. `pcb-em-sim analyse BOARD [--datasheets DIR] [--stackup FILE] [--overrides FILE] [--thresholds FILE] [--analyses dc,loops,clearance,impedance,acr[,thermal,pdn]] [--profile smoke|full] [--refine REGION]... [--out DIR]`
+
+REGION is `x0,y0,x1,y1` in mm (board frame), or `finding:<id>`. Default profile `full`. `--smoke` = `--profile smoke`.
+Smoke budget on this machine: ≤ 90 s per example board; with `--analyses loops --refine …` ≤ 180 s (the J7 gate runs three such runs plus an export within 600 s).
+
+Run folder (one folder per run; the CLI and the UI write the same thing). `run_id` is the run folder's name; the UI's runs folder holds one subfolder per run:
+```
+RUN/
+  manifest.json      schema "pcbem.run/1": run_id, created, board {path, name, sha256, format}, datasheets [...],
+                     settings {profile, analyses, thresholds, refine}, status "queued|running|done|failed|cancelled",
+                     steps [{name, status, started, elapsed_s, message}], wall_time_s, machine {cpu, cores, ram_gb, os},
+                     tool_version, error
+  board.json         board summary (section 3)
+  geometry.json      render geometry (section 3)
+  results.json       see below
+  datasheet_values.json, datasheet_overrides.yaml
+  maps/              field-map data files referenced from results.json
+  report.html        self-contained static report
+  log.txt
+```
+`results.json` (`schema: "pcbem.results/1"`):
+```
+{ "run_id", "assumptions": [ {"field", "value", "unit", "reason", "category": "stackup|datasheet|geometry|solver"} ],
+  "thresholds": { name: {"value", "unit", "description"} },
+  "results": [ {"id", "quantity", "value", "unit", "tier": 0|1|2, "nets": [...],
+                "location": {"x_m", "y_m", "layer", "bbox_m": [x0, y0, x1, y1]},
+                "provenance": {"tier", "method", "solver", "solver_version", "mesh", "dofs", "frequency_hz",
+                               "boundary_conditions", "convergence", "entities": [...]}} ],
+  "findings": [ {"id", "rank", "severity": "high|medium|low|info", "physics": "dc|loops|clearance|impedance|acr|thermal|pdn",
+                 "title", "nets", "location": {"x_m", "y_m", "layer", "bbox_m"}, "value", "unit",
+                 "threshold": {"name", "value", "unit"}, "result_id",
+                 "suggestion": {"text", "action", "before": {"value", "unit", "result_id"},
+                                "after": {"value", "unit", "result_id"} | null, "improvement_pct"} } ],
+  "field_maps": [ {"id", "layer", "quantity": "J|V_drop|H|E|T", "unit", "file", "min", "max", "height_m", "provenance"} ],
+  "tables": {"impedance": [...], "ir_drop": [...], "loop_inductance": [...], "clearance": [...]},
+  "refinements": [ {"id", "region": {"bbox_m", "layers"}, "quantity",
+                    "tier1": {"value", "unit", "result_id"}, "tier2": {"value", "unit", "result_id", "provenance"},
+                    "difference_pct"} ],      # difference_pct = 100 (tier2 - tier1) / tier1
+  "verification": {"source", "created", "rows": [...]} }
+```
+Canonical result quantities: `ir_drop` (V), `J_max` (A/m²), `loop_L` (H), `H_peak` (A/m), `E_peak` (V/m), `Z0` (Ω), `eeff`, `NEXT`, `FEXT`, `Rac_Rdc`, (`T_rise` K, `pdn_Z` Ω for the nice-to-haves).
+Every finding's `result_id` and every refinement's ids point into `results`. Findings are ranked 1..n by impact.
+
+Timing record `docs/timing/first_pass_mppt-2420-hc.json`: `{"board", "profile": "full", "wall_time_s", "steps": [...], "cpu", "cores", "ram_gb", "os", "date", "tool_version", "comparison_to_j1_machine"}`.
+
+## 9. `pcb-em-sim ui [--port N] [--runs DIR] [--no-browser]`
+
+Binds 127.0.0.1 only; prints `Serving on http://127.0.0.1:<port>` once ready. No request ever leaves 127.0.0.1 (all JS/CSS/fonts vendored).
+The UI shows the latest benchmark results it can find (newest `benchmarks*.json` in the runs folder's `benchmarks/`, else the packaged copy of the last full run), with their date, and has a button to run the suite.
+
+DOM hooks (`data-testid`) the Playwright tests use:
+
+| testid | element and required attributes / behaviour |
+|---|---|
+| `tab-upload`, `tab-board`, `tab-results` | navigation tabs (if the layout has tabs; the test clicks them when a hook is not visible). `tab-results` is optional |
+| `upload-input` | `<input type=file multiple>` accepting `.kicad_pcb`, `.zip`, `.gbrjob`, `.yaml/.yml`, `.pdf` (drag-and-drop zone feeds the same input) |
+| `import-summary` | shown after upload; text includes copper layer count, net count, component count; flagged defaults highlighted |
+| `error-message` | visible error text naming the file and what went wrong |
+| `stackup-table`, `datasheet-table` | editable stackup; extracted values with file/page links and confidence |
+| `profile-select` | `<select>` with options `smoke` and `full` |
+| `start-run`, `cancel-run` | buttons |
+| `run-status` | text contains the manifest status (`running`, `done`, `failed`, `cancelled`) |
+| `step-progress` | per-step rows with elapsed time |
+| `board-view` | the board canvas/SVG container; attributes `data-center-x-mm`, `data-center-y-mm` (view centre, board frame), `data-zoom`, `data-visible-layers` (comma-separated layer names) kept current |
+| `layer-toggle` | one checkbox per copper layer, attribute `data-layer` = layer name |
+| `field-select` | `<select>` of field maps; option `value` = `field_maps[].id` |
+| `colorbar` | colour bar; attributes `data-unit`, `data-min`, `data-max` (the `field_maps` entry's SI min/max); its text shows the unit |
+| `finding` | one per finding, attributes `data-finding-id`, `data-x-mm`, `data-y-mm`, `data-value` (= results.json value, SI, full precision) |
+| `provenance` | panel; after clicking a finding its text contains the provenance `method`, `solver`, and `mesh`/`DOFs` |
+| `runs-tab`, `run-row` (`data-run-id`) | list of earlier runs (CLI or UI); clicking a row opens it |
+| `tab-verification`, `verification-table`, `run-benchmarks` | verification view; the table shows PASS and SELF-REF labels |
+| `download-report`, `download-run-zip` | downloads `report.html` and the run folder as a zip |
+| `refine-button` | on a selected finding: runs tier 2 on its region and shows tier-1 and tier-2 side by side |
+| `compare-view` | (J11) side-by-side/diff view of two runs |
+
+## 10. Nice-to-have extensions (J10, J11)
+
+- Benchmarks `T1` (2.5D heat spreading against an exact solution, e.g. a uniformly heated disc/strip with fixed-temperature edge) and
+  `P1` (rectangular plane-pair cavity: first resonance against `f_mn = c / (2 sqrt(er)) sqrt((m/a)^2 + (n/b)^2)`, and low-frequency |Z| against `1/(2 pi f C)`) — rows with status PASS within 5 % (their own tolerance; the V1-V8 tolerances are unchanged).
+- `analyse --analyses thermal,pdn`: results `T_rise` (K) with provenance, field maps with `quantity: "T"` per copper layer,
+  `tables.pdn_impedance`: `[ {"net", "frequency_hz": [...], "z_ohm": [...], "decaps": [...], "provenance"} ]` (≥ 50 log-spaced points).
+- `pcb-em-sim compare RUN_A RUN_B --out DIR` writes `DIR/compare.json` (`schema: "pcbem.compare/1"`:
+  `{"run_a", "run_b", "findings_diff": {"added", "removed", "changed", "unchanged"}, "result_diffs": [{"quantity", "id_a", "id_b", "a", "b", "unit", "delta_pct", "location"}],
+  "map_diffs": [{"layer", "quantity", "unit", "file", "min", "max"}]}`), `DIR/compare.html`, and the map difference files.
+  The UI opens the same comparison at `/?compare=<run_id_a>,<run_id_b>` and from the runs list, in `data-testid="compare-view"`.

@@ -1,0 +1,355 @@
+{
+ "jobs": [
+  {
+   "key": "J2",
+   "title": "Environment, package skeleton, unified board model and importers (KiCad 5-9, Gerber/Excellon, ODB++, IPC-2581)",
+   "brief": "Create the solver environment, the Python package and the board import layer that every later job builds on.\n\n1. ENVIRONMENT. Check OS/arch (this is macOS arm64), download the matching micromamba (osx-arm64) to ~/opt/bin/micromamba following docs/research/trials/README.md (adapt the linux-64 steps; MAMBA_ROOT_PREFIX=~/opt/mamba), and create ~/opt/envs/pcbem from a new pinned conda-forge environment.yml at the repo root. Include everything the whole project needs, so later jobs rarely touch it: python 3.12, numpy, scipy, matplotlib, scikit-fem, gmsh + python-gmsh, fenics-dolfinx (0.11 or the newest osx-arm64 build) + petsc4py + mpich, compilers (DOLFINx JIT needs a C compiler on PATH: the package must prepend sys.prefix/bin to PATH itself before importing dolfinx), shapely, pyyaml, gerbonara, pdfplumber (+ pdfminer.six), lxml, fastapi or starlette + uvicorn (UI, J8), python-multipart, jinja2, pytest, playwright (pip) and pypeec (optional cross-check, pip). Pin every package (name=version / name==version) to the versions actually resolved. Also keep a pip-only path for tier 0/1 + UI without DOLFINx (pyproject optional extras, e.g. `pip install -e .[core,ui]`); tier 2 then reports itself unavailable with a clear message. Record each dependency's licence in docs/design/dependencies.md (the README table in J9 is built from it).\n2. PACKAGE. src layout `src/pcb_em_sim/`, pyproject.toml with console script `pcb-em-sim`, `python -m pcb_em_sim`, `__version__`, `--version`, argparse/typer CLI with subcommands import, datasheets, analyse, benchmarks, verify, export-reference, ui (later jobs fill them; unimplemented ones exit non-zero with \"not implemented yet\" for now). Install editable into the env. Suggested layout in interfaces.md section 1.\n3. BOARD MODEL (SI, KiCad frame - interfaces.md section 2): layers, stackup (copper and dielectric thicknesses, copper weight, εr, loss tangent, material, and a `source` of file|user|default per value), tracks, arcs, zones/pours with their FILLED polygons, vias (drill, pad diameter, layer span), pads (shape, size, rotation, layers, net), nets, footprints (reference, value, position, rotation, side) and the board outline (Edge.Cuts incl. arcs). Shapely geometry per copper layer (union per net and per layer) with cached copper area. Serialise a board summary (interfaces.md section 3) and render geometry (`--geometry`, document its format in interfaces.md; it feeds the UI and the HTML report, so include per-layer polygons per net, pads, vias, outline, footprint refs and courtyard/bbox).\n4. KICAD IMPORTER: own s-expression tokenizer/parser (no kiutils), KiCad 5 (version 20171130: `module`, `fp_text reference`, unquoted names, custom copper layer names like Top/GND/3V3/Bottom) through KiCad 9 (`footprint`, `property`, quoted strings, `(setup (stackup ...))`, `gr_arc` with mid point, `arc` tracks, zone `filled_polygon`). Parse errors name the file, line and column/token, without a traceback. Count named nets only (net 0 excluded).\n5. GERBER + EXCELLON via gerbonara: directory or zip (extract safely: reject absolute paths and `..`, size limits), identify layers by X2 attributes or file names, flash/draw/region union with polarity, Excellon PTH/NPTH, outline from the profile layer. Stackup from `.gbrjob` (MaterialStackup), a user `stackup.yaml` (`--stackup`, format in interfaces.md), else the report's defaults (FR-4 εr 4.4, tan δ 0.02, 1.6 mm, 35 µm copper) flagged as assumptions. Gerber has no nets: say so in warnings; derive connectivity islands for the DC solver later.\n6. ODB++ and IPC-2581 importers into the same model (own parsers: ODB++ directory/tgz `steps/<step>/layers/*/features`, `matrix/matrix`, `stackup`; IPC-2581 XML with lxml incl. stackup and nets). Test fixtures: if none are public, you may install KiCad 9 in user space (official macOS dmg via hdiutil, copied to ~/Applications - no root) only to export ODB++, IPC-2581, Gerbers and a .gbrjob of the primary board into tests/fixtures/; KiCad is never a runtime dependency (log with mt.py assume). Contingency cut 1 (ODB++/IPC-2581) may be taken only if this job overruns; then say so in the commit and log it.\n7. Every value not read from the input (defaults, inferred thicknesses, copper weight guesses) goes into `assumptions` with field, value, unit and reason.\n\nExample boards (pinned, read examples/SOURCES.md): primary LibreSolar MPPT 2420 HC (KiCad 5, no stackup block) and Olimex ESP32-PoE rev M1 (KiCad 7 with stackup, plus Gerbers/Excellon from the same date). Gate test_J2 checks: environment.yml fully pinned; package/CLI; dolfinx/gmsh/skfem/gerbonara/pdfplumber importable; layer count/names/order, board size, thickness, named-net/footprint/via counts on both boards; defaults flagged for MPPT and for Gerbers without .gbrjob; ESP32 stackup values read from the file; stackup.yaml override with source \"user\"; Gerber copper area per layer within 1 % of the KiCad import (dir and zip); parse errors with file + line and no traceback. Performance: importing the 100 x 100 mm board must take < 10 s.\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [],
+   "tier": 2
+  },
+  {
+   "key": "J3",
+   "title": "Datasheet extraction with page-level provenance, overrides and optional cited LLM layer",
+   "brief": "Build `pcb-em-sim datasheets` (interfaces.md section 4) following the report's pipeline (approaches_report.md \"Datasheet extraction options\").\n\n1. pdfplumber text, words with bounding boxes, and tables for every page (no PyMuPDF, no marker, no OCR in the core).\n2. Unit-aware patterns (kHz/MHz, ns/µs, mA/A, mV/V, with ranges like \"4 V to 60 V\", min/typ/max table columns, \"up to\", variants such as LMR16006X/Y) for the canonical parameters f_sw, t_rise, t_fall, t_prop, i_peak_source, i_peak_sink, i_out_max, i_limit, v_in_min, v_in_max, v_out, v_fb, v_supply_min, v_supply_max; pin-function tables (pins list); sections: layout guidelines, pin functions, electrical characteristics, switching characteristics, recommended operating conditions (with page and bbox).\n3. Every value records part, parameter, SI value and unit, file (basename), 1-based page, bbox [x0, top, x1, bottom] in PDF points, matched text, confidence (table cell > labelled line > free text; agreement between several pages raises it), method and status. Part identification from the PDF title/first page, matched to board footprint values when `--board` is given (e.g. LMR16006X on the board selects the 700 kHz variant as the accepted f_sw while still listing 2.1 MHz for the Y variant).\n4. Values below the confidence threshold (configurable, default 0.8) get status needs_review and are written to datasheet_overrides.yaml (format in interfaces.md) for confirmation; `--overrides FILE` applies confirmed/overridden values, keeping original provenance and original_value.\n5. Optional Anthropic layer (only if ANTHROPIC_API_KEY is set; use the official anthropic SDK with the PDF + citations feature, latest Claude model): proposes values the patterns missed, each with a cited text; accepted only if the cited text string-matches (normalised whitespace) pdfplumber's text on that page, and then located there to get a bbox; status needs_review, method llm_cited. It never invents numbers: a proposal without a matching citation is dropped and logged. Unit-test it with a mocked client; the gate runs without the key.\n6. Parts on the board with no datasheet (e.g. TX4138 on the ESP32 board) are reported as assumptions (\"no datasheet; defaults used for ...\").\n\nFixtures: examples/datasheets/ (LM5107, LMR16006, TPS62A02A from ti.com). The planner's hand-recorded values with pages are tests/functional/expected_datasheets.json; make the extractor general (table- and pattern-driven), not tuned to those strings. Gate test_J3: the expected values within 2 % on a listed page, bbox/text/confidence on every value, LMR16006X accepted f_sw = 700 kHz, layout-guideline and pin-function sections with pages, >= 4 TPS62A02A pin rows from page 3, overrides round trip, no fitz/pymupdf/marker importable. Speed: the three PDFs in < 60 s.\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [
+    "J2"
+   ],
+   "tier": 1
+  },
+  {
+   "key": "J4",
+   "title": "Tier 0 screens and tier-1 2D cross-section FEM, clearance E, AC resistance and 2.5D multilayer DC solver, with the benchmark framework (V1-V4, V6, V7)",
+   "brief": "Build the tier-0 closed forms, the tier-1 2D/2.5D FEM engines and the benchmark runner. Read approaches_report.md: Approach 1, Approach 2, Hands-on trial results (incl. \"Reuse by the build jobs\"), Tolerances, Ranked recommendation (option 1 table) and Verification plan; reuse docs/research/trials/benchmarks.py (closed forms, references) and fem2d-skfem/run_fem2d.py (mesh_from_gmsh, electrostatic_energy, wire_ac, axisym_loop) and run_dc_sheet.py by moving and cleaning them into the package.\n\n1. TIER 0 (instant): Hammerstad-Jensen (with thickness correction) and Kirschning-Jansen coupled microstrip, Cohn stripline, IPC-2141 only as a labelled comparison, ρL/A trace resistance, skin-depth AC R, naive V/gap clearance screen (conservative flag only), Grover/Ruehli rectangle loop L, Biot-Savart for filaments. Each returns value + provenance (tier 0, method, validity range; out-of-range use is flagged).\n2. TIER 1 2D CROSS-SECTION FEM (scikit-fem P2 + gmsh): multi-conductor electrostatics with and without dielectric -> Maxwell C matrix, L from the air C matrix, Z0, εeff, Z0 even/odd, NEXT/FEXT coefficients (backward/forward coupling from C and L); graded open box (200 mm or equivalent); copper thickness; solder mask optional. Clearance E per gap with rounded copper edges (r = t/2 default) and consistent flux recovery for peak |E| and its location. AC resistance: 2D eddy-current (A-formulation, frequency domain) per trace class and for go-return pairs / trace over plane; Rac/Rdc. Convergence: report the Richardson estimate / mesh-refinement indicator in provenance.convergence.\n3. TIER 1 2.5D DC SHEET FEM: per-layer sheet conduction on the board's copper polygons (P1/P2 scikit-fem on gmsh meshes of shapely geometry), all copper layers coupled through via-barrel resistances (and through-hole pads), current injection/extraction at pads (source/load definitions from the board: the analyse job decides which; here expose an API taking injections/extractions), outputs: potential and |J| per layer, IR drop per load, total current balance check (must close to < 1e-9 relative). Must handle the 4-layer 100 x 100 mm board at h ≈ 0.4 mm in well under 30 s on this machine (J1: 5 s at 350k DOFs on the Ryzen).\n4. BENCHMARK FRAMEWORK + CLI `pcb-em-sim benchmarks [--quick] [--only ...] [--json] [--maps-dir]` (interfaces.md section 5): one JSON-serialisable model object per benchmark (geometry, materials, excitations, probes, outputs - the same object J6 exports to COMSOL/PyAEDT, so design it now with that in mind: interfaces.md section 6), a runner, the pass/fail table and JSON. This job implements V1a, V1b, V2, V3, V4a, V4b, V6a, V6b, V6c, V7a, V7b with the geometries of the report's Verification plan table (exact references from src/pcb_em_sim/data/reference_values.json - pinned, read only). Self-ref cases (V1b, V3, V4b, V6b, V6c, V7b) are compared against the tool's own converged/Richardson solution, labelled SELF-REF (never PASS), with self_ref_ok. V4b: 50 x 50 mm plane, 2 A in at one 0.3 mm via, out at 4 vias, 9 probe voltages and a |J| map CSV (Jx,Jy,Jz), map L2 vs the converged map on a 41 x 41 grid excluding points within 0.2 mm of conductors. V7a location within max(0.1 mm, 2 cells) - report provenance.h_peak_m. `--quick` must still meet every tolerance; the J4 subset in quick mode should take < 4 min here.\n\nGate test_J4: rows/statuses per interfaces.md section 5 for V1-V4, V6, V7, errors recomputed against the pinned references, provenance on every row, physical sanity on self-ref rows (Z0_even > Z0_odd, C12 < 0, Rac/Rdc > 1, V1b Z0 near 50.16 Ω), no PASS label printed on self-ref rows.\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [
+    "J2"
+   ],
+   "tier": 2
+  },
+  {
+   "key": "J5",
+   "title": "In-house filament PEEC (loop L, AC, near-H Biot-Savart maps) and tier-2 DOLFINx region refinement (V5, V8)",
+   "brief": "Build the loop-inductance/near-field engine and the tier-2 3D FEM. Read approaches_report.md: Approach 5, Approach 7, Approach 10, Hands-on trial results (peec-window, fasthenry, pypeec, fenicsx, fenicsx-uloop rows and the engine/port decision in the Executive summary), Tolerances; reuse trials/fenicsx/run_loop3d.py, fenicsx-uloop/run_uloop.py, pypeec/run_pypeec.py, fasthenry/run_fasthenry.py and peec-window/run_window.py by moving and cleaning them into the package.\n\n1. TIER-1 PEEC (in-house, FastHenry-style): conductors discretised into rectangular filaments (width/thickness subdivision for skin and proximity, Richardson over refinements), analytic partial self/mutual inductances of rectangular bars (Ruehli/Hoer-Love exact formulas, with filament approximations far away), resistances, frequency-domain mesh/loop solve (dense or iterative with a preconditioner; scale to a 30-40 mm window around a power loop with its return plane meshed as a grid of filaments). Ports sized to the pad footprint (the report's decision), window 30-40 mm around each loop. Outputs: loop L(f), R(f) at DC and given frequencies, the current distribution, and H maps by Biot-Savart from the filament currents at a given height (field-map CSV x,y,z,Hx,Hy,Hz). Board API: given the board model, a set of nets/segments forming a high-di/dt loop (e.g. input cap -> high-side FET -> low-side FET -> back), build the PEEC model inside the window and solve; must take ~1-5 s per loop here.\n2. Optional cross-checks: PyPEEC (if installed) and FastHenry (only if the user installed the binary: detect `fasthenry` on PATH; never bundled), reported as extra rows/columns, never as the primary value.\n3. TIER 2 DOLFINx: region refinement API used by analyse --refine (J7): cut a box from the board model with a margin of 3x the stack height, build a gmsh 3D geometry (prism-extruded copper, vias as cylinders, dielectric, graded air), and solve (a) DC conduction (current density, resistance, IR drop), (b) magnetostatics / A-V with Nédélec + AMS (loop L from energy, H with ball-average recovery as in J1), (c) electrostatics for peak E at corners. Report DOFs, cells, mesh sizes, solver/preconditioner, convergence (two meshes, Richardson when affordable) in provenance. A 20 x 20 mm region should take ~1-2 min here at full settings; give a smoke setting that runs in < 60 s. DOLFINx JIT needs the env's compiler on PATH: handle it inside the package. Handle and report clearly when DOLFINx is unavailable (pip-only install).\n4. BENCHMARKS V5a, V5b, V8a, V8b in the J4 framework: V5a rectangular loop of round wire (20 x 10 mm, r 0.25 mm) L at DC and 1 MHz from the tier-1 PEEC (PASS vs pinned refs; the 1 MHz reference adds the exact Bessel internal inductance), plus L_dc_tier2 from DOLFINx (PASS within 5 %); V5b PCB U-loop (1 mm x 35 µm trace over a 30 x 20 mm return plane 0.2 mm below, closed by a via) L at DC and 1 MHz, SELF-REF; V8a circular loop H on axis; V8b rectangular loop H at centre, peak and the 41 x 41 |H| map at z = 5 mm with map_L2 (exclude points within 0.2 mm of conductors) - map_file written to --maps-dir.\n5. State the PCB loop-L accuracy plainly in provenance/notes: 1-2 % at DC, about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell.\n\nGate test_J5: rows/statuses for V5 and V8, errors vs pinned references, tier/method labels (tier-1 PEEC primary, DOLFINx tier 2 with DOFs), V5b L(1 MHz) < L(DC), and an independent Biot-Savart recomputation of the V8b map (41 x 41 points, rel. L2 <= 10 %). Quick V5+V8 < 6 min here.\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [
+    "J4"
+   ],
+   "tier": 2
+  },
+  {
+   "key": "J6",
+   "title": "Verification tooling: export-reference (MPh, comsolbatch Java, PyAEDT), verify (CSV + COMSOL text), full benchmark record",
+   "brief": "Build the COMSOL/Maxwell mirror and the verify command. Read approaches_report.md \"Verification plan\" (all subsections), \"Tolerances\" and trials/make_results.py (format precedent).\n\n1. `pcb-em-sim export-reference (--benchmark ID | --all | --run RUN_DIR --region x0,y0,x1,y1) --out DIR` (interfaces.md section 6): from the benchmark model objects of J4/J5 (and, for regions, the tier-2 region box cut from a run's board model - coordinate with J5's region API), write `<id>_model.json` and render it with templates into (a) an MPh 1.4 Python script (model.geom primitives, materials, physics interface es / ec / ecis / mf with coil or terminal, study, numerical evaluation and data export), (b) a COMSOL Java file for comsolbatch (same API calls), (c) a PyAEDT 1.11 script (Q2D/Maxwell2d/Maxwell3d: create_box/create_rectangle/create_cylinder, assign_material, assign_voltage/assign_current/assign_coil, create_setup, matrix/field-calculator export). Every number of geometry/materials/excitations/probes appears literally in SI in each script (the gate parses them). All three scripts write `refs/<id>.csv` (header benchmark_id,quantity,unit,value,x,y,z,source,solver,solver_version,mesh_info) and field maps `refs/<id>_<field>.csv` (x,y,z,Fx,Fy,Fz), using the same quantity names as the tool. Scripts must be plausible and runnable by Haixiao later (no COMSOL/Ansys here): follow MPh and PyAEDT docs closely, include a header comment with how to run them and what to check. Contingency cut 3 (Java) only if this job overruns.\n2. `pcb-em-sim verify --refs DIR [--results BENCH_JSON]` (interfaces.md section 7): read CSV and COMSOL plain-text exports (table export for scalars, data export for maps; `%` header lines, units in parentheses, physics prefixes like mf.Hx), match to the tool's rows, interpolate maps onto the tool's grid (or vice versa) and compute relative L2, peak error and peak-location distance; print the report's table + `N passed, M failed`; non-zero exit on any FAIL; a SELF-REF case with an external reference turns into PASS/FAIL. Clear errors for malformed reference files (file + line).\n3. Run the FULL benchmark profile once on this machine and commit docs/verification/benchmarks_full.json (+ the printed table as docs/verification/benchmarks_full.txt). It must contain all V1-V8 rows with no FAIL and machine.cpu as reported by this machine. Package a copy as data the UI can show (J8).\n4. Document the reference-file formats and the \"run the scripts, then verify\" workflow in docs/verification/README.md.\n\nGate test_J6: committed full run (this machine, all rows within tolerance), export of all 15 benchmark models with numbers found in all three scripts and Python scripts that parse, verify on synthetic passing/failing references in both formats (exit codes, PASS/FAIL rows, summary line, V8b map row).\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [
+    "J5"
+   ],
+   "tier": 2
+  },
+  {
+   "key": "J7",
+   "title": "analyse: board -> tiered first pass -> ranked findings with re-simulated suggestions, HTML report, --refine, timing",
+   "brief": "Build the orchestration that turns a board + datasheets into a run folder (interfaces.md section 8), the findings/suggestions engine and the self-contained HTML report. Read approaches_report.md: Approach 10, Ranked recommendation (option 1 table, refinement triggers, 10-minute budget table) and Example boards.\n\n1. `pcb-em-sim analyse BOARD [--datasheets DIR] [--stackup] [--overrides] [--thresholds] [--analyses ...] [--profile smoke|full] [--refine REGION]... [--out DIR]`. Steps with per-step status/elapsed time in manifest.json (updated live, so the UI can poll it), log.txt, cancellation-safe (SIGTERM -> status cancelled, partial files never mistaken for results), status failed with a clear error on exceptions.\n2. Net and loop recognition from the board + datasheets: power nets (by name patterns, zone area, track width, connection to regulator/driver pins), the hot loops of each switching stage (input capacitors - high-side/low-side switches - ground return; gate-drive loops of LM5107), sources and loads for IR drop (regulator outputs / connectors -> big consumers / FET pins), high-voltage net pairs for clearance (from datasheet voltages or net names, e.g. the 100 V side of the MPPT), controlled-impedance / fast-edge nets (from datasheet rise times and f_sw: edge-rate-based criticality), trace classes for AC R. Every inference is listed as an assumption with its reason; datasheet values below confidence are marked uncertain.\n3. Run tier 0 on everything, tier 1 where tier 0 flags or the net matters (2D cross-sections deduplicated by geometry class; clearance gaps flagged by V/gap; 2.5D DC on power nets across all 4 layers; PEEC per hot loop in its window with H maps at a stated height; AC R per trace class at f_sw harmonics), tier 2 only on --refine regions (REGION in mm or finding:<id>) or automatically for findings that need it when the profile allows. Field maps per copper layer: |J| and IR drop (DC), |H| at a height above the board (PEEC/Biot-Savart), |E| for clearance regions; written to maps/ with min/max/unit.\n4. FINDINGS: thresholds in one file (src/pcb_em_sim/config/thresholds.yaml, user override via --thresholds; e.g. IR drop % of rail, current density A/mm², loop L nH per hot loop, peak E vs dielectric strength with margin, impedance deviation %, crosstalk %, Rac/Rdc). Each finding: location (x, y, layer, bbox), nets, severity, value + unit, the threshold that fired, result_id (with full provenance), ranked by impact. SUGGESTIONS: specific and tied to this board (e.g. \"move C42 2.5 mm closer to Q3 drain / add 4 stitching vias between GND and the source pad at (x, y)\" ; \"widen track X from 0.5 to 1.2 mm\"; \"increase the gap between nets A and B from 0.3 to 0.8 mm\"; \"add a 100 nF decoupling capacitor at U5 pin 3\"), each with the expected improvement; where cheap (DC widening, added vias, loop shrink in PEEC, clearance widening in 2D) re-simulate the modified geometry and give before/after with result ids (at least one finding per board with a re-simulated after value).\n5. REFINE: for a region, run J5's tier-2 solver and store refinements[] with tier1/tier2 values, difference_pct = 100 (t2 - t1)/t1 and both provenances.\n6. HTML REPORT (single self-contained file: inline CSS/JS, maps as inline SVG or data-URI PNG; no external resources): run summary and settings, per-layer field maps with board outline, perceptually uniform colour map (viridis/cividis; diverging only for signed quantities), colour bar with units, findings table, suggestions with before/after, tables (impedance per net class, IR drop per load, loop L per hot loop, peak E per clearance), assumptions/defaults/uncertain datasheet values, thresholds, verification status (from the latest benchmark results; self-ref clearly labelled, not validated), accuracy limits per tier, and per-number provenance (expandable).\n7. TIMING: run the full profile on the primary board once, commit docs/timing/first_pass_mppt-2420-hc.json (interfaces.md) with CPU (exactly `sysctl -n machdep.cpu.brand_string`), cores, RAM, OS, wall time (must be <= 600 s), per-step times and a comparison_to_j1_machine note (how much slower/faster than the 9800X3D for the comparable steps, and whether the 10-minute budget holds). Smoke profile <= 90 s per example board; smoke --analyses loops --refine <= 180 s.\n\nGate test_J7: timing record; smoke runs on both boards with manifest/results/report checks (quantities ir_drop, loop_L, E_peak, Z0, Rac_Rdc on the primary board; per-layer maps; >= 5 thresholds shown in the report; no external resources; verification status with self-ref; assumptions incl. stackup and datasheet ones); findings ranked with provenance and at least one re-simulated before/after; refine of the hottest loop with DOLFINx tier-2 provenance and the difference; export-reference for that region.\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [
+    "J2",
+    "J3",
+    "J4",
+    "J5",
+    "J6"
+   ],
+   "tier": 2
+  },
+  {
+   "key": "J8",
+   "title": "Local web UI: upload, configure, run with live progress, board and field-map viewer, findings, refine, verification, downloads",
+   "brief": "Build `pcb-em-sim ui [--port N] [--runs DIR] [--no-browser]` (brief Must have 7 in full; interfaces.md section 9 for the DOM hooks the Playwright gate uses). Stack (logged decision): FastAPI or Starlette + uvicorn backend in the package, bound to 127.0.0.1 only; a frontend with no Node build step: plain ES modules + vendored libraries only (e.g. a small canvas/WebGL renderer you write, optionally vendored uPlot for plots); all JS/CSS/fonts in src/pcb_em_sim/ui/static, no CDN, no request leaves 127.0.0.1. Must work in Chrome and Safari (WebKit) on macOS.\n\n1. Launch: prints `Serving on http://127.0.0.1:<port>`, opens the browser unless --no-browser, refuses non-loopback hosts.\n2. Upload: drag-and-drop zone + file input; .kicad_pcb, Gerber/Excellon zip (+ .gbrjob), stackup.yaml, datasheet PDFs; validate type and size client- and server-side; safe zip extraction (no traversal, no symlinks, size/ratio limits); import summary (layers, stackup with defaults highlighted, net/component counts, warnings); errors name the file and the problem (e.g. \"notes.txt: unsupported file type\", \"board.kicad_pcb line 812: unexpected ')'\").\n3. Configure: editable stackup table (writes stackup.yaml for the run), datasheet values table (file/page links that open the PDF at that page in the browser's viewer, confidence, confirm/override -> datasheet_overrides.yaml), analyses checkboxes, thresholds editor, profile select (smoke/full).\n4. Run: start analyse in a background process (same engine as the CLI, writing a run folder under --runs), live per-step progress with elapsed time and the log tail (poll manifest.json/log or SSE), cancel (process group terminate -> status cancelled; UI and server stay healthy).\n5. Runs list: board, date, settings, status, run time for every run folder in --runs (incl. CLI-written ones); open any.\n6. Board view: canvas/WebGL renderer of geometry.json: smooth pan (drag) and zoom (wheel, zoom to cursor), per-layer visibility and opacity, net search with highlight, component references, board outline, cursor coordinates in mm; keep data-center-x-mm / data-center-y-mm / data-zoom / data-visible-layers attributes current. A 4-layer 100 x 100 mm board must open in a few seconds and pan at 60 fps (pre-tessellate, use typed arrays, cull).\n7. Field maps: overlay per layer and quantity (|J|, IR drop, |H| at height, |E|, later T) with colour bar (unit, range, linear/log), perceptually uniform colour map, hover readout (value, unit, x/y mm). 2D cross-section results: view of the cross-section geometry with its potential/field.\n8. Results: findings list ranked, filter by severity/physics/net; click -> centre and zoom on the location, highlight nets, provenance panel (tier, method, solver + version, mesh/DOFs, frequency, BCs, convergence, entities), suggestion with before/after. Tables: impedance per net class, IR drop per load, loop L per hot loop, peak E per clearance. Every number shown is the results.json value (no physics in the UI).\n9. Refine: draw a rectangle on the board or press refine on a finding -> runs tier 2 via the engine -> tier-1 vs tier-2 side by side with difference.\n10. Verification: latest benchmark results table (PASS / FAIL / SELF-REF clearly distinguished, date, machine), run-benchmarks button (quick/full in background), upload reference CSV/COMSOL text files -> verify table, download export-reference scripts for a benchmark or the selected region (zip).\n11. Downloads: report.html and the run folder as zip.\n12. Feel: an engineering tool - dense but clear layout, keyboard shortcuts (f = fit, l = layers, / = net search), consistent units, no layout jumps, loading states, no console errors. Look at your own screenshots critically (docs/screenshots/) and polish.\n\nGate test_J8 (Playwright chromium + webkit under the env; install browsers with `python -m playwright install chromium webkit`): upload primary board + 2 datasheets, import summary (4 / 99 / 172), smoke run to done with step progress, layer toggles, field map + colour bar unit/min/max = results.json, findings count/values = results.json, click -> view centred within 1 mm, provenance shows method/solver/mesh, CLI run listed and opened, verification table with PASS + SELF-REF, report and zip downloads, cancel a run, no console errors, no external requests, bad file error naming the file, WebKit pass, >= 8 screenshots in docs/screenshots/.\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [
+    "J7"
+   ],
+   "tier": 2
+  },
+  {
+   "key": "J9",
+   "title": "README, fresh-install verification, Linux/WSL2 docs, worked example and accuracy limits",
+   "brief": "Write the README and prove the install works from scratch on this machine.\n\n1. README.md: what the tool is (fast first-pass field check before COMSOL/Maxwell, option 1 tiered architecture with the tier/physics table), exact copy-paste install for macOS (Apple Silicon, osx-arm64 micromamba) and Linux/WSL2 (linux-64; linux-aarch64 note), both from environment.yml; the pip-only path (tier 0/1 + UI, no DOLFINx) and what it loses; `python -m playwright install chromium webkit` for the UI tests; FastHenry/PyPEEC as optional user-installed validators (FastHenry never bundled; licence reason). How to run every command with real examples (import, datasheets, analyse incl. --refine and profiles, benchmarks, verify, export-reference, ui, compare if present). A worked example on LibreSolar MPPT 2420 HC: commands, what the findings say, before/after numbers, UI screenshots from docs/screenshots/ (>= 4 embedded). Dependency table: every package in environment.yml with pinned version and licence, GPL implications stated (gmsh GPL, DOLFINx LGPL, internal use OK, distribution requires GPL-compatible terms or process separation). Accuracy limits per tier (tier 0, tier 1, tier 2; numbers from the benchmarks and J1; PCB loop L at 1 MHz ~3-5 % until V5b is run against COMSOL/Maxwell; self-ref cases are not validated), platform notes: this machine is macOS; Linux/WSL2 instructions are documented but must be spot-checked by Haixiao (say so plainly); native Windows unsupported.\n2. Fresh install: run the README's macOS commands verbatim into a NEW prefix (e.g. ~/opt/envs/pcbem-fresh, without touching ~/opt/envs/pcbem), then `pcb-em-sim --version`, `uname -m`, and `pcb-em-sim benchmarks --quick` (must end \"N passed, 0 failed\"); capture everything to docs/install/install_log_macos.txt (commit it; trim very long solver output but keep commands, versions and the summary). Remove the fresh prefix afterwards if disk space matters (say so in the log). Fix any README or environment.yml problem the fresh install reveals.\n3. Also add a Dockerfile or script for Linux (optional, if cheap) that Haixiao can use for the spot check; clearly marked untested here.\n\nGate test_J9 checks README headings/code blocks/commands/screenshots/dependency table (names + versions)/licences/accuracy per tier/self-ref + V5b/Linux spot-check statement, the install log (micromamba create, environment file, architecture, version, passing quick benchmarks) and the console script.\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [
+    "J8"
+   ],
+   "tier": 1
+  },
+  {
+   "key": "J10",
+   "title": "Nice-to-haves 1-2: Joule-heating thermal map and PDN impedance |Z(f)| (report and UI)",
+   "brief": "Nice to have 1 and 2 (brief items 10, 11), built on the working must-haves; interfaces.md section 10.\n\n1. Thermal: Joule heating J²ρ from the 2.5D DC solution (all layers) -> 2.5D heat-spreading FEM with the same scikit-fem code: in-plane conduction in copper and FR-4 (anisotropic board conductivity), convection/radiation to ambient on both faces (h configurable, defaults flagged as assumptions), copper temperature coefficient of resistivity optionally iterated (one or two coupled DC-thermal passes). Outputs: T_rise results (K) with provenance, per-layer temperature maps (quantity T), hot-spot findings (threshold in thresholds.yaml), shown in report.html and the UI field-map overlay. Benchmark T1 against an exact solution (e.g. uniformly heated strip/disc with fixed-temperature edge, or 1D fin), PASS within 5 %.\n2. PDN impedance: plane-pair cavity model (rectangular/arbitrary plane shapes via 2.5D Helmholtz FEM or modal sum for rectangles) with port at a load pin, decoupling capacitors from the board's footprints (value from footprint value field; ESR/ESL defaults by package, flagged; datasheet values when available), VRM as R-L; |Z(f)| sweep (>= 50 log points, e.g. 10 kHz - 1 GHz), target impedance from rail voltage/ripple/transient current (datasheet-derived where possible), findings for resonances above target with a specific suggestion (add/move capacitor X near pin Y) and a re-simulated after curve. Analytic plane-pair cavity resonances listed. Benchmark P1 (rectangular cavity first resonance vs analytic f_mn; low-frequency |Z| vs 1/(2πfC)), PASS within 5 %. UI: plot |Z(f)| with target line (vendored plotting, offline). tables.pdn_impedance in results.json.\n3. Update README (sections + accuracy limits) and the verification table (T1, P1 have their own 5 % tolerance; the V1-V8 tolerances are unchanged).\n\nGate test_J10: T1/P1 PASS, analyse --analyses dc,thermal,pdn smoke on the primary board with T_rise results, 4 temperature maps, pdn_impedance arrays, report sections.\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [
+    "J8"
+   ],
+   "tier": 1
+  },
+  {
+   "key": "J11",
+   "title": "Nice-to-have 4: compare two runs (findings diff and field-map difference) in CLI, report and UI",
+   "brief": "Nice to have 4 (brief item 13); interfaces.md section 10.\n\n1. `pcb-em-sim compare RUN_A RUN_B --out DIR`: match findings (by physics, nets and location proximity) -> added/removed/changed/unchanged with value deltas; match results by quantity + entities -> result_diffs (a, b, delta_pct); per-layer field-map differences (resample B onto A's grid; signed difference with a diverging colour map, plus relative difference) -> map files; compare.json + a self-contained compare.html.\n2. UI: choose two runs in the runs list (\"compare\"), or open /?compare=<run_id_a>,<run_id_b>; the compare view (data-testid=compare-view) shows findings diff, result deltas (IR drop, loop L, ...) and side-by-side / difference maps with synced pan/zoom. No physics in the UI: it shows compare.json produced by the engine (run it on demand).\n3. README section with an example (e.g. 35 µm vs 70 µm copper).\n\nGate test_J11: two smoke DC runs (70 µm copper via stackup.yaml in the second), compare.json schema/diffs/map files, IR drops lower in B, compare.html, and the UI compare view via Playwright with no console errors (screenshot docs/screenshots/ui_10_compare.png).\n\nSHARED RULES FOR EVERY JOB (read first):\n- Read docs/design/interfaces.md: it fixes the CLI, JSON schemas, run-folder layout and UI DOM hooks the locked tests use. You may ADD commands, fields and elements; never rename or remove listed ones. If you must extend the contract, edit interfaces.md in the same commit.\n- Read the research before coding your part: docs/research/approaches_report.md (sections named in this brief), docs/research/trials/README.md and the trial scripts you reuse. Move and clean trial code INTO the package (src/pcb_em_sim/...); never import from docs/research/ (it is pinned, as are examples/**, tests/functional/** and src/pcb_em_sim/data/reference_values.json).\n- Environment: ~/opt/envs/pcbem created by J2 with ~/opt/bin/micromamba from the pinned environment.yml. Run tools with ~/opt/envs/pcbem/bin/python. If you need a new dependency, pin it in environment.yml (conda-forge first, pip section otherwise), install it into the env, and record its licence for the README table. No AGPL, no non-commercial or restricted-weight dependency in the core (PyMuPDF, marker, Triangle via KiPI); FastHenry only as an optional user-installed validator, never bundled. A dependency whose licence restricts commercial use or distribution is a one-way question to Haixiao.\n- This machine: Apple M3 (8 cores: 4 performance + 4 efficiency), 16 GB RAM, macOS 26.6, arm64. J1 measured on an AMD Ryzen 7 9800X3D (Linux/WSL2); expect this machine to be somewhat slower on multi-threaded FEM. No root access assumed; no workstation runs (0 hours).\n- Everything is SI internally and in JSON. Every number the tool shows must come from a solver or closed form and carry provenance (tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence, board entities). Defaults and uncertain inputs are always flagged, never hidden.\n- Write unit tests under tests/unit/ (pytest, run in the env) for what you build; keep all earlier locked tests (tests/functional/test_J*.py of finished jobs) passing: never trade working code for features.\n- Verification tolerances (Z0/εeff 3 %, DC R and IR drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %) are fixed; changing one is a one-way question to Haixiao. Narrowing any must-have (incl. contingency cut 4 and any part of the UI) is a one-way question too. Contingency cuts 1-3 of the report (ODB++/IPC-2581, second-board/macOS notes, Java mirror) may be taken by you if the job overruns: log it with mt.py assume.\n- Commit in small steps with clear messages. Your gate: python3 tests/functional/test_<KEY>.py (system python3, 600 s timeout).\n",
+   "depends_on": [
+    "J8"
+   ],
+   "tier": 1
+  }
+ ],
+ "coverage": {
+  "1": [
+   "J2",
+   "J3",
+   "J4",
+   "J5",
+   "J6",
+   "J7",
+   "J8",
+   "J9"
+  ],
+  "2": [
+   "J2",
+   "J4",
+   "J5",
+   "J6"
+  ],
+  "3": [
+   "J2"
+  ],
+  "4": [
+   "J3"
+  ],
+  "5": [
+   "J4",
+   "J5",
+   "J7"
+  ],
+  "6": [
+   "J4",
+   "J5",
+   "J6"
+  ],
+  "7": [
+   "J7"
+  ],
+  "8": [
+   "J8"
+  ],
+  "9": [
+   "J9"
+  ],
+  "10": [
+   "J10"
+  ],
+  "11": [
+   "J10"
+  ],
+  "12": [
+   "J2"
+  ],
+  "13": [
+   "J11"
+  ],
+  "14": "OUT: not a planned job (lower priority than items 10-13); first entry in extras, built only if budget and time remain after J11",
+  "15": "OUT: not a planned job; in extras (openEMS has no conda/pip package and full-wave is far outside the quasi-static budget); analytic plane-pair cavity resonances are covered by J10",
+  "16": "OUT: not a planned job; in extras (3D view of a tier-2 region), after J11 if budget remains",
+  "17": "OUT: no workstation is configured (0 comsol hours); export-reference scripts (J6) are the hand-off",
+  "18": "OUT: out of scope per brief",
+  "19": "OUT: out of scope per brief",
+  "20": "OUT: out of scope per brief",
+  "21": "OUT: out of scope per brief (the optional LLM layer in J3 only proposes cited datasheet values, never numbers of its own)",
+  "22": "OUT: out of scope per brief (UI binds 127.0.0.1 only)",
+  "23": "OUT: out of scope per brief",
+  "24": [
+   "J4",
+   "J5",
+   "J7",
+   "J8"
+  ],
+  "25": [
+   "J2",
+   "J3",
+   "J7",
+   "J8",
+   "J9"
+  ],
+  "26": [
+   "J4",
+   "J5",
+   "J6",
+   "J8"
+  ],
+  "27": [
+   "J7"
+  ],
+  "28": [
+   "J7",
+   "J8"
+  ],
+  "29": [
+   "J8"
+  ],
+  "30": [
+   "J8",
+   "J9"
+  ],
+  "31": [
+   "J2",
+   "J3",
+   "J4",
+   "J5",
+   "J6",
+   "J7",
+   "J8",
+   "J9"
+  ],
+  "32": [
+   "J4",
+   "J5",
+   "J6"
+  ],
+  "33": [
+   "J6"
+  ],
+  "34": [
+   "J6"
+  ],
+  "35": [
+   "J2"
+  ],
+  "36": [
+   "J3"
+  ],
+  "37": [
+   "J7"
+  ],
+  "38": [
+   "J5",
+   "J7"
+  ],
+  "39": [
+   "J8"
+  ],
+  "40": [
+   "J2",
+   "J9"
+  ],
+  "41": [
+   "J2",
+   "J3",
+   "J9"
+  ],
+  "42": [
+   "J2",
+   "J4",
+   "J6"
+  ],
+  "43": [
+   "J7"
+  ],
+  "44": [
+   "J7",
+   "J9"
+  ],
+  "45": [
+   "J2",
+   "J7",
+   "J8"
+  ],
+  "46": [
+   "J2",
+   "J3",
+   "J4",
+   "J5",
+   "J6",
+   "J7",
+   "J8",
+   "J9",
+   "J10",
+   "J11"
+  ],
+  "47": [
+   "J2"
+  ],
+  "48": [
+   "J3",
+   "J5",
+   "J6"
+  ],
+  "49": [
+   "J4",
+   "J5",
+   "J6"
+  ],
+  "50": [
+   "J2",
+   "J3",
+   "J7"
+  ],
+  "51": [
+   "J2",
+   "J3",
+   "J4",
+   "J5",
+   "J6",
+   "J7",
+   "J8",
+   "J9"
+  ],
+  "52": [
+   "J2"
+  ]
+ },
+ "quality_bar": [
+  "Every number in CLI output, results.json, report.html and the UI comes from a solver or closed form; one click (UI) or one lookup (results.json result id) shows tier, method, solver + version, mesh/DOFs, frequency, boundary conditions, convergence indicator and the board entities.",
+  "Defaults, inferred values and low-confidence datasheet values are listed with their reasons in results.json, the report and the UI (highlighted in the stackup and datasheet tables), never silently used.",
+  "Benchmarks: every non-self-ref case within tolerance with margin (the trials showed < 1 % is achievable); self-ref cases are labelled SELF-REF everywhere (CLI, report, UI) and never shown as validated; accuracy limits are stated per tier (PCB loop L at 1 MHz about 3-5 % until V5b runs against COMSOL/Maxwell).",
+  "Findings read like an experienced power/EMC engineer's review of THIS board: named nets, reference designators, coordinates and layers, the simulated number, the threshold, and a concrete change with how much it helps (re-simulated before/after where cheap); ranked by impact; no generic advice.",
+  "Field maps: per layer, board outline and pads drawn over the field, perceptually uniform colour maps (viridis/cividis; diverging only for signed differences), colour bar with SI units and range, log option, readable at a glance in the static report and the UI.",
+  "UI feels like an engineering tool: the 4-layer 100 x 100 mm board opens in a few seconds, pan/zoom at ~60 fps, clicking a finding flies to it and highlights its nets, dense but calm layout, consistent units, keyboard shortcuts, no console errors, works offline in Chrome and Safari.",
+  "Errors are specific (file, line, what is wrong, what to do); bad uploads, parse failures and cancelled runs never leave the UI or a run folder in a broken state.",
+  "First pass on the primary board with full settings within 10 minutes on this M3 laptop, with a committed timing record that compares against J1's machine; smoke runs in about a minute.",
+  "export-reference scripts look like what a COMSOL/Ansys user would write by hand (clear structure, comments, units), so Haixiao can run them unchanged and feed the output straight to verify.",
+  "Code is a clean, documented package (type hints, docstrings on public APIs, unit tests per module), with the J1 trial code visibly reused and cleaned rather than rewritten; README install commands work verbatim."
+ ],
+ "extras": [
+  "PDF/image drawing import (brief nice-to-have 5) with reduced accuracy stated: raster -> polygons via shapely, scale from a user-given dimension, results flagged as drawing-derived.",
+  "3D view of a refined tier-2 region in the UI (brief nice-to-have 7): vendored three.js-free WebGL viewer of the gmsh surface mesh with a field colour map and clipping plane.",
+  "Cross-section viewer in the UI for every 2D tier-1 result (potential contours and |E| with the conductor geometry), linked from the impedance and clearance tables.",
+  "FastHenry/PyPEEC cross-check column in the UI loop-inductance table when those validators are installed, with the spread shown as an uncertainty band.",
+  "Sensitivity sweeps for inputs the tool had to assume (εr ±10 %, copper thickness 35/70 µm, solder mask on/off) shown as error bars on the key findings.",
+  "Batch mode: analyse several boards / variants from a YAML list and produce an index page of their reports.",
+  "openEMS tier-3 region export via gerber2ems (brief nice-to-have 6) as an optional, user-installed path, documented but not bundled.",
+  "Report export to PDF via the browser's print stylesheet (print CSS for report.html)."
+ ],
+ "contract": {
+  "usd": 500,
+  "job_usd": 75,
+  "job_minutes": 150,
+  "hours": {
+   "gpu": 0,
+   "comsol": 0,
+   "cpu": 0
+  },
+  "paths": [
+   "src/**",
+   "tests/unit/**",
+   "tests/integration/**",
+   "tests/fixtures/**",
+   "docs/**",
+   "README.md",
+   "environment.yml",
+   "environment*.yml",
+   "pyproject.toml",
+   "LICENSE",
+   ".gitignore",
+   "scripts/**",
+   "Dockerfile",
+   "docker/**"
+  ],
+  "pinned": [
+   "docs/research/**",
+   ".mimiteam/uploads/**",
+   "examples/**",
+   "tests/functional/**",
+   "src/pcb_em_sim/data/reference_values.json"
+  ]
+ }
+}

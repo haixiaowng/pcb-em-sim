@@ -1,0 +1,37 @@
+{
+  "_doc": "Facts read by the planner (job 108) from the board files in examples/boards/ (see examples/SOURCES.md). n_nets counts named nets (the unnamed net 0 is excluded). Sizes are the Edge.Cuts bounding box.",
+  "boards": {
+    "mppt-2420-hc": {
+      "kicad": "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+      "kicad_version": 5,
+      "n_copper_layers": 4,
+      "copper_layer_names": ["Top", "GND", "3V3", "Bottom"],
+      "board_size_mm": [100.0, 100.0],
+      "thickness_mm": 1.6,
+      "n_nets": 99,
+      "n_footprints": 172,
+      "n_vias": 282,
+      "has_stackup_block": false,
+      "parts": ["LM5107", "LMR16006X"],
+      "datasheets": ["lm5107.pdf", "lmr16006.pdf"]
+    },
+    "esp32-poe-m1": {
+      "kicad": "examples/boards/esp32-poe-m1/ESP32-PoE_Rev_M1.kicad_pcb",
+      "gerber_dir": "examples/boards/esp32-poe-m1/Gerbers",
+      "kicad_version": 7,
+      "n_copper_layers": 4,
+      "copper_layer_names": ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"],
+      "board_size_mm": [28.0, 80.0],
+      "thickness_mm": 1.6,
+      "n_nets": 119,
+      "n_footprints": 142,
+      "n_vias": 233,
+      "has_stackup_block": true,
+      "stackup_er": 4.5,
+      "stackup_loss_tangent": 0.02,
+      "stackup_dielectric_mm": [0.48, 0.48, 0.48],
+      "parts": ["TPS62A02ADRLR(SOT-563-6", "TX4138(ESOIC-8"],
+      "datasheets": ["tps62a02a.pdf"]
+    }
+  }
+}
