@@ -296,3 +296,17 @@ def test_net_classes_and_queries(mppt):
     s = board_summary(mppt)
     assert {c["name"] for c in s["net_classes"]} == {"Default", "Power"}
     assert all(L["n_islands"] >= 1 for L in s["copper_layers"])
+
+
+def test_errors_inside_archives_name_the_archive(tmp_path):
+    z = tmp_path / "badk.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("proj/board.kicad_pcb", '(kicad_pcb (version 20221018)\n (layers (0 "F.Cu" signal))\n'
+                                           ' (segment (start 1 x) (end 2 2) (width 0.2) (layer "F.Cu"))\n)')
+    with pytest.raises(BoardParseError) as e:
+        load_board(z)
+    assert f"{z}!proj/board.kicad_pcb" in str(e.value) and e.value.line == 3
+    empty = tmp_path / "empty.zip"
+    zipfile.ZipFile(empty, "w").close()
+    with pytest.raises(InputFileError, match="archive contains no recognisable board files"):
+        load_board(empty)

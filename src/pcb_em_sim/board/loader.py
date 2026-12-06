@@ -60,9 +60,20 @@ def load_board(path: str | Path, stackup: str | Path | None = None, workdir: str
             from .safezip import extract_tar, extract_zip
             tmp = Path(workdir) if workdir else Path(tempfile.mkdtemp(prefix="pcbem_import_"))
             (extract_zip if fmt == "zip" else extract_tar)(path, tmp)
-            inner = _archive_root(tmp)
-            fmt_inner = detect_format(inner)
-            board = _load_plain(inner, fmt_inner)
+            try:
+                inner = _archive_root(tmp)
+                fmt_inner = detect_format(inner)
+                board = _load_plain(inner, fmt_inner)
+            except InputFileError as e:
+                # name the uploaded archive (and the member), not the temporary extraction folder
+                for root in {str(tmp), str(tmp.resolve())}:
+                    e.path = e.path.replace(root, f"{path}!").replace("!/", "!")
+                    e.args = (str(e.args[0]).replace(root, f"{path}!").replace("!/", "!"),)
+                if e.path.endswith("!"):
+                    e.path = str(path)
+                    e.args = (str(e.args[0]).replace(f"{path}!:", f"{path}:").replace("folder contains", "archive contains")
+                              .replace("Gerber layer could be identified", "Gerber layer could be identified in the archive"),)
+                raise
             board.source.path = str(path)
             board.source.files = [str(path)]
             if not board.name or board.name.startswith("pcbem_") or board.name in ("job", "odb"):

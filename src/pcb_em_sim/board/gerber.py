@@ -92,8 +92,12 @@ def read_gerber(folder: str | Path) -> Board:
         try:
             stack = LayerStack.open_dir(folder)
         except Exception as e:  # noqa: BLE001 - gerbonara raises many types
-            raise InputFileError(folder, f"cannot read the Gerber/Excellon files: {e}",
-                                 "check that the folder holds RS-274X Gerbers and Excellon drill files") from None
+            names = sorted(p.name for p in folder.rglob("*") if p.is_file())
+            what = ("no Gerber layer could be identified" if "mapping" in str(e)
+                    else f"cannot read the Gerber/Excellon files ({e})")
+            raise InputFileError(folder, f"{what}; files found: {', '.join(names[:12]) or 'none'}",
+                                 "give RS-274X Gerbers with X2 FileFunction attributes or KiCad/Altium/Eagle file "
+                                 "names (e.g. board-F_Cu.gbr, .gtl/.gbl/.g1) plus the Excellon drill files") from None
     cu = list(stack.copper_layers)
     if not cu:
         raise InputFileError(folder, "no copper layers recognised among the Gerber files",
