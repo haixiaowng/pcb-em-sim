@@ -5,7 +5,7 @@ counter-clockwise *on screen*, i.e. ``x' = x cos a + y sin a``, ``y' = -x sin a 
 y-down frame.
 
 Discretisation: arcs and circles are approximated by polylines whose chord error is at most
-:data:`ARC_TOL_M` (1 µm), so areas are accurate to far better than the 1 % the Gerber cross-check needs.
+:data:`ARC_TOL_M` (0.25 µm): the area error of a 0.25 mm radius pad is below 0.1 %.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 Point = tuple[float, float]
 
-ARC_TOL_M = 1e-6
+ARC_TOL_M = 0.25e-6
 _EMPTY = Polygon()
 
 
@@ -230,7 +230,7 @@ def _layer_items(board: "Board", layer: str) -> tuple[dict[str, list[BaseGeometr
             add(v.net, circle_polygon(v.at, v.diameter / 2))
     for fp in board.footprints:
         for p in fp.pads:
-            if layer in p.layers and p.outline and p.kind != "np_thru_hole_nocopper":
+            if layer in p.layers and p.outline and not p.copper_in_shapes:
                 add(p.net, polygon_from_ring(p.outline))
     for z in board.zones:
         if z.keepout:

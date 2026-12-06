@@ -138,6 +138,7 @@ class Pad:
     drill: tuple[float, float] | None = None  # (dx, dy); dx == dy for round holes
     drill_offset: Point = (0.0, 0.0)
     outline: list[Point] = field(default_factory=list)  # global outline (polygon approximation)
+    copper_in_shapes: bool = False  # True when the pad's copper is already part of board.shapes (Gerber/ODB++/IPC)
 
 
 @dataclass

@@ -221,16 +221,18 @@ def _read_layers(ctx: _Ctx, root: SList) -> None:
             return "F.Cu" if i == 0 else ("B.Cu" if i == 31 else f"In{i}.Cu")
     copper.sort(key=order)
     for k, (lid, name, kind, user) in enumerate(copper):
+        # KiCad 6+ stores the canonical name (F.Cu) and the user's name ("Top") separately; items
+        # reference the canonical one. The model shows the user's name, like KiCad 5 files do.
         canon = canonical(lid)
-        aliases = tuple(a for a in {canon, user, name} if a and a != name)
-        ctx.board.copper_layers.append(CopperLayer(name, k, kicad_id=lid, kind=kind, aliases=aliases))
-        ctx.alias[name] = name
-        ctx.alias.setdefault(canon, name)
-        if user:
-            ctx.alias.setdefault(user, name)
+        display = user or name
+        aliases = tuple(sorted(a for a in {canon, user, name} if a and a != display))
+        ctx.board.copper_layers.append(CopperLayer(display, k, kicad_id=lid, kind=kind, aliases=aliases))
+        ctx.alias[name] = display
+        ctx.alias[display] = display
+        ctx.alias.setdefault(canon, display)
     ctx.board.meta["kicad_layers"] = [{"id": e[0], "name": e[1], "type": e[2], "user_name": e[3]} for e in entries]
-    ctx.board.meta["front_layer_names"] = {copper[0][1], "F.Cu"}
-    ctx.board.meta["back_layer_names"] = {copper[-1][1], "B.Cu"}
+    ctx.board.meta["front_layer_names"] = {copper[0][1], copper[0][3], "F.Cu"} - {""}
+    ctx.board.meta["back_layer_names"] = {copper[-1][1], copper[-1][3], "B.Cu"} - {""}
 
 
 def _read_general(ctx: _Ctx, root: SList) -> None:

@@ -100,7 +100,7 @@ def read_gerber(folder: str | Path) -> Board:
                              "name them like KiCad (-F_Cu.gbr, -In1_Cu.gbr, -B_Cu.gbr) or use X2 FileFunction attributes")
     files = sorted(str(p) for p in folder.rglob("*") if p.is_file())
     gen = stack.generator or ""
-    board = Board(SourceInfo(str(folder), "gerber", "RS-274X/X2", str(gen), files), name=stack.board_name or folder.name)
+    board = Board(SourceInfo(str(folder), "gerber", "RS-274X/X2", str(gen), files), name=_board_name(cu, folder))
     n = len(cu)
     for i, ((side, _), gf) in enumerate(cu):
         nm = _layer_name(i, n)
@@ -110,6 +110,7 @@ def read_gerber(folder: str | Path) -> Board:
     # ---- copper features -------------------------------------------------------------------
     netted = 0
     pin_pads: dict[str, list[tuple[str, str, str, object]]] = defaultdict(list)  # ref -> (pin, net, layer, geom)
+    via_pads: dict[tuple[float, float], list[tuple[str, float, str]]] = defaultdict(list)  # X2 ViaPad flashes
     for i, ((side, _), gf) in enumerate(cu):
         lname = board.copper_layers[i].name
         feats: list[tuple[bool, object, str]] = []
@@ -127,6 +128,9 @@ def read_gerber(folder: str | Path) -> Board:
                 feats.append((bool(p.polarity_dark), g, net))
             if net:
                 netted += 1
+            if type(obj).__name__ == "Flash" and _aper_function(obj) == "ViaPad":
+                ap_w = _flash_size(obj)
+                via_pads[(round(obj.x * _unit_mm(obj) * MM, 7), round(-obj.y * _unit_mm(obj) * MM, 7))].append((lname, ap_w, net))
             if ".P" in attrs and attrs[".P"] and type(obj).__name__ == "Flash":
                 ref, pin = str(attrs[".P"][0]), str(attrs[".P"][1]) if len(attrs[".P"]) > 1 else ""
                 pin_pads[ref].append((pin, net, lname, obj))
@@ -167,10 +171,23 @@ def read_gerber(folder: str | Path) -> Board:
         drills.append((stack.drill_npth, False))
     if getattr(stack, "drill_mixed", None) is not None:
         drills.append((stack.drill_mixed, None))
+    for df in getattr(stack, "_drill_layers", []) or []:  # drill files gerbonara could not classify
+        if all(df is not d for d, _ in drills):
+            drills.append((df, None))
     for df, plated in drills:
+        npth_d = _nonplated_diameters(df) if plated is None else set()
+        name = Path(str(df.original_path or "")).name.upper()
         for obj in df.objects:
             tool = getattr(obj, "aperture", None)
-            pl = plated if plated is not None else bool(getattr(tool, "plated", True))
+            if plated is not None:
+                pl = plated
+            elif getattr(tool, "plated", None) is not None:
+                pl = bool(tool.plated)
+            elif "NPTH" in name or "NON" in name and "PLATED" in name:
+                pl = False
+            else:
+                dia = round(float(getattr(tool, "diameter", 0.0) or 0.0), 4)
+                pl = dia not in npth_d
             for p in obj.to_primitives(GMM):
                 import gerbonara.graphic_primitives as gp
                 if isinstance(p, gp.Circle):
@@ -180,7 +197,7 @@ def read_gerber(folder: str | Path) -> Board:
     if not drills:
         board.warn("no Excellon drill file found: holes and vias are unknown")
     # vias: plated holes not inside a component pad are reported as vias (through, all layers)
-    _derive_vias(board)
+    _derive_vias(board, via_pads)
 
     # ---- outline -----------------------------------------------------------------------------
     if stack.outline is not None:
@@ -203,6 +220,18 @@ def read_gerber(folder: str | Path) -> Board:
     jobs = sorted(folder.rglob("*.gbrjob"))
     if jobs:
         job = read_gbrjob(jobs[0])
+        names = [L.name for L in job["layers"] if L.type == "copper"]
+        if len(names) == len(board.copper_layers) and len(set(names)) == len(names):
+            for cl, nm in zip(board.copper_layers, names):  # the designer's layer names (e.g. Top, GND)
+                if nm and nm != cl.name:
+                    cl.aliases = tuple(sorted(set(cl.aliases) | {cl.name}))
+                    cl.name = nm
+            for s_ in board.shapes:
+                s_.layer = {a: c.name for c in board.copper_layers for a in c.aliases}.get(s_.layer, s_.layer)
+            for v in board.vias:
+                v.layers = list(board.copper_layer_names)
+        if job.get("project"):
+            board.name = job["project"]
         if job["layers"]:
             apply_file_stackup(board, job["layers"], job["thickness_m"], f"{jobs[0].name}")
             board.meta["stackup_origin"] = f"gbrjob {jobs[0].name}"
@@ -217,6 +246,14 @@ def read_gerber(folder: str | Path) -> Board:
     for m in other[:5]:
         board.warn(f"gerber reader: {m}")
     return board
+
+
+def _board_name(cu, folder: Path) -> str:
+    """Common prefix of the copper file names (KiCad: <board>-F_Cu.gbr), else the folder name."""
+    import os
+    stems = [Path(str(gf.original_path or "")).stem for _, gf in cu]
+    pre = os.path.commonprefix(stems).rstrip("-_. ")
+    return pre if len(pre) >= 3 else folder.name
 
 
 def _arc_centerline(p):
@@ -265,10 +302,69 @@ def _install_layer(board: Board, lname: str, feats: list[tuple[bool, object, str
         board.shapes.append(CopperShape(lname, net, geom=isl, origin="gerber"))
 
 
-def _derive_vias(board: Board) -> None:
-    """Plated round holes that are not component pins are vias spanning all copper layers."""
+def _nonplated_diameters(df) -> set[float]:
+    """Tool diameters (file units) that the Excellon X2 comments mark as non-plated and no plated tool uses."""
+    import re
+    try:
+        text = Path(str(df.original_path)).read_text(errors="replace")
+    except OSError:
+        return set()
+    plated, npth = set(), set()
+    state = None
+    for line in text.splitlines():
+        m = re.search(r"TA\.AperFunction,(NonPlated|Plated)", line)
+        if m:
+            state = m.group(1)
+            continue
+        m = re.match(r"T\d+C([\d.]+)", line.strip())
+        if m and state:
+            (npth if state == "NonPlated" else plated).add(round(float(m.group(1)), 4))
+            state = None
+    return npth - plated
+
+
+def _aper_function(obj) -> str:
+    ap = getattr(obj, "aperture", None)
+    for k, v in (getattr(ap, "attrs", None) or ()):
+        if k == ".AperFunction" and v:
+            return str(v[0])
+    return ""
+
+
+def _unit_mm(obj) -> float:
+    return 25.4 if "inch" in str(getattr(obj, "unit", "mm")).lower() else 1.0
+
+
+def _flash_size(obj) -> float:
+    ap = obj.aperture
+    for a in ("diameter", "w"):
+        v = getattr(ap, a, None)
+        if v:
+            return float(v) * (25.4 if "inch" in str(getattr(ap, "unit", "mm")).lower() else 1.0) * MM
+    return 0.0
+
+
+def _derive_vias(board: Board, via_pads: dict | None = None) -> None:
+    """Vias: plated holes under X2 ``ViaPad`` flashes (exact span, pad size and net); without X2 data,
+    plated round holes <= 0.6 mm that are not component pins (through vias)."""
     from .model import Via
     names = board.copper_layer_names
+    if via_pads:
+        tree = STRtree([shapely.Point(h.at) for h in board.holes]) if board.holes else None
+        for (x, y), entries in via_pads.items():
+            layers = [L for L in names if any(e[0] == L for e in entries)]
+            span = names[names.index(layers[0]): names.index(layers[-1]) + 1]
+            drill = 0.0
+            if tree is not None:
+                hits = tree.query(shapely.Point(x, y).buffer(5e-6), predicate="intersects")
+                if len(hits):
+                    drill = board.holes[int(hits[0])].diameter
+            net = next((e[2] for e in entries if e[2]), "")
+            board.vias.append(Via((x, y), max(e[1] for e in entries), drill, span, net,
+                                  "through" if len(span) == len(names) else "blind"))
+        board.meta["via_source"] = "Gerber X2 ViaPad flashes"
+        return
+    board.meta["via_source"] = "plated holes <= 0.6 mm that are not pins (heuristic)"
     pin_pts = [p.at for f in board.footprints for p in f.pads]
     tree = STRtree([shapely.Point(p) for p in pin_pts]) if pin_pts else None
     for h in board.holes:

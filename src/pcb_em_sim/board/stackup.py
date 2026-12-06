@@ -159,7 +159,8 @@ def read_gbrjob(path: str | Path) -> dict[str, Any]:
             layers.append(StackupLayer(name, "mask", thickness_m=th, er=er, material=item.get("Material"),
                                        source=SOURCE_FILE))
     n_cu = _num(gen, "LayerNumber")
-    return {"thickness_m": thickness * 1e-3 if thickness else None, "layers": layers,
+    project = ((gen.get("ProjectId") or {}).get("Name")) if isinstance(gen.get("ProjectId"), dict) else None
+    return {"thickness_m": thickness * 1e-3 if thickness else None, "layers": layers, "project": project,
             "n_copper": int(n_cu) if n_cu else None, "files": data.get("FilesAttributes", [])}
 
 

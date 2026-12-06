@@ -1,0 +1,237 @@
+"""Unit tests for the board import layer (parser, geometry, stackup, archives, importers)."""
+from __future__ import annotations
+
+import math
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from pcb_em_sim.board import geometry as G
+from pcb_em_sim.board import load_board
+from pcb_em_sim.board.export import board_geometry, board_summary
+from pcb_em_sim.board.safezip import extract_zip
+from pcb_em_sim.board.sexpr import Source, parse
+from pcb_em_sim.errors import BoardParseError, InputFileError
+
+ROOT = Path(__file__).resolve().parents[2]
+MPPT = ROOT / "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb"
+ESP = ROOT / "examples/boards/esp32-poe-m1/ESP32-PoE_Rev_M1.kicad_pcb"
+ESP_GERBERS = ROOT / "examples/boards/esp32-poe-m1/Gerbers"
+FIX = ROOT / "tests/fixtures"
+
+
+# ---------------------------------------------------------------- s-expressions
+def _parse(text):
+    return parse(text, Source("t.kicad_pcb", text))
+
+
+def test_sexpr_basic_and_escapes():
+    t = _parse('(a (b 1 2) (c "x \\"y\\" z") unquoted/name)')
+    assert t.head == "a"
+    assert t.find("b")[1:] == ["1", "2"]
+    assert t.find("c")[1] == 'x "y" z'
+    assert t[-1] == "unquoted/name"
+
+
+@pytest.mark.parametrize("text,line,frag", [
+    ("(a\n (b 1\n", 2, "never closed"),
+    ("(a)\n)", 2, "unbalanced"),
+    ('(a "abc\n)', 1, "unterminated"),
+    ("(a) (b)", 1, "after the end"),
+])
+def test_sexpr_errors_name_line(text, line, frag):
+    with pytest.raises(BoardParseError) as e:
+        _parse(text)
+    assert e.value.line == line
+    assert frag in str(e.value)
+    assert "t.kicad_pcb" in str(e.value)
+
+
+# ---------------------------------------------------------------- geometry helpers
+def test_rotate_kicad_convention():
+    # KiCad: +90 deg turns (1, 0) to (0, -1) in the y-down frame (counter-clockwise on screen)
+    x, y = G.rotate_kicad(1.0, 0.0, 90.0)
+    assert abs(x) < 1e-12 and abs(y + 1.0) < 1e-12
+
+
+def test_arc_three_points_quarter():
+    pts = G.arc_three_points((1.0, 0.0), (math.sqrt(0.5), math.sqrt(0.5)), (0.0, 1.0))
+    assert pts[0] == (1.0, 0.0) and pts[-1] == (0.0, 1.0)
+    assert all(abs(math.hypot(*p) - 1.0) < 1e-9 for p in pts)
+    # sagitta below 1 µm
+    assert len(pts) > 100
+
+
+def test_kicad5_arc_direction():
+    # MPPT corner: centre (103,137), start (100,137), angle -90 -> ends at (103,140)
+    pts = G.arc_from_center((103.0, 137.0), (100.0, 137.0), -90.0)
+    assert abs(pts[-1][0] - 103.0) < 1e-9 and abs(pts[-1][1] - 140.0) < 1e-9
+
+
+def _rel(a, b):
+    return abs(a - b) / abs(b)
+
+
+def test_pad_shapes_area():
+    mm = 1e-3
+    assert _rel(G.rounded_rect(2 * mm, 1 * mm, 0.0).area, 2 * mm * mm) < 1e-12
+    r = 0.25 * mm
+    assert _rel(G.rounded_rect(2 * mm, 1 * mm, r).area, 2 * mm * mm - (4 - math.pi) * r * r) < 1e-3
+    assert _rel(G.oval(2 * mm, 1 * mm).area, (1.0 + math.pi * 0.25) * mm * mm) < 1e-3
+    assert _rel(G.trapezoid(2 * mm, 1 * mm, 0.0, 0.4 * mm).area, 2 * mm * mm) < 1e-12
+    assert _rel(G.circle_polygon((0, 0), 1 * mm).area, math.pi * mm * mm) < 1e-3
+
+
+def test_stroke_track_area():
+    w, L = 0.2e-3, 10e-3
+    a = G.stroke([(0, 0), (L, 0)], w).area
+    assert abs(a - (w * L + math.pi * w * w / 4)) / a < 1e-3
+
+
+# ---------------------------------------------------------------- KiCad importer (example boards)
+@pytest.fixture(scope="module")
+def mppt():
+    return load_board(MPPT)
+
+
+@pytest.fixture(scope="module")
+def esp():
+    return load_board(ESP)
+
+
+def test_mppt_counts(mppt):
+    s = board_summary(mppt)
+    assert s["n_copper_layers"] == 4
+    assert [L["name"] for L in s["copper_layers"]] == ["Top", "GND", "3V3", "Bottom"]
+    assert s["n_nets"] == 99 and s["n_footprints"] == 172 and s["n_vias"] == 282
+    assert abs(s["board_size_m"][0] - 0.1) < 1e-6 and abs(s["board_size_m"][1] - 0.1) < 1e-6
+    assert abs(s["thickness_m"] - 1.6e-3) < 1e-12
+    assert {"LM5107", "LMR16006X"} <= {f["value"] for f in s["footprints"]}
+
+
+def test_mppt_defaults_flagged(mppt):
+    fields = {a.field for a in mppt.assumptions}
+    assert any(f.startswith("er[") for f in fields)
+    assert any(f.startswith("loss_tangent[") for f in fields)
+    assert any(f.startswith("copper_thickness[") for f in fields)
+    assert all(L.source == "default" for L in mppt.stackup if L.type == "dielectric")
+    # the board thickness came from the file and is not an assumption
+    assert "board_thickness" not in fields and mppt.thickness_source == "file"
+
+
+def test_mppt_outline_has_slots_and_rounded_corners(mppt):
+    poly = mppt.outline_polygon()
+    assert poly.geom_type == "Polygon"
+    # rounded corners and edge slots make the area a little smaller than 100 x 100 mm
+    assert 0.0098 < poly.area < 0.01
+
+
+def test_mppt_footprint_side_and_position(mppt):
+    x0, y0, x1, y1 = mppt.bbox()
+    for f in mppt.footprints:
+        assert f.side in ("top", "bottom")
+        assert x0 - 1e-3 <= f.at[0] <= x1 + 1e-3 and y0 - 1e-3 <= f.at[1] <= y1 + 1e-3
+
+
+def test_esp_stackup_from_file(esp):
+    d = [L for L in esp.stackup if L.type == "dielectric"]
+    assert len(d) == 3
+    for L in d:
+        assert L.source == "file" and L.er == 4.5 and L.thickness_m == pytest.approx(0.48e-3) and L.loss_tangent == 0.02
+    assert not [a for a in esp.assumptions if a.field.startswith("er[")]
+
+
+def test_per_net_union_matches_layer_area(esp):
+    for L in esp.copper_layer_names:
+        nets = esp.net_geometry(L)
+        assert abs(sum(g.area for g in nets.values()) - esp.copper_area(L)) / esp.copper_area(L) < 0.01
+    assert "GND" in esp.net_geometry("In1.Cu")
+
+
+def test_geometry_export_schema(esp):
+    g = board_geometry(esp)
+    assert g["schema"] == "pcbem.geometry/1"
+    assert [L["name"] for L in g["layers"]] == ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
+    assert g["outline"]["polygons"] and g["pads"] and g["vias"] and g["footprints"]
+    fp = g["footprints"][0]
+    assert {"ref", "value", "x", "y", "bbox", "courtyard"} <= set(fp)
+
+
+# ---------------------------------------------------------------- Gerber
+def test_gerber_matches_kicad_area(esp):
+    g = load_board(ESP_GERBERS)
+    assert len(g.copper_layers) == 4
+    for a, b in zip(esp.copper_layer_names, g.copper_layer_names):
+        ea, ga = esp.copper_area(a), g.copper_area(b)
+        assert abs(ga - ea) / ea < 0.01
+    fields = {a.field for a in g.assumptions}
+    assert any(f.startswith("er[") for f in fields) and "board_thickness" in fields
+    assert g.has_nets and "GND" in g.nets  # from X2 .N attributes
+
+
+def test_user_stackup_overrides(tmp_path):
+    y = tmp_path / "stackup.yaml"
+    y.write_text("board_thickness_m: 1.6e-3\nlayers:\n"
+                 "  - {name: F.Cu, type: copper, thickness_m: 70e-6}\n"
+                 "  - {name: c1, type: dielectric, thickness_m: 0.5e-3, er: 4.2}\n"
+                 "  - {name: In1.Cu, type: copper}\n"
+                 "  - {name: c2, type: dielectric, thickness_m: 0.5e-3, er: 4.2, loss_tangent: 0.01}\n"
+                 "  - {name: In2.Cu, type: copper, thickness_m: 17.5e-6}\n"
+                 "  - {name: c3, type: dielectric, thickness_m: 0.5e-3, er: 4.2, loss_tangent: 0.01}\n"
+                 "  - {name: B.Cu, type: copper, thickness_m: 70e-6}\n")
+    b = load_board(ESP, stackup=y)
+    d = [L for L in b.stackup if L.type == "dielectric"]
+    assert all(L.er == 4.2 for L in d)
+    # c1 has no loss tangent in the yaml: keeps the file's 0.02 with source "file"
+    assert d[0].loss_tangent == 0.02 and d[0].sources["loss_tangent"] == "file" and d[0].sources["er"] == "user"
+    assert b.copper_layers[0].thickness_m == pytest.approx(70e-6) and b.copper_layers[0].source == "user"
+    assert b.copper_layers[1].thickness_m == pytest.approx(35e-6) and b.copper_layers[1].source == "file"
+
+
+def test_user_stackup_bad_layer_count(tmp_path):
+    y = tmp_path / "s.yaml"
+    y.write_text("layers:\n  - {name: F.Cu, type: copper}\n")
+    with pytest.raises(InputFileError, match="copper layers"):
+        load_board(ESP, stackup=y)
+
+
+# ---------------------------------------------------------------- archives
+def test_zip_traversal_rejected(tmp_path):
+    z = tmp_path / "evil.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("../evil.txt", "x")
+    with pytest.raises(InputFileError, match="traversal"):
+        extract_zip(z, tmp_path / "out")
+    z2 = tmp_path / "abs.zip"
+    with zipfile.ZipFile(z2, "w") as f:
+        f.writestr("/etc/evil.txt", "x")
+    with pytest.raises(InputFileError, match="absolute"):
+        extract_zip(z2, tmp_path / "out2")
+
+
+def test_gerber_zip_import(tmp_path):
+    z = tmp_path / "g.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        for p in sorted(ESP_GERBERS.iterdir()):
+            f.write(p, f"wrap/{p.name}")
+    b = load_board(z)
+    assert len(b.copper_layers) == 4 and b.source.path == str(z)
+
+
+def test_missing_and_unsupported(tmp_path):
+    with pytest.raises(InputFileError, match="not found"):
+        load_board(tmp_path / "nope.kicad_pcb")
+    p = tmp_path / "x.step"
+    p.write_text("ISO-10303-21;")
+    with pytest.raises(InputFileError, match="unsupported"):
+        load_board(p)
+
+
+def test_truncated_kicad_reports_line(tmp_path):
+    txt = MPPT.read_text()
+    bad = tmp_path / "broken.kicad_pcb"
+    bad.write_text(txt[: len(txt) // 3])
+    with pytest.raises(BoardParseError) as e:
+        load_board(bad)
+    assert e.value.line and "broken.kicad_pcb" in str(e.value)

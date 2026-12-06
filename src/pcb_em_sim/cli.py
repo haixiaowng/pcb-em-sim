@@ -78,6 +78,11 @@ def cmd_import(a: argparse.Namespace) -> int:
         write_json(board_geometry(board), a.geometry)
         if not a.quiet:
             print(f"Geometry written to {a.geometry}")
+    if a.preview:
+        from .board.plot import plot_board
+        plot_board(board, a.preview)
+        if not a.quiet:
+            print(f"Preview written to {a.preview}")
     return EXIT_OK
 
 
@@ -126,6 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--stackup", type=Path, help="user stackup.yaml overriding file values and defaults")
     s.add_argument("--json", type=Path, help="write the board summary (pcbem.board_summary/1)")
     s.add_argument("--geometry", type=Path, help="write the render geometry (pcbem.geometry/1)")
+    s.add_argument("--preview", type=Path, help="write a PNG preview of every copper layer")
     s.add_argument("--quiet", "-q", action="store_true", help="no console summary")
     s.set_defaults(func=cmd_import)
 

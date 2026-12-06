@@ -65,6 +65,9 @@ def load_board(path: str | Path, stackup: str | Path | None = None, workdir: str
             board = _load_plain(inner, fmt_inner)
             board.source.path = str(path)
             board.source.files = [str(path)]
+            if not board.name or board.name.startswith("pcbem_") or board.name in ("job", "odb"):
+                import re
+                board.name = re.sub(r"(_odb\d*|_gerbers?|_ipc2581)$", "", path.name.split(".")[0])
         else:
             board = _load_plain(path, fmt)
     finally:
