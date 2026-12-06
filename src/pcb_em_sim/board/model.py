@@ -1,0 +1,309 @@
+"""The unified board model (SI units, KiCad frame: x right, y down, metres).
+
+Every importer (KiCad, Gerber/Excellon, ODB++, IPC-2581) fills one :class:`Board`. Copper geometry is
+kept as primitives (tracks, arcs, pads, vias, zone fills, graphic copper, Gerber regions) and turned
+into Shapely geometry on demand by :mod:`pcb_em_sim.board.geometry`, with per-layer and per-net unions
+cached on the board.
+
+Values that were not read from the input (defaults, inferences) are recorded in
+:attr:`Board.assumptions` with field, value, unit and reason; every stackup value carries a ``source``
+of ``file``, ``user`` or ``default``.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+Point = tuple[float, float]
+
+SOURCE_FILE = "file"
+SOURCE_USER = "user"
+SOURCE_DEFAULT = "default"
+
+
+@dataclass
+class Assumption:
+    """A value the tool used without reading it from the input."""
+
+    field: str
+    value: Any
+    unit: str
+    reason: str
+    category: str = "stackup"
+
+    def to_dict(self) -> dict:
+        return {"field": self.field, "value": self.value, "unit": self.unit, "reason": self.reason,
+                "category": self.category}
+
+
+@dataclass
+class StackupLayer:
+    """One physical layer of the stackup, top to bottom.
+
+    ``type`` is ``copper``, ``dielectric`` or ``mask``. ``source`` is the provenance of the layer's
+    numbers (``file``, ``user`` or ``default``); ``sources`` optionally refines it per value.
+    """
+
+    name: str
+    type: str
+    thickness_m: float | None = None
+    er: float | None = None
+    loss_tangent: float | None = None
+    material: str | None = None
+    source: str = SOURCE_DEFAULT
+    sources: dict[str, str] = field(default_factory=dict)
+    copper_weight_oz: float | None = None
+    subtype: str | None = None  # core / prepreg / ...
+
+    def to_dict(self) -> dict:
+        d = {"name": self.name, "type": self.type, "thickness_m": self.thickness_m, "er": self.er,
+             "loss_tangent": self.loss_tangent, "material": self.material, "source": self.source}
+        if self.type == "copper":
+            d["copper_weight_oz"] = self.copper_weight_oz
+        if self.subtype:
+            d["subtype"] = self.subtype
+        if self.sources:
+            d["sources"] = dict(self.sources)
+        return d
+
+
+@dataclass
+class CopperLayer:
+    """A copper layer, ordered top (index 0) to bottom."""
+
+    name: str
+    index: int
+    kicad_id: int | None = None
+    kind: str = "signal"  # signal / power / mixed / jumper (KiCad layer type)
+    thickness_m: float | None = None
+    source: str = SOURCE_DEFAULT
+    aliases: tuple[str, ...] = ()
+
+
+@dataclass
+class Net:
+    code: int
+    name: str
+
+
+@dataclass
+class Track:
+    """A straight copper segment (round-ended line of the given width)."""
+
+    start: Point
+    end: Point
+    width: float
+    layer: str
+    net: str = ""
+
+
+@dataclass
+class ArcTrack:
+    """A circular-arc copper segment. ``points`` is the polyline approximation of the centre line."""
+
+    start: Point
+    mid: Point
+    end: Point
+    width: float
+    layer: str
+    net: str = ""
+    points: list[Point] = field(default_factory=list)
+
+
+@dataclass
+class Via:
+    """A plated via. ``layers`` lists every copper layer it spans (inclusive)."""
+
+    at: Point
+    diameter: float
+    drill: float
+    layers: list[str]
+    net: str = ""
+    kind: str = "through"  # through / blind / micro
+
+
+@dataclass
+class Pad:
+    """A footprint pad. ``polygon`` is its exact outline (global frame) as a list of rings."""
+
+    footprint: str
+    number: str
+    kind: str  # smd / thru_hole / np_thru_hole / connect
+    shape: str  # circle / rect / oval / roundrect / trapezoid / custom / chamfered_rect / polygon
+    at: Point
+    size: tuple[float, float]
+    rotation_deg: float
+    layers: list[str]
+    net: str = ""
+    drill: tuple[float, float] | None = None  # (dx, dy); dx == dy for round holes
+    drill_offset: Point = (0.0, 0.0)
+    outline: list[Point] = field(default_factory=list)  # global outline (polygon approximation)
+
+
+@dataclass
+class Zone:
+    """A copper pour. ``fills`` holds the filled polygons per layer (what is really copper)."""
+
+    net: str
+    layers: list[str]
+    outline: list[Point] = field(default_factory=list)
+    fills: dict[str, list[list[Point]]] = field(default_factory=dict)
+    fill_stroke_width: float = 0.0  # KiCad <= 5 strokes fills with min_thickness
+    priority: int = 0
+    keepout: bool = False
+    name: str = ""
+
+
+@dataclass
+class CopperShape:
+    """Copper that is neither track, pad, via nor zone: graphic copper (lines, polygons, circles on copper
+    layers) and Gerber/ODB++ features. ``polygon`` is a closed ring (filled), ``path`` an open polyline
+    stroked with ``width``. ``dark`` False means clear (negative) polarity."""
+
+    layer: str
+    net: str = ""
+    polygon: list[Point] | None = None
+    holes: list[list[Point]] = field(default_factory=list)
+    path: list[Point] | None = None
+    width: float = 0.0
+    dark: bool = True
+    origin: str = "graphic"
+    geom: Any = None  # prebuilt Shapely geometry (Gerber/ODB++ features); wins over polygon/path
+
+
+@dataclass
+class Hole:
+    """A drilled hole (plated or not). Slots have ``end`` set."""
+
+    at: Point
+    diameter: float
+    plated: bool
+    end: Point | None = None
+
+
+@dataclass
+class Footprint:
+    ref: str
+    value: str
+    at: Point
+    rotation_deg: float
+    side: str  # top / bottom
+    lib_id: str = ""
+    pads: list[Pad] = field(default_factory=list)
+    courtyard: list[list[Point]] = field(default_factory=list)  # polylines / rings
+    bbox: tuple[float, float, float, float] | None = None
+
+    def to_summary(self) -> dict:
+        return {"ref": self.ref, "value": self.value, "x_m": self.at[0], "y_m": self.at[1],
+                "rotation_deg": self.rotation_deg, "side": self.side}
+
+
+@dataclass
+class OutlineSegment:
+    """A piece of the board edge (Edge.Cuts / profile), as a polyline."""
+
+    points: list[Point]
+    width: float = 0.0
+
+
+@dataclass
+class SourceInfo:
+    path: str
+    format: str  # kicad / gerber / odbpp / ipc2581
+    format_version: str = ""
+    generator: str = ""
+    files: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Board:
+    """The unified board model every analysis reads."""
+
+    source: SourceInfo
+    name: str = ""
+    copper_layers: list[CopperLayer] = field(default_factory=list)
+    stackup: list[StackupLayer] = field(default_factory=list)
+    thickness_m: float | None = None
+    thickness_source: str = SOURCE_DEFAULT
+    nets: dict[str, Net] = field(default_factory=dict)  # named nets only (KiCad net 0 excluded)
+    tracks: list[Track] = field(default_factory=list)
+    arcs: list[ArcTrack] = field(default_factory=list)
+    vias: list[Via] = field(default_factory=list)
+    footprints: list[Footprint] = field(default_factory=list)
+    zones: list[Zone] = field(default_factory=list)
+    shapes: list[CopperShape] = field(default_factory=list)
+    holes: list[Hole] = field(default_factory=list)
+    outline: list[OutlineSegment] = field(default_factory=list)
+    assumptions: list[Assumption] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    has_nets: bool = True
+    meta: dict[str, Any] = field(default_factory=dict)
+    _cache: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    # ---- convenience -------------------------------------------------------------------------
+    @property
+    def copper_layer_names(self) -> list[str]:
+        return [L.name for L in self.copper_layers]
+
+    def layer(self, name: str) -> CopperLayer:
+        for L in self.copper_layers:
+            if L.name == name or name in L.aliases:
+                return L
+        raise KeyError(name)
+
+    @property
+    def pads(self) -> list[Pad]:
+        return [p for f in self.footprints for p in f.pads]
+
+    def assume(self, field_: str, value: Any, unit: str, reason: str, category: str = "stackup") -> None:
+        """Record a value that was not read from the input (de-duplicated by field)."""
+        for a in self.assumptions:
+            if a.field == field_:
+                return
+        self.assumptions.append(Assumption(field_, value, unit, reason, category))
+
+    def warn(self, msg: str) -> None:
+        if msg not in self.warnings:
+            self.warnings.append(msg)
+
+    def invalidate(self) -> None:
+        """Drop cached geometry (call after editing primitives)."""
+        self._cache.clear()
+
+    # ---- geometry (delegated, cached) ----------------------------------------------------------
+    def layer_geometry(self, layer: str):
+        """Shapely (Multi)Polygon of all copper on ``layer`` (cached)."""
+        from .geometry import layer_union
+        key = f"layer:{layer}"
+        if key not in self._cache:
+            self._cache[key] = layer_union(self, layer)
+        return self._cache[key]
+
+    def net_geometry(self, layer: str) -> dict:
+        """``{net: (Multi)Polygon}`` for ``layer``; the key ``""`` holds copper without a net (cached)."""
+        from .geometry import net_unions
+        key = f"nets:{layer}"
+        if key not in self._cache:
+            self._cache[key] = net_unions(self, layer)
+        return self._cache[key]
+
+    def copper_area(self, layer: str) -> float:
+        """Area in m² of the union of all copper on ``layer`` (cached)."""
+        key = f"area:{layer}"
+        if key not in self._cache:
+            self._cache[key] = float(self.layer_geometry(layer).area)
+        return self._cache[key]
+
+    def outline_polygon(self):
+        """Board outline as a Shapely Polygon (largest closed contour, inner cut-outs as holes)."""
+        from .geometry import outline_polygon
+        if "outline" not in self._cache:
+            self._cache["outline"] = outline_polygon(self)
+        return self._cache["outline"]
+
+    def bbox(self) -> tuple[float, float, float, float]:
+        """Board bounding box from the outline (centre line of the edge cuts); falls back to the copper."""
+        from .geometry import board_bbox
+        if "bbox" not in self._cache:
+            self._cache["bbox"] = board_bbox(self)
+        return self._cache["bbox"]

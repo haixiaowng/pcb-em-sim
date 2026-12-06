@@ -1,0 +1,284 @@
+"""Gerber RS-274X/X2 + Excellon importer (via gerbonara).
+
+* Layers are identified by gerbonara's ``LayerStack`` from X2 file attributes (``%TF.FileFunction``)
+  or file names; copper layers are named like KiCad's (``F.Cu``, ``In1.Cu``, ..., ``B.Cu``).
+* Flashes, draws, arcs and regions are rendered to Shapely and combined in file order with their
+  polarity (dark adds, clear removes).
+* X2 object attributes, when present, give nets (``.N``) and component pins (``.P``); copper islands
+  (e.g. pours, whose region attributes gerbonara does not keep) inherit the net of the netted features
+  they contain. Without X2 attributes the board has no nets and the DC solver works on connectivity
+  islands.
+* Excellon PTH/NPTH holes (and slots) are read from the drill files; the outline from the profile
+  (Edge.Cuts) layer.
+* The stackup comes from a ``.gbrjob`` file (MaterialStackup) if present; otherwise the report's
+  defaults are used and flagged.
+
+Coordinates: Gerber is y-up; the model is KiCad's y-down frame, so ``y_model = -y_gerber`` (metres).
+The origin is the Gerber file's origin (KiCad's aux origin if it was used for plotting).
+"""
+from __future__ import annotations
+
+import math
+import warnings
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import shapely
+from shapely.geometry import MultiPolygon, Polygon
+from shapely.strtree import STRtree
+
+from ..errors import InputFileError
+from . import geometry as G
+from .model import (SOURCE_FILE, Board, CopperLayer, CopperShape, Footprint, Hole, Net, OutlineSegment, Pad,
+                    SourceInfo)
+from .stackup import apply_file_stackup, read_gbrjob
+
+MM = 1e-3
+_FLIP = [1.0, 0.0, 0.0, -1.0, 0.0, 0.0]
+
+
+def _flip(g):
+    return shapely.affinity.affine_transform(g, _FLIP)
+
+
+def _prim_geom(p):
+    """Shapely geometry (metres, Gerber y-up frame) of one gerbonara graphic primitive in mm."""
+    import gerbonara.graphic_primitives as gp
+
+    if isinstance(p, gp.Circle):
+        return G.circle_polygon((p.x * MM, p.y * MM), p.r * MM)
+    if isinstance(p, gp.Line):
+        return G.stroke([(p.x1 * MM, p.y1 * MM), (p.x2 * MM, p.y2 * MM)], p.width * MM)
+    if isinstance(p, gp.Arc):
+        c = (p.cx * MM, p.cy * MM)
+        s = (p.x1 * MM, p.y1 * MM)
+        e = (p.x2 * MM, p.y2 * MM)
+        r = math.dist(c, s)
+        a0 = math.atan2(s[1] - c[1], s[0] - c[0])
+        a1 = math.atan2(e[1] - c[1], e[0] - c[0])
+        if p.clockwise:
+            sweep = -((a0 - a1) % (2 * math.pi))
+        else:
+            sweep = (a1 - a0) % (2 * math.pi)
+        if abs(sweep) < 1e-12:
+            sweep = -2 * math.pi if p.clockwise else 2 * math.pi
+        pts = G.arc_points(c, r, a0, sweep)
+        return G.stroke(pts, p.width * MM)
+    if isinstance(p, gp.Rectangle):
+        return _arcpoly(p.to_arc_poly())
+    if isinstance(p, gp.ArcPoly):
+        return _arcpoly(p)
+    return None
+
+
+def _arcpoly(ap):
+    a = ap.approximate_arcs(max_error=1e-3) if ap.arc_centers else ap
+    pts = [(x * MM, y * MM) for x, y in a.outline]
+    return G.polygon_from_ring(pts) if len(pts) >= 3 else None
+
+
+def _layer_name(i: int, n: int) -> str:
+    return "F.Cu" if i == 0 else ("B.Cu" if i == n - 1 else f"In{i}.Cu")
+
+
+def read_gerber(folder: str | Path) -> Board:
+    """Import a folder of Gerber + Excellon files (optionally with a ``.gbrjob``)."""
+    from gerbonara import LayerStack
+    from gerbonara.utils import MM as GMM
+
+    folder = Path(folder)
+    with warnings.catch_warnings(record=True) as wlist:
+        warnings.simplefilter("always")
+        try:
+            stack = LayerStack.open_dir(folder)
+        except Exception as e:  # noqa: BLE001 - gerbonara raises many types
+            raise InputFileError(folder, f"cannot read the Gerber/Excellon files: {e}",
+                                 "check that the folder holds RS-274X Gerbers and Excellon drill files") from None
+    cu = list(stack.copper_layers)
+    if not cu:
+        raise InputFileError(folder, "no copper layers recognised among the Gerber files",
+                             "name them like KiCad (-F_Cu.gbr, -In1_Cu.gbr, -B_Cu.gbr) or use X2 FileFunction attributes")
+    files = sorted(str(p) for p in folder.rglob("*") if p.is_file())
+    gen = stack.generator or ""
+    board = Board(SourceInfo(str(folder), "gerber", "RS-274X/X2", str(gen), files), name=stack.board_name or folder.name)
+    n = len(cu)
+    for i, ((side, _), gf) in enumerate(cu):
+        nm = _layer_name(i, n)
+        board.copper_layers.append(CopperLayer(nm, i, kind="signal", aliases=(str(side),)))
+    board.meta["gerber_files"] = {_layer_name(i, n): Path(str(gf.original_path or "")).name for i, (_, gf) in enumerate(cu)}
+
+    # ---- copper features -------------------------------------------------------------------
+    netted = 0
+    pin_pads: dict[str, list[tuple[str, str, str, object]]] = defaultdict(list)  # ref -> (pin, net, layer, geom)
+    for i, ((side, _), gf) in enumerate(cu):
+        lname = board.copper_layers[i].name
+        feats: list[tuple[bool, object, str]] = []
+        for obj in gf.objects:
+            attrs = obj.attrs if isinstance(getattr(obj, "attrs", None), dict) else {}
+            net = ""
+            if ".N" in attrs and attrs[".N"]:
+                net = str(attrs[".N"][0])
+                if net in ("N/C", ""):
+                    net = ""
+            for p in obj.to_primitives(GMM):
+                g = _prim_geom(p)
+                if g is None or g.is_empty:
+                    continue
+                feats.append((bool(p.polarity_dark), g, net))
+            if net:
+                netted += 1
+            if ".P" in attrs and attrs[".P"] and type(obj).__name__ == "Flash":
+                ref, pin = str(attrs[".P"][0]), str(attrs[".P"][1]) if len(attrs[".P"]) > 1 else ""
+                pin_pads[ref].append((pin, net, lname, obj))
+        _install_layer(board, lname, feats)
+
+    board.has_nets = netted > 0
+    if board.has_nets:
+        for s in board.shapes:
+            if s.net and s.net not in board.nets:
+                board.nets[s.net] = Net(len(board.nets) + 1, s.net)
+        board.warn("nets read from Gerber X2 object attributes (.N); copper pours inherit the net of the pads and "
+                   "tracks they contain")
+    else:
+        board.warn("Gerber files carry no netlist (no X2 .N attributes): nets are unknown; the DC solver uses "
+                   "connectivity islands of the copper instead")
+
+    # ---- components from X2 .P pin attributes ------------------------------------------------
+    for ref, pins in sorted(pin_pads.items()):
+        pads = []
+        for pin, net, lname, obj in pins:
+            x, y = obj.x * (25.4 if str(obj.unit) == "inch" else 1.0) * MM, obj.y * (25.4 if str(obj.unit) == "inch" else 1.0) * MM
+            pads.append(Pad(ref, pin, "smd", "flash", (x, -y), (0.0, 0.0), 0.0, [], net))
+        xs = [p.at[0] for p in pads]
+        ys = [p.at[1] for p in pads]
+        side = "bottom" if all(pl[2] == board.copper_layers[-1].name for pl in pins) else "top"
+        fp = Footprint(ref, "", ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2), 0.0, side)
+        fp.bbox = (min(xs), min(ys), max(xs), max(ys))
+        board.footprints.append(fp)  # pads stay out of the copper (already drawn as features)
+    if pin_pads:
+        board.warn(f"{len(pin_pads)} components located from Gerber X2 pin attributes (.P): position = centre of "
+                   "their pads, rotation and value unknown")
+
+    # ---- drills ------------------------------------------------------------------------------
+    drills = []
+    if stack.drill_pth is not None:
+        drills.append((stack.drill_pth, True))
+    if stack.drill_npth is not None:
+        drills.append((stack.drill_npth, False))
+    if getattr(stack, "drill_mixed", None) is not None:
+        drills.append((stack.drill_mixed, None))
+    for df, plated in drills:
+        for obj in df.objects:
+            tool = getattr(obj, "aperture", None)
+            pl = plated if plated is not None else bool(getattr(tool, "plated", True))
+            for p in obj.to_primitives(GMM):
+                import gerbonara.graphic_primitives as gp
+                if isinstance(p, gp.Circle):
+                    board.holes.append(Hole((p.x * MM, -p.y * MM), 2 * p.r * MM, pl))
+                elif isinstance(p, gp.Line):
+                    board.holes.append(Hole((p.x1 * MM, -p.y1 * MM), p.width * MM, pl, end=(p.x2 * MM, -p.y2 * MM)))
+    if not drills:
+        board.warn("no Excellon drill file found: holes and vias are unknown")
+    # vias: plated holes not inside a component pad are reported as vias (through, all layers)
+    _derive_vias(board)
+
+    # ---- outline -----------------------------------------------------------------------------
+    if stack.outline is not None:
+        for obj in stack.outline.objects:
+            for p in obj.to_primitives(GMM):
+                import gerbonara.graphic_primitives as gp
+                if isinstance(p, gp.Line):
+                    board.outline.append(OutlineSegment([(p.x1 * MM, -p.y1 * MM), (p.x2 * MM, -p.y2 * MM)], p.width * MM))
+                elif isinstance(p, gp.Arc):
+                    g = _arc_centerline(p)
+                    board.outline.append(OutlineSegment(g, p.width * MM))
+                elif isinstance(p, gp.ArcPoly):
+                    a = p.approximate_arcs(max_error=1e-3) if p.arc_centers else p
+                    pts = [(x * MM, -y * MM) for x, y in a.outline]
+                    board.outline.append(OutlineSegment(pts + pts[:1], 0.0))
+    else:
+        board.warn("no board outline (profile / Edge.Cuts) layer found; the board size is taken from the copper")
+
+    # ---- stackup: .gbrjob ----------------------------------------------------------------------
+    jobs = sorted(folder.rglob("*.gbrjob"))
+    if jobs:
+        job = read_gbrjob(jobs[0])
+        if job["layers"]:
+            apply_file_stackup(board, job["layers"], job["thickness_m"], f"{jobs[0].name}")
+            board.meta["stackup_origin"] = f"gbrjob {jobs[0].name}"
+        elif job["thickness_m"]:
+            board.thickness_m = job["thickness_m"]
+            board.thickness_source = SOURCE_FILE
+        board.source.files.append(str(jobs[0]))
+        board.meta["stackup_reason"] = f"{jobs[0].name} has no complete MaterialStackup"
+    else:
+        board.meta["stackup_reason"] = "Gerber input without a .gbrjob file (no stackup data)"
+    other = [str(w.message) for w in wlist if "header statement found after end of header" not in str(w.message)]
+    for m in other[:5]:
+        board.warn(f"gerber reader: {m}")
+    return board
+
+
+def _arc_centerline(p):
+    c = (p.cx * MM, p.cy * MM)
+    s = (p.x1 * MM, p.y1 * MM)
+    e = (p.x2 * MM, p.y2 * MM)
+    r = math.dist(c, s)
+    a0 = math.atan2(s[1] - c[1], s[0] - c[0])
+    a1 = math.atan2(e[1] - c[1], e[0] - c[0])
+    sweep = -((a0 - a1) % (2 * math.pi)) if p.clockwise else (a1 - a0) % (2 * math.pi)
+    if abs(sweep) < 1e-12:
+        sweep = 2 * math.pi
+    return [(x, -y) for x, y in G.arc_points(c, r, a0, sweep)]
+
+
+def _install_layer(board: Board, lname: str, feats: list[tuple[bool, object, str]]) -> None:
+    """Resolve polarity and nets for one layer and store the result as island shapes."""
+    if not feats:
+        return
+    has_clear = any(not d for d, _, _ in feats)
+    if has_clear:
+        g = G._apply_ordered(Polygon(), [(d, gg) for d, gg, _ in feats])
+    else:
+        g = shapely.union_all([gg for _, gg, _ in feats])
+    g = _flip(G._polygonal(g))
+    islands = list(g.geoms) if isinstance(g, MultiPolygon) else ([g] if not g.is_empty else [])
+    netted = [(net, _flip(gg)) for d, gg, net in feats if d and net]
+    net_of = [""] * len(islands)
+    if netted and islands:
+        tree = STRtree(islands)
+        votes: list[Counter] = [Counter() for _ in islands]
+        for net, gg in netted:
+            pt = gg.representative_point()
+            for k in tree.query(pt, predicate="intersects"):
+                votes[int(k)][net] += 1
+        conflicts = 0
+        for k, v in enumerate(votes):
+            if v:
+                net_of[k] = v.most_common(1)[0][0]
+                if len(v) > 1:
+                    conflicts += 1
+        if conflicts:
+            board.warn(f"{lname}: {conflicts} copper island(s) touch features of more than one net "
+                       "(short or attribute error); the majority net is used")
+    for isl, net in zip(islands, net_of):
+        board.shapes.append(CopperShape(lname, net, geom=isl, origin="gerber"))
+
+
+def _derive_vias(board: Board) -> None:
+    """Plated round holes that are not component pins are vias spanning all copper layers."""
+    from .model import Via
+    names = board.copper_layer_names
+    pin_pts = [p.at for f in board.footprints for p in f.pads]
+    tree = STRtree([shapely.Point(p) for p in pin_pts]) if pin_pts else None
+    for h in board.holes:
+        if not h.plated or h.end is not None:
+            continue
+        if tree is not None and len(tree.query(shapely.Point(h.at).buffer(max(h.diameter / 2, 1e-5)), predicate="intersects")):
+            continue
+        if h.diameter > 0.6e-3:  # larger plated holes are component pins without X2 data
+            continue
+        board.vias.append(Via(h.at, h.diameter, h.diameter, list(names), "", "through"))
+    if board.vias:
+        board.warn(f"{len(board.vias)} vias inferred from plated holes <= 0.6 mm that are not component pins "
+                   "(Gerber has no via objects); via pad diameters are taken from the copper")

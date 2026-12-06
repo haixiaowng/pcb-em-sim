@@ -1,0 +1,62 @@
+# pcb-em-sim solver environment (conda-forge), every package pinned to the version resolved and tested
+# on macOS arm64 (Apple M3, 2026-12-06, job J2). Create it in user space, no root needed:
+#
+#   export MAMBA_ROOT_PREFIX=~/opt/mamba
+#   ~/opt/bin/micromamba create -y -p ~/opt/envs/pcbem -f environment.yml
+#   ~/opt/envs/pcbem/bin/python -m pip install --no-deps -e .
+#   # optional PyPEEC cross-check without its Qt/VTK viewer stack (see docs/design/dependencies.md):
+#   ~/opt/envs/pcbem/bin/python -m pip install --no-deps pypeec==5.8.0 scilogger==1.2.5 scisave==1.6.0
+#
+# Licences of every dependency: docs/design/dependencies.md.
+name: pcbem
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12.16
+  # numerics and plotting
+  - numpy=2.5.5
+  - scipy=1.18.1
+  - matplotlib=3.11.2
+  - pillow=13.0.0
+  # tier 1: 2D / 2.5D FEM and meshing
+  - scikit-fem=12.0.2
+  - gmsh=4.15.2
+  - python-gmsh=4.15.2
+  - meshio=5.3.5
+  # tier 2: 3D FEM (DOLFINx needs a C compiler on PATH for its JIT; the package prepends sys.prefix/bin)
+  - fenics-dolfinx=0.11.0
+  - fenics-basix=0.11.0
+  - fenics-ffcx=0.11.0
+  - fenics-ufl=2026.1.0
+  - petsc=3.25.6
+  - petsc4py=3.25.6
+  - hypre=3.2.1
+  - mpich=5.0.1
+  - mpi4py=4.1.2
+  - compilers=2.0.0
+  - make=4.4.1
+  - cmake=4.5.1
+  # board import and geometry
+  - shapely=2.2.0
+  - pyyaml=6.0.3
+  - lxml=6.2.0
+  # datasheet extraction (pdfplumber renders with pypdfium2; no PyMuPDF)
+  - pdfplumber=0.11.10
+  - pdfminer.six=20260107
+  - pypdfium2=5.13.0
+  # local web UI
+  - fastapi=0.165.2
+  - starlette=1.10.0
+  - uvicorn=0.55.0
+  - python-multipart=0.0.34
+  - jinja2=3.1.6
+  # tests
+  - pytest=9.2.0
+  - setuptools=84.2.1
+  - pip=26.3
+  - pip:
+      - gerbonara==1.6.3
+      - rtree==1.4.1
+      - playwright==1.65.3
+      - anthropic==2.17.0
+      - joblib==1.6.0
