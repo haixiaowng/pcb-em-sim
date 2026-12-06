@@ -91,6 +91,82 @@ def cmd_import(a: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------------------------
+# datasheets
+# ---------------------------------------------------------------------------------------------
+def print_datasheet_summary(doc: dict, out=sys.stdout) -> None:
+    from .datasheets.units import fmt_si
+
+    for f in doc["files"]:
+        refs = ", ".join(f"{b['ref']} ({b['value']})" for b in f["board_refs"]) or "-"
+        print(f"{f['file']}: part {f['part']} (from {f['part_source']}; board {refs}; {f['pages']} pages, "
+              f"{f['extraction_s']:.1f} s)", file=out)
+        sel = [v for v in doc["values"] if v["file"] == f["file"] and v["role"] == "selected"]
+        for v in sel:
+            page = f"p.{v['page']}" if v.get("page") else "user"
+            mark = {"accepted": " ", "needs_review": "?", "confirmed": "C", "overridden": "O"}.get(v["status"], " ")
+            orig = (f" (was {fmt_si(v['original_value'], v['unit'])})" if v.get("original_value") is not None else "")
+            print(f"  {mark} {v['part']:<11} {v['parameter']:<14} {fmt_si(v['value'], v['unit']):>11}{orig}  "
+                  f"{v['confidence']:.2f} {v['method']:<13} {page:<6} {v['text'][:70]}", file=out)
+        others = [v for v in doc["values"] if v["file"] == f["file"] and v["role"] == "other_variant"]
+        if others:
+            seen = set()
+            for v in others:
+                k = (v["part"], v["parameter"])
+                if k in seen:
+                    continue
+                seen.add(k)
+                print(f"    other variant {v['part']}: {v['parameter']} = {fmt_si(v['value'], v['unit'])} "
+                      f"(p.{v['page']}, not on the board)", file=out)
+        secs = [s for s in doc["sections"] if s["file"] == f["file"] and s["kind"] in
+                ("layout_guidelines", "pin_functions", "electrical_characteristics", "switching_characteristics",
+                 "recommended_operating_conditions")]
+        if secs:
+            print("  sections: " + ", ".join(f"{s['kind']} p.{s['page']}" for s in secs), file=out)
+        npins = [p for p in doc["pins"] if p["file"] == f["file"]]
+        if npins:
+            print(f"  pins: {len(npins)} rows (" + ", ".join(sorted({p['name'] for p in npins})[:12]) + ")", file=out)
+    for a in doc["assumptions"]:
+        print(f"Assumption: {a['field']}: {a['reason']}", file=out)
+    for line in doc["overrides"]["applied"]:
+        print(f"Override: {line}", file=out)
+    llm = doc["llm"]
+    if llm["enabled"]:
+        for L in llm["files"]:
+            print(f"LLM ({llm['model']}) {L['file']}: {L['proposals']} proposals, {len(L['accepted'])} accepted "
+                  f"(needs review), {len(L['dropped'])} dropped" + (f", error: {L['error']}" if L.get("error") else ""),
+                  file=out)
+            for d in L["dropped"]:
+                print(f"    dropped {d['parameter']} = {d['value']} {d['unit']}: {d['reason']}", file=out)
+    s = doc["summary"]
+    print(f"{s['files']} datasheets, {s['selected']} parameters ({s['accepted']} accepted, {s['needs_review']} need "
+          f"review, {s['confirmed']} confirmed, {s['overridden']} overridden), {s['values']} values with provenance, "
+          f"{s['sections']} sections, {s['pins']} pin rows in {s['seconds']:.1f} s", file=out)
+
+
+def cmd_datasheets(a: argparse.Namespace) -> int:
+    from .datasheets import extract_datasheets, write_outputs
+
+    if not 0.0 <= a.threshold <= 1.0:
+        print("error: --threshold must be between 0 and 1", file=sys.stderr)
+        return EXIT_ERROR
+    llm = False if a.no_llm else None
+    progress = None if a.quiet else (lambda m: print(m, file=sys.stderr, flush=True))
+    doc = extract_datasheets(a.pdfs, board=a.board, overrides=a.overrides, threshold=a.threshold, llm=llm,
+                             progress=progress)
+    out_dir = a.out if a.out is not None else (None if a.json else Path("."))
+    written = write_outputs(doc, out_dir, a.json)
+    if not a.quiet:
+        print_datasheet_summary(doc)
+        for k in ("values", "overrides", "json"):
+            if k in written:
+                print(f"Written: {written[k]}")
+        if written.get("needs_review"):
+            print(f"{written['needs_review']} value(s) need review: edit {written['overrides']} and re-run with "
+                  f"--overrides {written['overrides']}")
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------------------------
 # doctor
 # ---------------------------------------------------------------------------------------------
 def cmd_doctor(a: argparse.Namespace) -> int:
@@ -143,13 +219,22 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--quiet", "-q", action="store_true", help="no console summary")
     s.set_defaults(func=cmd_import)
 
-    s = sub.add_parser("datasheets", help="extract key parameters from datasheet PDFs")
+    s = sub.add_parser("datasheets", help="extract key parameters from datasheet PDFs (with page/bbox provenance)",
+                       description="Extract f_sw, edge times, currents and voltages, pin functions and layout-guideline "
+                                   "sections from datasheet PDFs with pdfplumber. Every value records file, page, "
+                                   "bbox, matched text and confidence; low-confidence values go to "
+                                   "datasheet_overrides.yaml for confirmation. If ANTHROPIC_API_KEY is set, Claude "
+                                   "proposes missed values with citations that are verified against the PDF text.")
     s.add_argument("pdfs", nargs="+", type=Path, help="PDF files or folders")
-    s.add_argument("--board", type=Path)
-    s.add_argument("--overrides", type=Path)
-    s.add_argument("--out", type=Path)
-    s.add_argument("--json", type=Path)
-    s.set_defaults(func=_not_implemented("datasheets"))
+    s.add_argument("--board", type=Path, help="board file: match parts and variants to footprint values")
+    s.add_argument("--overrides", type=Path, help="datasheet_overrides.yaml with confirmed/overridden values")
+    s.add_argument("--out", type=Path, help="folder for datasheet_values.json and datasheet_overrides.yaml "
+                                            "(default: current folder unless only --json is given)")
+    s.add_argument("--json", type=Path, help="also write the values JSON here")
+    s.add_argument("--threshold", type=float, default=0.8, help="confidence below which values need review (0.8)")
+    s.add_argument("--no-llm", action="store_true", help="never call the Anthropic API, even if ANTHROPIC_API_KEY is set")
+    s.add_argument("--quiet", "-q", action="store_true")
+    s.set_defaults(func=cmd_datasheets)
 
     s = sub.add_parser("analyse", aliases=["analyze"], help="run the field analysis on a board and write a run folder")
     s.add_argument("board", type=Path)
