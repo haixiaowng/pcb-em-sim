@@ -26,10 +26,13 @@ def test_committed_log_passed():
     for step in ('pip install -e ".[core,ui]" succeeds', "doctor reports tier 2 (DOLFINx) unavailable",
                  "import_dolfinx() raises the clear message", "import of the 100 x 100 mm board"):
         assert step in text
+    assert "installed versions equal the constraints file" in text
 
 
 @pytest.mark.skipif(os.environ.get("PCBEM_PIP_CHECK") != "1", reason="set PCBEM_PIP_CHECK=1 (needs network, ~1 min)")
 def test_pip_only_install(tmp_path):
-    r = subprocess.run([sys.executable, str(ROOT / "scripts/check_pip_install.py"), "--log", str(tmp_path / "log.txt")],
+    base = os.environ.get("PCBEM_PIP_PYTHON", sys.executable)  # e.g. a python.org or Homebrew 3.12
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/check_pip_install.py"), "--python", base,
+                        "--constraints", str(ROOT / "scripts/constraints-pip.txt"), "--log", str(tmp_path / "log.txt")],
                        capture_output=True, text=True, timeout=1200)
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]

@@ -84,11 +84,18 @@ Vendored front-end libraries (if any) are listed by the UI job with their licenc
 "tier 2 needs FEniCSx/DOLFINx ... create the conda environment" message
 (`pcb_em_sim.errors.FeatureUnavailable`); `pcb-em-sim doctor` shows which tiers are available.
 
-This path is checked verbatim by `scripts/check_pip_install.py`: a fresh venv, `pip install -e ".[core,ui]"`, then
-`--version`, an import of the 100 x 100 mm board, `doctor` reporting tier 2 unavailable and `import_dolfinx()` raising
-the conda advice. The last run is committed in `docs/design/pip_install_check.log`; rerun it with
-`PCBEM_PIP_CHECK=1 python -m pytest tests/unit/test_pip_install.py` (needs PyPI access). The venv is created from the
-conda environment's interpreter without its site-packages, so only pip-installed packages are visible to it.
+The extras carry upper bounds (next major release) so a future major version cannot break the install. For a
+reproducible install use the generated constraints file, which pins every package of a fresh `[core,ui]` install
+(55 pins, CPython 3.12 on macOS arm64):
+```
+python -m pip install -e ".[core,ui]" -c scripts/constraints-pip.txt
+```
+This path is checked verbatim by `scripts/check_pip_install.py`: a fresh venv over a non-conda interpreter
+(python.org CPython 3.12.2), `pip install -e ".[core,ui]" -c scripts/constraints-pip.txt`, then `--version`, an import
+of the 100 x 100 mm board, `doctor` reporting tier 2 unavailable, the installed versions compared with the constraints
+and `import_dolfinx()` raising the conda advice. The last run is committed in `docs/design/pip_install_check.log`;
+rerun it with `PCBEM_PIP_CHECK=1 PCBEM_PIP_PYTHON=/path/to/python3.12 python -m pytest tests/unit/test_pip_install.py`
+(needs PyPI access). Regenerate the pins with `--write-constraints scripts/constraints-pip.txt` when the conda pins move.
 
 ## PyPEEC cross-check install (optional)
 

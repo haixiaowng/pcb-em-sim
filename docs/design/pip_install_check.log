@@ -1,18 +1,22 @@
-pip-only install check, 2026-12-06T23:25:58
-host: macOS-26.6.2-arm64-arm-64bit, arm64; base python ~/opt/envs/pcbem/bin/python
-$ ~/opt/envs/pcbem/bin/python -m venv <tmp>/venv   [rc=0, 1.1 s]
+pip-only install check, 2026-12-06T23:35:18
+host: macOS-26.6.2-arm64-arm-64bit, arm64; base python /Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12
+$ /Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12 -m venv <tmp>/venv   [rc=0, 1.4 s]
   ok    venv created
 $ <tmp>/venv/bin/python -c 'import sys; print(sys.version.split()[0])'   [rc=0, 0.0 s]
-  venv python 3.12.16
-$ <tmp>/venv/bin/python -m pip install -q -e .[core,ui]   [rc=0, 16.3 s]
-  ok    pip install -e ".[core,ui]" succeeds
+  venv python 3.12.2
+$ <tmp>/venv/bin/python -c 'import sys; print(sys.prefix != sys.base_prefix, sys.base_prefix)'   [rc=0, 0.0 s]
+  isolated venv over base prefix: True /Library/Frameworks/Python.framework/Versions/3.12
+$ <tmp>/venv/bin/python -m pip install -q -e .[core,ui] -c scripts/constraints-pip.txt   [rc=0, 18.2 s]
+  ok    pip install -e ".[core,ui]" succeeds with the constraints file
 $ <tmp>/venv/bin/pcb-em-sim --version   [rc=0, 0.4 s]
   ok    --version -> pcb-em-sim 0.2.0
 $ <tmp>/venv/bin/pcb-em-sim import examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb --json <tmp>/mppt.json -q   [rc=0, 2.3 s]
-  ok    import of the 100 x 100 mm board: 4 copper layers, 99 nets, 0.819 s
+  ok    import of the 100 x 100 mm board: 4 copper layers, 99 nets, 0.835 s
 $ <tmp>/venv/bin/pcb-em-sim doctor --json   [rc=0, 0.1 s]
   ok    doctor reports tier 2 (DOLFINx) unavailable
   installed: fastapi 0.165.2, gerbonara 1.6.3, gmsh 4.15.2, jinja2 3.1.6, lxml 6.2.1, matplotlib 3.11.2, numpy 2.5.5, pdfminer.six 20260107, pdfplumber 0.11.11, python-multipart 0.0.34, pyyaml 6.0.4, scikit-fem 12.0.2, scipy 1.18.1, shapely 2.2.0, starlette 1.10.0, uvicorn 0.55.0
+  pip freeze (55 packages): Flask==3.1.3, Hypercorn==0.18.0, Jinja2==3.1.6, MarkupSafe==3.0.4, PyYAML==6.0.4, Quart==0.22.0, Werkzeug==3.1.9, aiofiles==25.1.0, annotated-doc==0.0.7, annotated-types==0.8.0, anyio==4.16.0, blinker==1.9.0, cffi==2.1.1, charset-normalizer==3.5.3, click==8.5.1, contourpy==1.4.0, cryptography==51.0.1, cycler==0.12.1, fastapi==0.165.2, fonttools==4.69.1, gerbonara==1.6.3, gmsh==4.15.2, h11==0.16.0, h2==4.4.1, hpack==4.2.0, hyperframe==6.1.0, idna==3.21, itsdangerous==2.2.0, kiwisolver==1.5.1, lxml==6.2.1, matplotlib==3.11.2, numpy==2.5.5, opentelemetry-api==1.46.1, packaging==26.4, pdfminer.six==20260107, pdfplumber==0.11.11, pillow==13.0.0, priority==2.0.0, pycparser==3.12, pydantic==2.14.4, pydantic_core==2.50.5, pyparsing==3.3.3, pypdfium2==5.15.2, python-dateutil==4.0.0, python-multipart==0.0.34, rtree==1.4.1, scikit-fem==12.0.2, scipy==1.18.1, shapely==2.2.0, starlette==1.10.0, typing-inspection==0.4.5, typing_extensions==4.16.0, tzdata==2026.6, uvicorn==0.55.0, wsproto==1.3.2
+  ok    installed versions equal the constraints file (55 pins)
 $ <tmp>/venv/bin/python -c 'import importlib.util as u; print(u.find_spec('dolfinx') is None)'   [rc=0, 0.0 s]
   ok    dolfinx is not importable in the venv
 $ <tmp>/venv/bin/python -c 'from pcb_em_sim.env import import_dolfinx
