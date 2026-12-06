@@ -100,17 +100,79 @@ def polygons_json(g: BaseGeometry, simplify_m: float = 0.0) -> list[dict]:
             for p in polys if not p.is_empty]
 
 
-def board_geometry(board: Board, simplify_m: float = 0.5e-6) -> dict[str, Any]:
+#: level of detail -> (copper simplification tolerance in m, flat-encoding quantum in m)
+LOD = {"full": (0.5e-6, 1e-7), "ui": (5e-6, 1e-6), "overview": (25e-6, 5e-6)}
+ENCODINGS = ("nested", "flat")
+
+
+def polygons_flat(g: BaseGeometry, quantum_m: float, simplify_m: float = 0.0) -> dict | None:
+    """Compact encoding of a (Multi)Polygon: ``{"xy": [x0, y0, x1, y1, ...], "rings": [...], "polys": [...]}``.
+
+    ``xy`` holds integers in units of ``quantum_m`` (no closing point repeated); ``rings[k]`` is the index
+    of the first point of ring k in ``xy`` (point index, i.e. ``xy[2 * rings[k]]``), with one extra entry
+    = total point count; ``polys[j]`` is the index of polygon j's first ring (its exterior; the following
+    rings up to ``polys[j + 1]`` are its holes), again with one extra entry = ring count. A browser can
+    load ``xy`` straight into an ``Int32Array``.
+    """
+    if g is None or g.is_empty:
+        return None
+    if simplify_m > 0:
+        g = g.simplify(simplify_m, preserve_topology=True)
+    polys = list(g.geoms) if isinstance(g, MultiPolygon) else ([g] if isinstance(g, Polygon) else
+                                                                [p for p in getattr(g, "geoms", []) if isinstance(p, Polygon)])
+    xy: list[int] = []
+    rings: list[int] = []
+    starts: list[int] = []
+    inv = 1.0 / quantum_m
+    for p in polys:
+        if p.is_empty:
+            continue
+        starts.append(len(rings))
+        for ring in (p.exterior, *p.interiors):
+            pts = list(ring.coords)
+            if len(pts) > 1 and pts[0] == pts[-1]:
+                pts = pts[:-1]
+            rings.append(len(xy) // 2)
+            for x, y in pts:
+                xy.append(int(round(x * inv)))
+                xy.append(int(round(y * inv)))
+    if not starts:
+        return None
+    rings.append(len(xy) // 2)
+    starts.append(len(rings) - 1)
+    return {"xy": xy, "rings": rings, "polys": starts}
+
+
+def board_geometry(board: Board, simplify_m: float | None = None, lod: str = "full",
+                   encoding: str = "nested") -> dict[str, Any]:
     """Render geometry (``pcbem.geometry/1``): per-layer copper polygons per net, pads, vias, holes,
-    outline, footprints with reference, value, bbox and courtyard. Coordinates in metres, KiCad frame."""
+    outline, footprints with reference, value, bbox and courtyard. Coordinates in metres, KiCad frame.
+
+    ``lod`` (``full`` | ``ui`` | ``overview``) sets the copper simplification tolerance (0.5 / 5 / 25 µm)
+    unless ``simplify_m`` is given; ``encoding="flat"`` writes each net's copper with
+    :func:`polygons_flat` (integers in ``quantum_m``) instead of nested ``[x, y]`` lists. Everything except
+    the copper polygons is identical in both encodings.
+    """
+    if lod not in LOD:
+        raise ValueError(f"lod must be one of {', '.join(LOD)}")
+    if encoding not in ENCODINGS:
+        raise ValueError(f"encoding must be one of {', '.join(ENCODINGS)}")
+    tol, quantum = LOD[lod]
+    if simplify_m is None:
+        simplify_m = tol
     layers = []
     for L in board.copper_layers:
         nets = []
         for net, g in sorted(board.net_geometry(L.name).items()):
+            if encoding == "flat":
+                flat = polygons_flat(g, quantum, simplify_m)
+                if flat:
+                    nets.append({"net": net, "area_m2": float(g.area), **flat})
+                continue
             polys = polygons_json(g, simplify_m)
             if polys:
                 nets.append({"net": net, "area_m2": float(g.area), "polygons": polys})
-        layers.append({"name": L.name, "index": L.index, "side": "top" if L.index == 0 else
+        layers.append({"name": L.name, "aliases": list(L.aliases), "index": L.index, "side": "top" if L.index == 0 else
                        ("bottom" if L.index == len(board.copper_layers) - 1 else "inner"),
                        "copper_area_m2": board.copper_area(L.name), "nets": nets})
     outline = board.outline_polygon()
@@ -119,6 +181,10 @@ def board_geometry(board: Board, simplify_m: float = 0.5e-6) -> dict[str, Any]:
         "tool_version": __version__,
         "units": "m",
         "frame": "KiCad board frame: x to the right, y downwards, metres",
+        "lod": lod,
+        "simplify_m": simplify_m,
+        "encoding": encoding,
+        **({"quantum_m": quantum} if encoding == "flat" else {}),
         "board": board.name,
         "bbox_m": list(board.bbox()),
         "outline": {"polygons": polygons_json(outline),

@@ -79,7 +79,7 @@ def cmd_import(a: argparse.Namespace) -> int:
         if not a.quiet:
             print(f"Summary written to {a.json}")
     if a.geometry:
-        write_json(board_geometry(board), a.geometry)
+        write_json(board_geometry(board, lod=a.geometry_lod, encoding=a.geometry_encoding), a.geometry)
         if not a.quiet:
             print(f"Geometry written to {a.geometry}")
     if a.preview:
@@ -135,6 +135,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--stackup", type=Path, help="user stackup.yaml overriding file values and defaults")
     s.add_argument("--json", type=Path, help="write the board summary (pcbem.board_summary/1)")
     s.add_argument("--geometry", type=Path, help="write the render geometry (pcbem.geometry/1)")
+    s.add_argument("--geometry-lod", choices=["full", "ui", "overview"], default="full",
+                   help="copper simplification for --geometry: full 0.5 um (default), ui 5 um, overview 25 um")
+    s.add_argument("--geometry-encoding", choices=["nested", "flat"], default="nested",
+                   help="copper polygons as nested [x, y] lists (default) or flat integer arrays (compact, fast in a browser)")
     s.add_argument("--preview", type=Path, help="write a PNG preview of every copper layer")
     s.add_argument("--quiet", "-q", action="store_true", help="no console summary")
     s.set_defaults(func=cmd_import)

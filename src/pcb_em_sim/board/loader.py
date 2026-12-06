@@ -88,6 +88,7 @@ def load_board(path: str | Path, stackup: str | Path | None = None, workdir: str
         apply_user_stackup(board, stackup)
     complete_stackup(board, board.meta.get("stackup_reason", "the input has no stackup data"))
     flag_cad_default_stackup(board)
+    board.add_canonical_layer_aliases()
     board.invalidate()
     return board
 

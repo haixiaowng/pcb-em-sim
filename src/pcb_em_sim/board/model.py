@@ -11,6 +11,8 @@ of ``file``, ``user`` or ``default``.
 """
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -254,10 +256,32 @@ class Board:
         return [L.name for L in self.copper_layers]
 
     def layer(self, name: str) -> CopperLayer:
+        """Copper layer by name or alias (exact first, then case-insensitive: ODB++ upper-cases names)."""
         for L in self.copper_layers:
             if L.name == name or name in L.aliases:
                 return L
+        low = name.lower()
+        hits = [L for L in self.copper_layers if low in {L.name.lower(), *(a.lower() for a in L.aliases)}]
+        if len(hits) == 1:
+            return hits[0]
         raise KeyError(name)
+
+    def add_canonical_layer_aliases(self) -> None:
+        """Give every copper layer its canonical KiCad name (``F.Cu``, ``In1.Cu`` ... ``B.Cu`` by stack
+        position) as an alias, so findings and the UI can address layers the same way whatever the input
+        format. Layers that already carry a canonical name (KiCad files) are left alone."""
+        for L in self.copper_layers:
+            L.aliases = tuple(a for a in L.aliases if a != L.name)
+        n = len(self.copper_layers)
+        canon_re = re.compile(r"(F|B|In\d+)\.Cu", re.I)
+        if any(canon_re.fullmatch(a) for L in self.copper_layers for a in (L.name, *L.aliases)) and \
+                all(any(canon_re.fullmatch(a) for a in (L.name, *L.aliases)) for L in self.copper_layers):
+            return
+        for i, L in enumerate(self.copper_layers):
+            canon = "F.Cu" if i == 0 else ("B.Cu" if i == n - 1 else f"In{i}.Cu")
+            if any(canon_re.fullmatch(a) for a in (L.name, *L.aliases)):
+                continue
+            L.aliases = tuple(sorted({*L.aliases, canon}))
 
     @property
     def pads(self) -> list[Pad]:

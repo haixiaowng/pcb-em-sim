@@ -181,3 +181,65 @@ def test_odbpp_without_stackup_values_warns():
     assert len(diel) == 3 and all(L.sources["er"] == "default" for L in diel)
     assert not _cad_default(b)
     assert board_summary(b)["stackup_confidence"] == "default"
+
+
+@pytest.mark.parametrize("fixture", ["mppt-2420-hc_gerbers.zip", "mppt-2420-hc_odb.tgz", "mppt-2420-hc_ipc2581.zip"])
+def test_only_copperless_footprints_go_missing(ref, fixture):
+    """Footprints a format drops must be the ones without copper (logos, NPTH mounting holes)."""
+    b = load_board(FIX / fixture)
+    have = {f.ref for f in b.footprints}
+    for f in ref["mppt"].footprints:
+        if f.ref not in have:
+            assert all(p.kind == "np_thru_hole" for p in f.pads), f"{fixture}: {f.ref} with copper pads missing"
+    assert len(b.footprints) >= len(ref["mppt"].footprints) - 7
+
+
+ALL_MPPT = [MPPT, FIX / "mppt-2420-hc_kicad9.zip", FIX / "mppt-2420-hc_gerbers.zip", FIX / "mppt-2420-hc_odb.tgz",
+            FIX / "mppt-2420-hc_ipc2581.zip"]
+
+
+@pytest.mark.parametrize("path", ALL_MPPT)
+def test_same_layer_addresses_in_every_format(path):
+    """Canonical KiCad names and the designer's names address the same layer whatever the input format
+    (ODB++ upper-cases names: TOP / BOTTOM)."""
+    b = load_board(path)
+    for i, (canon, user) in enumerate([("F.Cu", "Top"), ("In1.Cu", "GND"), ("In2.Cu", "3V3"), ("B.Cu", "Bottom")]):
+        assert b.layer(canon).index == i
+        assert b.layer(user).index == i
+        assert b.layer(canon.upper()).index == i
+        assert b.layer(canon).name not in b.layer(canon).aliases
+    g = board_geometry(b)
+    assert [("F.Cu" in L["aliases"] or L["name"] == "F.Cu") for L in g["layers"]] == [True, False, False, False]
+    with pytest.raises(KeyError):
+        b.layer("In3.Cu")
+
+
+def _decode_flat(net, q):
+    from shapely.geometry import Polygon
+    xy, rings, polys = net["xy"], net["rings"], net["polys"]
+    pts = [(xy[2 * i] * q, xy[2 * i + 1] * q) for i in range(len(xy) // 2)]
+    ring = [pts[rings[k]:rings[k + 1]] for k in range(len(rings) - 1)]
+    return [Polygon(ring[polys[j]], ring[polys[j] + 1:polys[j + 1]]) for j in range(len(polys) - 1)]
+
+
+@pytest.mark.parametrize("lod,tol", [("full", 1e-4), ("ui", 2e-3), ("overview", 1e-2)])
+def test_geometry_flat_encoding_round_trip(ref, lod, tol):
+    b = ref["mppt"]
+    g = board_geometry(b, lod=lod, encoding="flat")
+    assert g["encoding"] == "flat" and g["lod"] == lod and g["quantum_m"] > 0
+    for L in g["layers"]:
+        area = sum(p.area for n in L["nets"] for p in _decode_flat(n, g["quantum_m"]))
+        assert area == pytest.approx(L["copper_area_m2"], rel=tol)
+        for n in L["nets"]:
+            assert all(isinstance(v, int) for v in n["xy"][:50])
+            assert n["rings"][-1] == len(n["xy"]) // 2 and n["polys"][-1] == len(n["rings"]) - 1
+
+
+def test_geometry_lod_shrinks_output(ref):
+    import json
+    b = ref["mppt"]
+    full = len(json.dumps(board_geometry(b)))
+    small = len(json.dumps(board_geometry(b, lod="ui", encoding="flat")))
+    assert small < 0.5 * full
+    with pytest.raises(ValueError):
+        board_geometry(b, lod="tiny")

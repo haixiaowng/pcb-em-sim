@@ -1,0 +1,29 @@
+pip-only install check, 2026-12-06T23:25:58
+host: macOS-26.6.2-arm64-arm-64bit, arm64; base python ~/opt/envs/pcbem/bin/python
+$ ~/opt/envs/pcbem/bin/python -m venv <tmp>/venv   [rc=0, 1.1 s]
+  ok    venv created
+$ <tmp>/venv/bin/python -c 'import sys; print(sys.version.split()[0])'   [rc=0, 0.0 s]
+  venv python 3.12.16
+$ <tmp>/venv/bin/python -m pip install -q -e .[core,ui]   [rc=0, 16.3 s]
+  ok    pip install -e ".[core,ui]" succeeds
+$ <tmp>/venv/bin/pcb-em-sim --version   [rc=0, 0.4 s]
+  ok    --version -> pcb-em-sim 0.2.0
+$ <tmp>/venv/bin/pcb-em-sim import examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb --json <tmp>/mppt.json -q   [rc=0, 2.3 s]
+  ok    import of the 100 x 100 mm board: 4 copper layers, 99 nets, 0.819 s
+$ <tmp>/venv/bin/pcb-em-sim doctor --json   [rc=0, 0.1 s]
+  ok    doctor reports tier 2 (DOLFINx) unavailable
+  installed: fastapi 0.165.2, gerbonara 1.6.3, gmsh 4.15.2, jinja2 3.1.6, lxml 6.2.1, matplotlib 3.11.2, numpy 2.5.5, pdfminer.six 20260107, pdfplumber 0.11.11, python-multipart 0.0.34, pyyaml 6.0.4, scikit-fem 12.0.2, scipy 1.18.1, shapely 2.2.0, starlette 1.10.0, uvicorn 0.55.0
+$ <tmp>/venv/bin/python -c 'import importlib.util as u; print(u.find_spec('dolfinx') is None)'   [rc=0, 0.0 s]
+  ok    dolfinx is not importable in the venv
+$ <tmp>/venv/bin/python -c 'from pcb_em_sim.env import import_dolfinx
+from pcb_em_sim.errors import FeatureUnavailable
+try:
+    import_dolfinx()
+    print('NO ERROR')
+except FeatureUnavailable as e:
+    print('FeatureUnavailable:', e)
+'   [rc=0, 0.0 s]
+  ok    import_dolfinx() raises the clear message
+  message: FeatureUnavailable: tier 2 (local 3D FEM) needs FEniCSx/DOLFINx, which is not installed in this environment (No module named 'dolfinx'). DOLFINx is not on pip: create the conda environment from environment.yml (see README) to enable --refine; tier 0 and tier 1 work without it.
+
+RESULT: PASS

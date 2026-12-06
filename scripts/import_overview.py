@@ -52,6 +52,24 @@ figure{margin:10px 0 24px} figcaption{color:#5b636b;font-size:13px}
 """
 
 
+def _missing_footprints(b, ref) -> str:
+    """Explain which reference footprints an import lacks, grouped by why (empty when complete)."""
+    have = {f.ref for f in b.footprints}
+    groups: dict[str, list[str]] = {}
+    for f in ref.footprints:
+        if f.ref in have:
+            continue
+        if not f.pads:
+            why = "no pads (logos, signs, graphics only): the export has no component record without pins"
+        elif all(p.kind == "np_thru_hole" for p in f.pads):
+            why = ("only a non-plated hole (mounting holes): the drill file has the hole but no pin attribute, "
+                   "so no component can be formed")
+        else:
+            why = "copper pads that were not matched to a component (check the importer)"
+        groups.setdefault(why, []).append(f.ref)
+    return "; ".join(f"{len(refs)} with {why} ({', '.join(sorted(refs))})" for why, refs in groups.items())
+
+
 def _row(label, b, ref, t):
     s = []
     areas = [b.copper_area(n) for n in b.copper_layer_names]
@@ -102,11 +120,19 @@ def main() -> None:
         _ = [ref.copper_area(n) for n in ref.copper_layer_names]
         tref = time.perf_counter() - t0
         rows = [_row("KiCad (reference)", ref, ref, tref)]
+        notes = []
         for label, p in spec["others"]:
             t0 = time.perf_counter()
             b = load_board(p)
             _ = [b.copper_area(n) for n in b.copper_layer_names]
             rows.append(_row(label, b, ref, time.perf_counter() - t0))
+            if b.footprints:
+                miss = _missing_footprints(b, ref)
+                notes.append(f"<li><b>{html.escape(label)}</b>: {len(b.footprints)} of {len(ref.footprints)} footprints"
+                             + (f"; missing {html.escape(miss)}." if miss else " (complete).") + "</li>")
+            else:
+                notes.append(f"<li><b>{html.escape(label)}</b>: no footprints (Gerbers without X2 pin attributes carry "
+                             "no component data); copper, holes and vias are still imported.</li>")
         img = IMG / f"{key}_layers.png"
         plot_board(ref, img, dpi=90)
         parts.append(f"<h2>{html.escape(spec['title'])}</h2>")
@@ -114,6 +140,8 @@ def main() -> None:
                      "<th>size (mm)</th><th>thick&shy;ness (mm)</th><th>nets</th><th>foot&shy;prints</th><th>vias</th>"
                      "<th>copper area per layer (mm&sup2;, top to bottom)</th><th>max area diff vs KiCad</th><th>&epsilon;r (source)</th>"
                      "<th>assump&shy;tions</th><th>import (s)</th></tr>" + "".join(rows) + "</table>")
+        parts.append("<div class=note>Footprint counts vs the KiCad import (footprints without copper pads "
+                     "do not change the copper areas above):<ul>" + "".join(notes) + "</ul></div>")
         parts.append(f"<figure><img src='import/{img.name}' alt='{key} copper layers'><figcaption>{html.escape(ref.name)}: "
                      "copper per layer coloured by net (KiCad import), drilled holes black, board outline grey, "
                      "reference designators on the outer layers. Coordinates in mm, KiCad frame (y down).</figcaption></figure>")

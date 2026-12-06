@@ -58,6 +58,10 @@ Import rules worth knowing (J2):
 - Copper layer names: KiCad 5 uses the file's names (`Top`, `GND`, ...); KiCad 6-9 use the designer's user name when the
   layer table gives one (`(0 "F.Cu" signal "Top")` -> `Top`, alias `F.Cu`), else the canonical name; Gerbers use the
   `.gbrjob` copper names if present, else `F.Cu`, `In1.Cu`, ..., `B.Cu` by order; ODB++ and IPC-2581 use their layer names.
+- Every copper layer, whatever the format, also answers to its canonical KiCad name by stack position (`F.Cu`,
+  `In1.Cu`, ..., `B.Cu`) through `aliases` (summary and geometry), and `Board.layer()` falls back to a case-insensitive
+  match, so `Top`, `TOP` and `F.Cu` address the same layer in a KiCad, Gerber, ODB++ or IPC-2581 import. Display names
+  stay as written in the file (ODB++ upper-cases them: `TOP`, `GND`; the original case is not in the export).
 - Gerber nets come from X2 object attributes (`.N`); copper islands (pours) inherit the majority net of the netted pads and
   tracks inside them; components come from `.P` pin attributes (position = centre of their pads, value unknown); vias from
   X2 `ViaPad` flashes over plated holes, else (no X2) from plated round holes <= 0.6 mm that are not pins (flagged in
@@ -77,15 +81,17 @@ Import rules worth knowing (J2):
 
 ### Render geometry (`--geometry`, run folder `geometry.json`, `schema: "pcbem.geometry/1"`)
 
-Metres, KiCad frame (x right, y down), coordinates rounded to 0.1 µm, copper polygons simplified with a 0.5 µm tolerance.
-A polygon is `{"exterior": [[x, y], ...], "holes": [[[x, y], ...], ...]}` (rings not repeated at the end).
+Metres, KiCad frame (x right, y down), coordinates rounded to 0.1 µm, copper polygons simplified with a 0.5 µm tolerance
+(default `--geometry-lod full`). A polygon is `{"exterior": [[x, y], ...], "holes": [[[x, y], ...], ...]}` (rings not
+repeated at the end).
 ```
 { "schema": "pcbem.geometry/1", "tool_version", "units": "m", "frame", "board": name,
+  "lod": "full|ui|overview", "simplify_m", "encoding": "nested|flat", "quantum_m" (flat only),
   "bbox_m": [x0, y0, x1, y1],
   "outline": {"polygons": [polygon],                      # board shape (cut-outs as holes)
               "segments": [[[x, y], ...], ...]},          # Edge.Cuts / profile centre lines as drawn
   "copper_layers": [names, top -> bottom],
-  "layers": [ {"name", "index", "side": "top|inner|bottom", "copper_area_m2",
+  "layers": [ {"name", "aliases": [other names, e.g. "F.Cu"], "index", "side": "top|inner|bottom", "copper_area_m2",
                "nets": [ {"net": name ("" = no net), "area_m2", "polygons": [polygon]} ]} ],   # union per net per layer
   "pads": [ {"footprint": ref, "number", "net", "kind": "smd|thru_hole|np_thru_hole|connect|feature",
              "shape", "x", "y", "rotation_deg", "size": [w, h], "layers": [names], "drill": [dx, dy] | null,
@@ -98,6 +104,26 @@ A polygon is `{"exterior": [[x, y], ...], "holes": [[[x, y], ...], ...]}` (rings
 ```
 The per-net polygons of a layer tile that layer's copper (their union is the layer's copper); a UI highlights a net by
 drawing its polygons on every layer, plus its pads and vias.
+
+Size options (copper is about 90 % of the file; everything else is the same in every mode). Measured on the
+100 x 100 mm 4-layer MPPT board:
+
+| `--geometry-lod` | copper tolerance | flat quantum | nested | `--geometry-encoding flat` |
+|---|---|---|---|---|
+| `full` (default) | 0.5 µm | 0.1 µm | 6.0 MB | 4.6 MB |
+| `ui` | 5 µm | 1 µm | 2.8 MB | 2.1 MB |
+| `overview` | 25 µm | 5 µm | 1.9 MB | 1.5 MB |
+
+`area_m2` and `copper_area_m2` are always the exact (unsimplified) values. With `encoding: "flat"` each net entry is
+`{"net", "area_m2", "xy": [x0, y0, x1, y1, ...], "rings": [...], "polys": [...]}` instead of `"polygons"`: `xy` holds
+integers in units of `quantum_m` (metres = value x `quantum_m`; fits an `Int32Array`), `rings[k]` is the point index
+where ring k starts plus a final entry = number of points, and `polys[j]` is the ring index where polygon j starts (its
+exterior; the following rings up to `polys[j + 1]` are its holes) plus a final entry = number of rings. Decoding sketch:
+```
+for j in range(len(polys) - 1):
+    rings_j = [xy[2*rings[k]:2*rings[k+1]] for k in range(polys[j], polys[j+1])]   # first = exterior, rest = holes
+```
+The UI (J8) should request `lod=ui, encoding=flat` for the first view and `full` only when zooming into detail.
 
 `pcb-em-sim doctor [--json]` (J2 addition) prints dependency versions, the machine and whether tier 2 (DOLFINx) is available.
 
