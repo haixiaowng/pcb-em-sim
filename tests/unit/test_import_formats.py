@@ -1,0 +1,125 @@
+"""Cross-format import tests: KiCad 9, Gerber (+ .gbrjob, with and without X2), ODB++ and IPC-2581
+fixtures (tests/fixtures/README.md) must reproduce the KiCad import of the same board."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from pcb_em_sim.board import load_board
+from pcb_em_sim.board.export import board_geometry, board_summary
+from pcb_em_sim.errors import FeatureUnavailable
+
+ROOT = Path(__file__).resolve().parents[2]
+FIX = ROOT / "tests/fixtures"
+MPPT = ROOT / "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb"
+ESP = ROOT / "examples/boards/esp32-poe-m1/ESP32-PoE_Rev_M1.kicad_pcb"
+
+TOL = 0.01  # 1 % copper-area agreement (the J2 acceptance tolerance); observed < 0.1 %
+
+
+@pytest.fixture(scope="module")
+def ref():
+    return {"mppt": load_board(MPPT), "esp": load_board(ESP)}
+
+
+def _areas(b):
+    return [b.copper_area(n) for n in b.copper_layer_names]
+
+
+CASES = [
+    ("mppt", "mppt-2420-hc_kicad9.zip", "kicad", True),
+    ("mppt", "mppt-2420-hc_gerbers.zip", "gerber", True),
+    ("mppt", "mppt-2420-hc_odb.tgz", "odbpp", True),
+    ("mppt", "mppt-2420-hc_ipc2581.zip", "ipc2581", True),
+    ("esp", "esp32-poe-m1_odb.tgz", "odbpp", True),
+    ("esp", "esp32-poe-m1_ipc2581.zip", "ipc2581", True),
+    ("esp", "esp32-poe-m1_gerbers_nox2.zip", "gerber", False),
+]
+
+
+@pytest.mark.parametrize("board,fixture,fmt,has_nets", CASES)
+def test_format_matches_kicad(ref, board, fixture, fmt, has_nets):
+    k = ref[board]
+    b = load_board(FIX / fixture)
+    assert b.source.format == fmt
+    assert len(b.copper_layers) == len(k.copper_layers)
+    kb, bb = k.bbox(), b.bbox()
+    assert abs((bb[2] - bb[0]) - (kb[2] - kb[0])) < 0.15e-3 and abs((bb[3] - bb[1]) - (kb[3] - kb[1])) < 0.15e-3
+    for a, c in zip(_areas(k), _areas(b)):
+        assert abs(c - a) / a < TOL
+    if has_nets:
+        assert len(b.nets) == len(k.nets)
+        assert len(b.vias) == len(k.vias)
+    else:
+        assert not b.has_nets and any("no netlist" in w for w in b.warnings)
+        assert b.vias  # inferred from plated holes
+    s = board_summary(b)
+    assert s["schema"] == "pcbem.board_summary/1" and s["source"]["format"] == fmt
+
+
+def test_kicad9_layer_names_and_ids(ref):
+    b = load_board(FIX / "mppt-2420-hc_kicad9.zip")
+    assert b.source.format_version == "20241229"
+    assert b.copper_layer_names == ["Top", "GND", "3V3", "Bottom"]  # the designer's names, as in KiCad 5
+    assert b.layer("F.Cu").name == "Top" and b.layer("In2.Cu").name == "3V3" and b.layer("B.Cu").name == "Bottom"
+    assert len(b.footprints) == 172 and len(b.tracks) + len(b.arcs) == 1263
+
+
+def test_gbrjob_stackup_and_names():
+    b = load_board(FIX / "mppt-2420-hc_gerbers.zip")
+    assert b.copper_layer_names == ["Top", "GND", "3V3", "Bottom"]
+    cu = [L for L in b.stackup if L.type == "copper"]
+    assert all(L.source == "file" and L.thickness_m == pytest.approx(35e-6) for L in cu)
+    d = [L for L in b.stackup if L.type == "dielectric"]
+    assert all(L.thickness_m == pytest.approx(0.48e-3) and L.sources["thickness_m"] == "file" for L in d)
+    # the job file has no Dk/Df: still flagged as defaults
+    assert all(L.er == 4.4 and L.sources["er"] == "default" for L in d)
+    assert b.thickness_source == "file" and b.thickness_m == pytest.approx(1.6e-3)
+
+
+def test_ipc2581_stackup_values():
+    b = load_board(FIX / "esp32-poe-m1_ipc2581.zip")
+    d = [L for L in b.stackup if L.type == "dielectric"]
+    assert len(d) == 3 and all(L.er == 4.5 and L.loss_tangent == 0.02 and L.source == "file" for L in d)
+    assert all(L.thickness_m == pytest.approx(0.48e-3) for L in d)
+    refs = {f.ref: f for f in b.footprints}
+    assert refs["U6"].pads and refs["U6"].side == "top"
+
+
+def test_odbpp_components_and_nets():
+    b = load_board(FIX / "mppt-2420-hc_odb.tgz")
+    vals = {f.value for f in b.footprints}
+    assert "LM5107" in vals
+    gnd = b.net_geometry("GND").get("GND")
+    assert gnd is not None and gnd.area > 0.5 * b.copper_area("GND")
+    # footprints' positions come out in the KiCad frame (y down, same numbers as the KiCad file)
+    k = {f.ref: f.at for f in load_board(MPPT).footprints}
+    o = {f.ref: f.at for f in b.footprints}
+    common = [r for r in o if r in k]
+    assert len(common) > 150
+    assert max(abs(o[r][0] - k[r][0]) + abs(o[r][1] - k[r][1]) for r in common) < 1e-6
+
+
+def test_geometry_export_every_format():
+    for f in ("mppt-2420-hc_odb.tgz", "esp32-poe-m1_ipc2581.zip", "esp32-poe-m1_gerbers_nox2.zip"):
+        g = board_geometry(load_board(FIX / f))
+        assert g["schema"] == "pcbem.geometry/1" and len(g["layers"]) == 4
+        assert all(L["nets"] for L in g["layers"])
+
+
+def test_import_speed_100mm_board():
+    import time
+    t = time.perf_counter()
+    b = load_board(MPPT)
+    _ = [b.copper_area(n) for n in b.copper_layer_names]
+    assert time.perf_counter() - t < 10.0
+
+
+def test_tier2_unavailable_message(monkeypatch):
+    import sys
+
+    from pcb_em_sim import env
+    monkeypatch.setitem(sys.modules, "dolfinx", None)
+    with pytest.raises(FeatureUnavailable, match="DOLFINx"):
+        env.import_dolfinx()
