@@ -244,9 +244,10 @@ def _fmt(v, unit=None) -> str:
     return f"{v:.5e}"
 
 
-def print_report(doc: dict, out: TextIO = sys.stdout) -> None:
+def print_report(doc: dict, out: TextIO | None = None) -> None:
     """The report's table: benchmark | quantity | tool value | reference value | unit | error % | tolerance % |
     PASS/FAIL | peak location error (mm) | reference source, then ``N passed, M failed``."""
+    out = out or sys.stdout
     cols = ["benchmark", "quantity", "tool value", "reference value", "unit", "error %", "tol %", "status",
             "peak loc. err mm", "reference source"]
     rows = []

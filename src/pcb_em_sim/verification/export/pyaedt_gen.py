@@ -516,7 +516,7 @@ def run(version, non_graphical):
 
 def render_pyaedt(m: ReferenceModel) -> str:
     """The PyAEDT script for ``m``."""
-    if m.physics == "dc_conduction" and m.dimension == "3d" and any(g["type"] == "polygon" for g in m.geometry):
+    if (m.reference or {}).get("kind") == "board_region":
         from .region import render_region_pyaedt
         return render_region_pyaedt(m)
     kind = _kind(m)

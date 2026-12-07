@@ -1,0 +1,194 @@
+"""export-reference (J6): model JSON + MPh / COMSOL Java / PyAEDT scripts per benchmark and for a board region.
+
+Checks beyond the gate: every model number is in the *code* of each script (comments and docstrings removed),
+the Java files type-check with javac against a compile-only stub of the COMSOL API calls they use, and every
+Python script runs end to end against fake MPh / PyAEDT modules (tests/unit/fixtures/fake_solvers: no physics,
+dummy numbers) and writes refs/ files that `verify` reads without a format error.
+"""
+from __future__ import annotations
+
+import ast
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from pcb_em_sim.verification.export import export_cli, export_model
+from pcb_em_sim.verification.registry import cases
+from pcb_em_sim.verification.refs_io import SCALAR_HEADER_LINE, load_refs
+
+ROOT = Path(__file__).resolve().parents[2]
+FIX = Path(__file__).resolve().parent / "fixtures"
+NUM = re.compile(r"(?<![A-Za-z_])[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
+MPPT = ROOT / "examples" / "boards" / "mppt-2420-hc" / "mppt-2420-hc.kicad_pcb"
+
+
+def _numbers(o, acc):
+    if isinstance(o, dict):
+        for v in o.values():
+            _numbers(v, acc)
+    elif isinstance(o, list):
+        for v in o:
+            _numbers(v, acc)
+    elif isinstance(o, (int, float)) and not isinstance(o, bool) and o != 0:
+        acc.append(float(o))
+    return acc
+
+
+def _code_only(path: Path) -> str:
+    txt = path.read_text()
+    if path.suffix == ".java":
+        return re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", txt, flags=re.S))
+    tree = ast.parse(txt)
+    if tree.body and isinstance(tree.body[0], ast.Expr):
+        tree.body = tree.body[1:]
+    return ast.unparse(tree)
+
+
+def _missing(model: dict, text: str) -> list[float]:
+    want = _numbers({k: model[k] for k in ("geometry", "materials", "excitations", "probes")}, [])
+    have = sorted({abs(float(x)) for x in NUM.findall(text)})
+    import bisect
+    out = []
+    for w in want:
+        a = abs(w)
+        i = bisect.bisect_left(have, a * (1 - 1e-6))
+        if not (i < len(have) and abs(have[i] - a) <= 1e-6 * a):
+            out.append(w)
+    return out
+
+
+@pytest.fixture(scope="module")
+def exported(tmp_path_factory):
+    out = tmp_path_factory.mktemp("export")
+    written = export_cli(all_=True, out=out)
+    return out, written
+
+
+def test_all_benchmarks_exported(exported):
+    out, written = exported
+    assert set(written) == set(cases())
+    for bid in cases():
+        for suffix in ("_model.json", "_mph.py", "_comsol.java", "_pyaedt.py"):
+            assert (out / f"{bid}{suffix}").exists(), f"{bid}{suffix}"
+        m = json.loads((out / f"{bid}_model.json").read_text())
+        assert m["schema"] == "pcbem.reference_model/1" and m["units"] == "SI"
+
+
+@pytest.mark.parametrize("bid", list(cases()))
+def test_numbers_in_code(exported, bid):
+    out, _ = exported
+    m = json.loads((out / f"{bid}_model.json").read_text())
+    for f in (out / f"{bid}_mph.py", out / f"{bid}_comsol.java", out / f"{bid}_pyaedt.py"):
+        txt = f.read_text()
+        assert SCALAR_HEADER_LINE in txt
+        assert "How to run" in txt and "What to check" in txt
+        missing = _missing(m, _code_only(f))
+        assert not missing, f"{f.name}: {missing[:5]}"
+
+
+def test_java_compiles_against_stub(exported, tmp_path):
+    javac = shutil.which("javac")
+    if javac is None:
+        pytest.skip("javac not installed")
+    out, _ = exported
+    r = subprocess.run([javac, "-d", str(tmp_path), "-sourcepath", str(FIX / "comsol_stub"),
+                        *map(str, sorted(out.glob("*.java")))], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-3000:]
+
+
+def _run_scripts(folder: Path, pattern: str) -> None:
+    env = dict(os.environ, PYTHONPATH=str(FIX / "fake_solvers"))
+    for f in sorted(folder.glob(pattern)):
+        r = subprocess.run([sys.executable, str(f)], cwd=str(folder), env=env, capture_output=True, text=True,
+                           timeout=120)
+        assert r.returncode == 0, f"{f.name}:\n{r.stderr[-2500:]}"
+
+
+@pytest.mark.parametrize("pattern", ["*_mph.py", "*_pyaedt.py"])
+def test_scripts_run_against_fakes_and_write_refs(exported, tmp_path, pattern):
+    out, _ = exported
+    work = tmp_path / "w"
+    shutil.copytree(out, work)
+    _run_scripts(work, pattern)
+    refs = load_refs(work / "refs", list(cases()))
+    assert not refs.errors, [str(e) for e in refs.errors]
+    got = {(r.benchmark, r.quantity) for r in refs.scalars}
+    for bid, c in cases().items():
+        for q in c.quantities:
+            if q.endswith("L2") or q == "L_dc_tier2":
+                continue
+            assert (bid, q) in got, f"{pattern}: {bid} {q} not written"
+    assert {(mp.benchmark, mp.field) for mp in refs.maps} >= {("V4b", "J"), ("V8b", "H")}
+
+
+def test_mph_script_uses_documented_calls(exported):
+    out, _ = exported
+    txt = (out / "V5b_mph.py").read_text()
+    for call in ("mph.start(", "client.create(", "pymodel.java", '"InductionCurrents"', '"Coil"', '"GapFeed"',
+                 "pymodel.save("):
+        assert call in txt, call
+    j = (out / "V4a_comsol.java").read_text()
+    assert "public class V4a_comsol" in j and '"ConductiveMedia"' in j and '"Terminal"' in j
+    p = (out / "V3_pyaedt.py").read_text()
+    for call in ("Maxwell2d(", "assign_matrix(MatrixElectric(", "create_setup(", "get_solution_data("):
+        assert call in p, call
+
+
+def test_region_export_mppt(tmp_path):
+    if not MPPT.exists():
+        pytest.skip("example board missing")
+    written = export_cli(board=MPPT, region="118,77,132,91", port="C4:1:2", shorts=["Q1:2:3", "Q2:2:3"],
+                         out=tmp_path, name="mppt_buck")
+    files = written["mppt_buck"]
+    m = json.loads((tmp_path / "mppt_buck_model.json").read_text())
+    kinds = {g["type"] for g in m["geometry"]}
+    assert {"polygon", "via", "prism", "cut", "box"} <= kinds
+    assert m["reference"]["kind"] == "board_region"
+    assert {g["net"] for g in m["geometry"] if g["type"] == "polygon"}
+    for f in files[1:]:
+        assert not _missing(m, _code_only(f)), f.name
+    javac = shutil.which("javac")
+    if javac:
+        r = subprocess.run([javac, "-d", str(tmp_path / "cls"), "-sourcepath", str(FIX / "comsol_stub"),
+                            str(tmp_path / "mppt_buck_comsol.java")], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr[-2000:]
+    _run_scripts(tmp_path, "mppt_buck_*.py")
+    refs = load_refs(tmp_path / "refs", ["mppt_buck"])
+    assert not refs.errors
+    assert {r.quantity for r in refs.scalars} == {"R_dc", "L_dc"}
+
+
+def test_region_errors(tmp_path):
+    from pcb_em_sim.errors import PcbEmError
+    if not MPPT.exists():
+        pytest.skip("example board missing")
+    with pytest.raises(PcbEmError, match="outside --region"):
+        export_cli(board=MPPT, region="0,0,1,1", port="C4:1:2", out=tmp_path)
+    with pytest.raises(PcbEmError, match="REF:PAD_A:PAD_B"):
+        export_cli(board=MPPT, region="118,77,132,91", port="C4", out=tmp_path)
+    with pytest.raises(PcbEmError, match="x0,y0,x1,y1"):
+        export_cli(board=MPPT, region="1,2,3", port="C4:1:2", out=tmp_path)
+    with pytest.raises(PcbEmError, match="--port"):
+        export_cli(board=MPPT, region="118,77,132,91", out=tmp_path)
+
+
+def test_export_single_and_unknown(tmp_path):
+    from pcb_em_sim.errors import PcbEmError
+    w = export_cli(benchmark="V7", out=tmp_path)
+    assert set(w) == {"V7a", "V7b"}
+    with pytest.raises(PcbEmError, match="unknown benchmark"):
+        export_cli(benchmark="V99", out=tmp_path)
+
+
+def test_export_model_roundtrip(tmp_path):
+    from pcb_em_sim.verification.model import ReferenceModel
+    m = cases()["V2"].model()
+    export_model(m, tmp_path)
+    back = ReferenceModel.from_json(json.loads((tmp_path / "V2_model.json").read_text()))
+    assert back.geometry == m.geometry and back.excitations == m.excitations

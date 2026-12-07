@@ -359,8 +359,10 @@ def read_comsol_map(path: Path, benchmark: str, field: str | None = None, unit_t
     names = [c for c, _ in cols]
     if not body:
         raise RefFileError(path, hn, "header but no data rows")
-    ncol = len(body[0][1].split())
     notes = []
+    low = [strip_prefix(n).lower() for n in names]
+    header_ok = len(names) >= 4 and low[:2] == ["x", "y"]
+    ncol = len(names) if header_ok else len(body[0][1].split())
     if len(names) != ncol:
         dim = int(meta.get("dimension", "3") or 3)
         if ncol - dim not in (1, 3):

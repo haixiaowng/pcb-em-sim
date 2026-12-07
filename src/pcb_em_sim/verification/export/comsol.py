@@ -154,7 +154,7 @@ class ComsolScript:
                  "It writes (next to this file):",
                  f"    refs/{m.id}.csv                  scalars, header {CSV_HEADER}",
                  *[f"    refs/{m.id}_{o['field']}.csv              map x,y,z,{o['field']}x,{o['field']}y,{o['field']}z "
-                   f"(+ the raw COMSOL data export .txt)" for o in self.outputs if o["kind"] == "map"],
+                   f"(+ refs/raw/{m.id}_{o['field']}.txt, the COMSOL data export)" for o in self.outputs if o["kind"] == "map"],
                  f"    refs/{m.id}.mph                  the solved model, to inspect in the GUI",
                  "then compare with the tool:",
                  f"    pcb-em-sim verify --refs refs --results docs/verification/benchmarks_full.json",
@@ -240,10 +240,10 @@ def eval_global(model, tag, expr, unit, data):
     num = model.result().numerical()
     if tag not in [str(t) for t in num.tags()]:
         num.create(tag, "EvalGlobal")
-    num.get(tag).set("data", data)
-    num.get(tag).set("expr", S(expr))
-    num.get(tag).set("unit", S(unit))
-    return float(num.get(tag).getReal()[0][0])
+    model.result().numerical(tag).set("data", data)
+    model.result().numerical(tag).set("expr", S(expr))
+    model.result().numerical(tag).set("unit", S(unit))
+    return float(model.result().numerical(tag).getReal()[0][0])
 
 
 def eval_point(model, tag, x, y, z, expr, unit, data):
@@ -252,19 +252,19 @@ def eval_point(model, tag, x, y, z, expr, unit, data):
     kind = "CutPoint3D" if z is not None else "CutPoint2D"
     if tag not in [str(t) for t in ds.tags()]:
         ds.create(tag, kind)
-    ds.get(tag).set("data", data)
-    ds.get(tag).set("pointx", repr(float(x)))
-    ds.get(tag).set("pointy", repr(float(y)))
+    model.result().dataset(tag).set("data", data)
+    model.result().dataset(tag).set("pointx", repr(float(x)))
+    model.result().dataset(tag).set("pointy", repr(float(y)))
     if z is not None:
-        ds.get(tag).set("pointz", repr(float(z)))
+        model.result().dataset(tag).set("pointz", repr(float(z)))
     num = model.result().numerical()
     ntag = "pev_" + tag
     if ntag not in [str(t) for t in num.tags()]:
         num.create(ntag, "EvalPoint")
-    num.get(ntag).set("data", tag)
-    num.get(ntag).set("expr", S(expr))
-    num.get(ntag).set("unit", S(unit))
-    return float(num.get(ntag).getReal()[0][0])
+    model.result().numerical(ntag).set("data", tag)
+    model.result().numerical(ntag).set("expr", S(expr))
+    model.result().numerical(ntag).set("unit", S(unit))
+    return float(model.result().numerical(ntag).getReal()[0][0])
 
 
 def export_grid(model, tag, data, exprs, units, xs, ys, zs, txt_file):
@@ -272,19 +272,19 @@ def export_grid(model, tag, data, exprs, units, xs, ys, zs, txt_file):
     ex = model.result().export()
     if tag not in [str(t) for t in ex.tags()]:
         ex.create(tag, "Data")
-    ex.get(tag).set("data", data)
-    ex.get(tag).set("expr", S(*exprs))
-    ex.get(tag).set("unit", S(*units))
-    ex.get(tag).set("location", "grid")
+    model.result().export(tag).set("data", data)
+    model.result().export(tag).set("expr", S(*exprs))
+    model.result().export(tag).set("unit", S(*units))
+    model.result().export(tag).set("location", "grid")
     suffix = "3" if zs is not None else "2"
-    ex.get(tag).set("gridx" + suffix, xs)
-    ex.get(tag).set("gridy" + suffix, ys)
+    model.result().export(tag).set("gridx" + suffix, xs)
+    model.result().export(tag).set("gridy" + suffix, ys)
     if zs is not None:
-        ex.get(tag).set("gridz3", zs)
-    ex.get(tag).set("header", True)
-    ex.get(tag).set("fullprec", True)
-    ex.get(tag).set("filename", str(txt_file))
-    ex.get(tag).run()
+        model.result().export(tag).set("gridz3", zs)
+    model.result().export(tag).set("header", True)
+    model.result().export(tag).set("fullprec", True)
+    model.result().export(tag).set("filename", str(txt_file))
+    model.result().export(tag).run()
 
 
 def txt_to_csv(txt_file, csv_file, field, sign=1.0):
@@ -1136,14 +1136,16 @@ import java.util.*;
             units = e.S(unit, unit, unit)
             base = f"{m.id}_{fld}"
             if self.lang == "java":
+                e.st('new File(OUT, "raw").mkdirs()')
                 e.st(f'exportGrid(model, "data_{fld}", {q(data)}, {exprs}, {units}, {q(xs)}, {q(ys)}, {q(zs)}, '
-                     f'new File(OUT, {q(base + ".txt")}).getPath())')
-                e.st(f'List<double[]> map_{fld} = txtToCsv(new File(OUT, {q(base + ".txt")}).getPath(), '
+                     f'new File(OUT, {q("raw/" + base + ".txt")}).getPath())')
+                e.st(f'List<double[]> map_{fld} = txtToCsv(new File(OUT, {q("raw/" + base + ".txt")}).getPath(), '
                      f'new File(OUT, {q(base + ".csv")}).getPath(), {q(fld)}, {sign})')
             else:
+                e.st('(OUT / "raw").mkdir(parents=True, exist_ok=True)')
                 e.st(f'export_grid(model, "data_{fld}", {q(data)}, [{", ".join(q(f"{pre}.{fld}{c}") for c in "xyz")}], '
-                     f'[{q(unit)}] * 3, {q(xs)}, {q(ys)}, {q(zs)}, OUT / {q(base + ".txt")})')
-                e.st(f'map_{fld} = txt_to_csv(OUT / {q(base + ".txt")}, OUT / {q(base + ".csv")}, {q(fld)}, {sign})')
+                     f'[{q(unit)}] * 3, {q(xs)}, {q(ys)}, {q(zs)}, OUT / "raw" / {q(base + ".txt")})')
+                e.st(f'map_{fld} = txt_to_csv(OUT / "raw" / {q(base + ".txt")}, OUT / {q(base + ".csv")}, {q(fld)}, {sign})')
 
     def _eval_dc_conduction(self) -> None:
         e, m = self.e, self.m
@@ -1258,11 +1260,21 @@ add("H_peak", "A/m", math.sqrt(best[3] ** 2 + best[4] ** 2 + best[5] ** 2), best
                 'if __name__ == "__main__":\n    main()\n')
 
 
+def _is_region(m: ReferenceModel) -> bool:
+    return (m.reference or {}).get("kind") == "board_region"
+
+
 def render_mph(m: ReferenceModel) -> str:
     """The MPh (Python) script for ``m``."""
+    if _is_region(m):
+        from .region import render_region_comsol
+        return render_region_comsol(m, "python")
     return ComsolScript(m, "python").render()
 
 
 def render_java(m: ReferenceModel) -> str:
     """The COMSOL Java file (comsolbatch) for ``m``."""
+    if _is_region(m):
+        from .region import render_region_comsol
+        return render_region_comsol(m, "java")
     return ComsolScript(m, "java").render()
