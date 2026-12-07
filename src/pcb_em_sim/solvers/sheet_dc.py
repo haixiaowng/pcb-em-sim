@@ -155,26 +155,12 @@ class SheetDCResult:
         out = {k: np.full(len(pts), np.nan) for k in ("V", "Jx", "Jy", "J")}
         if not inside.any():
             return out
-        q = pts[inside].T
-        try:
-            P = lm.basis.probes(q)
-        except ValueError:
-            # points in copper but outside the (polygonised) mesh: probe one by one
-            keep = []
-            finder = lm.fm.mesh.element_finder()
-            for k in range(q.shape[1]):
-                try:
-                    finder(q[0, k:k + 1], q[1, k:k + 1])
-                    keep.append(k)
-                except ValueError:
-                    pass
-            idx = np.flatnonzero(inside)[keep]
-            inside = np.zeros(len(pts), bool)
-            inside[idx] = True
-            q = pts[inside].T
-            if not inside.any():
-                return out
-            P = lm.basis.probes(q)
+        idx = np.flatnonzero(inside)
+        P, found = _probe_matrix(lm.basis, pts[idx].T)
+        inside = np.zeros(len(pts), bool)
+        inside[idx[found]] = True
+        if not inside.any():
+            return out
         jx, jy = self.current_density_field(layer)
         out["V"][inside] = P @ self.potential[i]
         out["Jx"][inside] = P @ jx
@@ -465,6 +451,44 @@ def solve_sheet_dc(model: SheetDCModel) -> SheetDCResult:
                          "total_s": time.perf_counter() - t0})
     return res
 
+
+
+def _locate(mesh, x: np.ndarray, k: int = 12, tol: float = 1e-9) -> np.ndarray:
+    """Element index containing each point (columns of ``x``), -1 when none of the ``k`` nearest elements
+    (by centroid) contains it. Bounded memory, unlike skfem's finder, which falls back to testing every
+    element against every point."""
+    from scipy.spatial import cKDTree
+    if not hasattr(mesh, "_pcbem_tree"):
+        mesh._pcbem_tree = cKDTree(mesh.p[:, mesh.t].mean(axis=1).T)
+    k = min(k, mesh.t.shape[1])
+    _, cand = mesh._pcbem_tree.query(x.T, k)
+    cand = cand.reshape(x.shape[1], k)
+    p0, p1, p2 = (mesh.p[:, mesh.t[i, cand]] for i in range(3))           # 2 x N x k
+    d = x[:, :, None] - p0
+    e1, e2 = p1 - p0, p2 - p0
+    det = e1[0] * e2[1] - e1[1] * e2[0]
+    l1 = (d[0] * e2[1] - d[1] * e2[0]) / det
+    l2 = (e1[0] * d[1] - e1[1] * d[0]) / det
+    worst = np.minimum(np.minimum(l1, l2), 1 - l1 - l2)                  # >= 0 inside
+    j = worst.argmax(axis=1)
+    cell = cand[np.arange(x.shape[1]), j]
+    return np.where(worst[np.arange(x.shape[1]), j] >= -tol, cell, -1)
+
+
+def _probe_matrix(basis, x: np.ndarray):
+    """Sparse matrix evaluating a ``basis`` function at the points ``x`` (2 x N) that lie in the mesh, and
+    the boolean mask of those points (rows of the matrix follow the found points)."""
+    from scipy.sparse import coo_matrix
+    cells = _locate(basis.mesh, x)
+    found = cells >= 0
+    xf, cf = x[:, found], cells[found]
+    if not found.any():
+        return sp.csr_matrix((0, basis.N)), found
+    loc = basis.mapping.invF(xf[:, :, None], tind=cf)
+    phis = np.array([basis.elem.gbasis(basis.mapping, loc, k, tind=cf)[0] for k in range(basis.Nbfun)]).flatten()
+    rows = np.tile(np.arange(xf.shape[1], dtype=np.int64), basis.Nbfun)
+    cols = basis.element_dofs[:, cf].flatten()
+    return coo_matrix((phis, (rows, cols)), shape=(xf.shape[1], basis.N)).tocsr(), found
 
 def grid_points(bbox: Sequence[float], n: Sequence[int] = (41, 41)) -> np.ndarray:
     """Regular nx x ny grid over bbox (x0, y0, x1, y1), x fastest; returns (nx*ny, 2)."""

@@ -40,3 +40,41 @@ See `docs/design/dependencies.md` and `environment.yml`.
 - Missing values are never silent: edge times a regulator datasheet does not state, the PWM frequency of a gate
   driver (set by the controller) and the key values of switch-node ICs without a datasheet are written to the
   overrides file with `status: default` and listed as assumptions; replace them with `status: overridden`.
+
+## Field solvers and verification (`pcb-em-sim benchmarks`)
+
+Three solver tiers below full 3D, each returning numbers with provenance (tier, method, solver version, mesh,
+DOFs, boundary conditions, mesh-convergence block, validity range):
+
+| tier | module | what |
+|---|---|---|
+| 0 | `pcb_em_sim.tier0` | Hammerstad-Jensen microstrip (thickness-corrected), Kirschning-Jansen coupled microstrip, Cohn stripline, IPC-2141 (labelled comparison only), ρL/A and skin-depth R, naive V/gap clearance screen (conservative flag only), Grover/Ruehli loop L, Biot-Savart for filaments. Out-of-range inputs are flagged in `validity`. |
+| 1 | `pcb_em_sim.solvers.xsection` / `fem2d` | 2D cross-section FEM (scikit-fem P2 + gmsh): Maxwell C and L matrices, Z0, ε_eff, even/odd Z0, NEXT/FEXT; peak clearance |E| and its location with rounded copper edges (r = t/2) and consistent flux recovery; AC resistance by 2D eddy current (A_z formulation) for single traces, go-return pairs and trace over plane. Richardson indicator in `provenance.convergence`. |
+| 1 | `pcb_em_sim.solvers.sheet_dc` | 2.5D DC sheet FEM on board copper: all layers of a net coupled through via and through-hole barrels, current/voltage terminals on pads, potential and |J| per layer, IR drop per load, current balance ≤ 1e-9. `model_from_board(board, "GND")` + `pad_terminal(...)`. |
+
+```bash
+pcb-em-sim benchmarks --quick --only V1,V2,V3,V4,V6,V7 --json out/bench.json   # maps go to out/maps/
+pcb-em-sim benchmarks --list
+```
+
+Each case is one JSON-serialisable `ReferenceModel` (geometry, materials, excitations, probes, outputs; the same
+object the export-reference scripts turn into COMSOL/PyAEDT models). Cases with an exact or published reference
+(V1a, V2, V4a, V6a, V7a) print PASS/FAIL against `src/pcb_em_sim/data/reference_values.json` with the fixed
+tolerances (Z0/ε_eff 3 %, DC R/IR 3 %, L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %). All others are printed as
+**SELF-REF** (compared with the tool's own Richardson-extrapolated value; never PASS) until reference files from
+COMSOL/Maxwell are verified.
+
+Measured on an Apple M3 (8 cores, 4 worker processes): J4 subset quick profile 28 s, full profile 72 s (6 PASS,
+0 FAIL, 23/23 SELF-REF converged). The 4-layer MPPT GND net at h = 0.4 mm (198k DOFs) solves in 8.5 s, current
+balance 6e-13.
+
+The overview page (`index.html`, also `docs/verification/index.html`) shows both benchmark tables, cross-section
+field plots and |J| maps. Rebuild it with:
+
+```bash
+pcb-em-sim benchmarks --quick --only V1,V2,V3,V4,V6,V7 --json docs/verification/j4_benchmarks_quick.json
+pcb-em-sim benchmarks --only V1,V2,V3,V4,V6,V7 --json docs/verification/j4_benchmarks_full.json
+python scripts/verification_overview.py
+```
+The board import cross-check (J2) is at `docs/index.html`; `scripts/import_overview.py` also rewrites the root
+page, so run `verification_overview.py` after it.

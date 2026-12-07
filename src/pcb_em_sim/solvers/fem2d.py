@@ -330,17 +330,20 @@ def capacitance_matrix(xs: CrossSection, spec: MeshSpec, *, fm: FemMesh | None =
         e = np.zeros(basis.N)
         e[D_sig[n]] = 1.0
         exc.append(e)
-    mats = {}
+    mats, pots = {}, {}
     for key, diel in (("C", True), ("C0", False)):
         er = p0(basis, _er_elements(xs, fm, diel))
         K = asm(BilinearForm(lambda u, v, w: w.er * dot(grad(u), grad(v))), basis, er=er).tocsr()
         us = _laplace_solves(K, basis.N, D, exc)
         mats[key] = EPS0 * np.array([[ui @ (K @ uj) for uj in us] for ui in us])
+        if diel:
+            pots = dict(zip(sig, us))
     if xs.symmetry is not None:
         mats = {k: 2 * v for k, v in mats.items()}    # half domain -> full structure
     L = MU0 * EPS0 * np.linalg.inv(mats["C0"])
     return {"C": mats["C"], "C0": mats["C0"], "L": L, "names": sig, "dofs": int(basis.N),
-            "mesh": fm.describe(), "fm": fm, "runtime_s": time.perf_counter() - t0}
+            "mesh": fm.describe(), "fm": fm, "runtime_s": time.perf_counter() - t0,
+            "fields": {"basis": basis, "potential": pots, "er_el": _er_elements(xs, fm, True)}}
 
 
 def line_parameters(C: np.ndarray, C0: np.ndarray) -> dict:
@@ -424,7 +427,8 @@ def peak_surface_field(xs: CrossSection, spec: MeshSpec, voltages: dict[str, flo
     best = max(per, key=lambda k: per[k]["E_peak"])
     return {"per_conductor": per, "E_peak": per[best]["E_peak"], "location": per[best]["location"],
             "conductor": best, "h_cell": per[best]["h_cell"], "dofs": int(basis.N), "mesh": fm.describe(),
-            "runtime_s": time.perf_counter() - t0}
+            "runtime_s": time.perf_counter() - t0, "fm": fm,
+            "fields": {"basis": basis, "potential": {"solution": u}, "er_el": er_el}}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -490,4 +494,5 @@ def ac_resistance(xs: CrossSection, spec: MeshSpec, frequency: float, currents: 
     delta = math.sqrt(1 / (math.pi * frequency * MU0 * max(c.sigma for c in xs.conductors)))
     return {"per_conductor": per, "Z_loop": Z, "R_loop": Z.real, "Rdc_loop": Rdc_loop,
             "L_loop_per_m": Z.imag / w, "Rac_Rdc_loop": Z.real / Rdc_loop, "dofs": int(basis.N) + nc,
-            "mesh": fm.describe(), "skin_depth": delta, "runtime_s": time.perf_counter() - t0}
+            "mesh": fm.describe(), "skin_depth": delta, "runtime_s": time.perf_counter() - t0, "fm": fm,
+            "fields": {"basis": basis, "A": A, "E0": dict(zip(names, E0)), "sigma_el": sig_el, "omega": w}}

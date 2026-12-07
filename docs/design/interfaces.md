@@ -246,12 +246,59 @@ A SELF-REF row's `error_pct` is against the tool's own converged (Richardson) va
 
 Field-map CSV (tool output and reference input), the report's documented format: header `x,y,z,<f>x,<f>y,<f>z`, SI, one row per grid point (e.g. `x,y,z,Hx,Hy,Hz`; V4b uses `Jx,Jy,Jz`).
 
+**J4 additions** (fields added, nothing renamed; extra options `--workers N`, `--list`, `-q`):
+- Top level: `wall_time_s`, `workers`, `cases` [{id, group, title, kind: `exact|self-ref`, runtime_s, error}],
+  `summary` {passed, failed, self_ref, self_ref_converged}. A case whose solver raises gets FAIL rows with the error in
+  `reference_source` and `provenance.error` (never a silent gap).
+- Rows: `provenance.convergence` is the Richardson block `{method, levels: [{scale, value, dofs}], extrapolated,
+  observed_order, error_estimate_pct, last_change_pct, monotone}` (scale = element-size factor; 3 levels, h ratio 2 in
+  `--quick`, sqrt 2 or 2 in full). `provenance.cross_checks` lists the tier-0 closed forms for the same geometry
+  (`{method, value, diff_pct_tool_vs_this}`; IPC-2141 only as a labelled comparison), plus `mesh_spec_finest`,
+  `runtime_s`, `entities: [{"benchmark": id}]`. V7 rows carry `provenance.h_peak_m` (cell size at the peak) and exact
+  rows with a pinned peak location `location_tolerance_mm` = max(0.1 mm, 2 h_peak); a location outside it is FAIL.
+- SELF-REF rows: `reference_value` = the extrapolated value, `error_pct` = finest vs extrapolated, `self_ref_ok` =
+  |error| within the quantity's fixed tolerance (NEXT/FEXT 10 %). `V4b J_map_L2`: `tool_value` = relative L2 of the
+  finest |J| map vs its pointwise Richardson extrapolation (fraction), `reference_value` 0, `error_pct` = 100 x L2,
+  `map_file` = `V4b_J.csv` (all 41 x 41 points, `nan` inside via holes; z = 0 is the plane's mid-plane).
+- The printed table shows `SELF-REF ok` / `SELF-REF NOT CONVERGED`, never PASS, and ends with
+  `N passed, M failed; K SELF-REF rows (...)`. Exit code 1 if any row is FAIL.
+- Coupling coefficients: `NEXT` = (L12/L11 - C12/C11)/4 (saturated backward), `FEXT` = -(L12/L11 + C12/C11)/2
+  (multiply by flight time / rise time for the far-end amplitude); C is the Maxwell matrix per metre (C12 < 0),
+  L = mu0 eps0 inv(C0).
+- Registering a case (J5+): add a module to `pcb_em_sim.verification.registry.CASE_MODULES` that calls
+  `register(Case(id, group, title, kind, quantities, model_fn, run_fn(profile, maps_dir) -> rows, weight))` and builds
+  rows with `exact_row(...)` / `self_ref_row(...)`.
+
+Tier-1 Python APIs (J4) used by `analyse`:
+- `pcb_em_sim.tier0.closed_forms`: every model returns `Value(value, unit, provenance)` with `provenance.validity`
+  `{range, inputs, in_range, violations, note}`; out-of-range use is flagged, never silent.
+- `pcb_em_sim.solvers.xsection`: `microstrip(w, h, t, er, mask=(t_m, er_m))`, `stripline(w, b, t, er, offset)`,
+  `coupled_microstrip(w, s, h, t, er, mask)`, `clearance_gap(V, gap, t, w1, w2, h, er, edge_radius=t/2, mask,
+  plane_depth)`, `trace_ac_resistance(w, t, f, h=plane distance or None)`; each returns
+  `{quantity: {"value", "unit", "provenance"}}` (clearance: `provenance.location_local_m` across the gap, `h_peak_m`).
+- `pcb_em_sim.solvers.sheet_dc`: `model_from_board(board, net, h=0.4e-3)` -> (`SheetDCModel`, assumptions);
+  `pad_terminal(board, model, ref, number, current=... | voltage=...)`; `solve_sheet_dc(model)` -> `SheetDCResult`
+  with `terminal_voltage`, `terminal_current`, `ir_drop(reference)`, `via_current`, `sample(layer, points)` (V, Jx,
+  Jy, |J|), `layer_stats()`, `balance_rel` (< 1e-9) and `provenance()`.
+
 ## 6. `pcb-em-sim export-reference (--benchmark ID | --all | --run RUN_DIR --region x0,y0,x1,y1) --out DIR`
 
 Per model writes `<id>_model.json`, `<id>_mph.py` (MPh), `<id>_comsol.java` (comsolbatch) and `<id>_pyaedt.py` (PyAEDT).
 `<id>_model.json` (`schema: "pcbem.reference_model/1"`): `{"id", "description", "dimension": "2d|2d_axisymmetric|3d", "units": "SI", "physics", "frequency_hz", "geometry": [...], "materials": [...], "excitations": [...], "probes": [...], "outputs": [...]}`.
 Every number under `geometry`, `materials`, `excitations` and `probes` appears as a numeric literal, in SI, in each of the three scripts (the test parses them).
 The scripts write `refs/<id>.csv` with header `benchmark_id,quantity,unit,value,x,y,z,source,solver,solver_version,mesh_info` and maps as `refs/<id>_<field>.csv`, so `verify --refs` reads their output directly.
+
+**Model vocabulary (J4, `pcb_em_sim.verification.model`)**: the model JSON also has `schema`, `parameters` (the named
+benchmark parameters the geometry and the tool's solver are both built from), `notes` and `reference` ({kind}).
+Geometry primitives (SI; each has `name`, `material` or `role: "hole"`, and `role` = `domain|conductor|dielectric|hole`):
+`rectangle` {x, y (lower-left), width, height, corner_radius?}, `circle` {x, y, radius}, `segment` {x0, y0, x1, y1}
+(zero-thickness conductor), plus for 2.5D sheets `z` and `thickness` on the conductor primitive. Materials
+{name, sigma, er, mur, loss_tangent?}. Excitations: `voltage` {target, value}, `ground` {target}, `terminal`
+{target, value} (one Maxwell-matrix terminal), `current` {target, value} (A, + into the conductor; a target `<primitive>_rim` means the outer edge of that primitive; for 2D eddy
+problems the total current through the cross-section), `open_boundary` {target, value} (outer boundary value: V = 0
+or A_z = 0). Probes: `global` {quantity}, `point` {name, x, y, z, quantity}, `grid` {name, quantity, x0, x1, y0, y1,
+z, nx, ny, exclude_within_m}, `boundary_max` {target, quantity}. The tool may solve a symmetric half of a model
+(noted in `notes`); the model always describes the full physical problem.
 
 ## 7. `pcb-em-sim verify --refs DIR [--results BENCHMARKS_JSON]`
 
