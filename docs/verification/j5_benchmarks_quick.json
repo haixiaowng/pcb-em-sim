@@ -1,0 +1,688 @@
+{
+ "schema": "pcbem.benchmarks/1",
+ "profile": "quick",
+ "created": "2026-12-07T03:52:00.688233+00:00",
+ "tool_version": "0.2.0",
+ "machine": {
+  "cpu": "Apple M3",
+  "cores": 8,
+  "ram_gb": 16.0,
+  "os": "Darwin 25.6.0 (arm64)",
+  "python": "3.12.16"
+ },
+ "wall_time_s": 22.903078542032745,
+ "workers": 4,
+ "cases": [
+  {
+   "id": "V5a",
+   "group": "V5",
+   "title": "Rectangular wire loop 20 x 10 mm, r 0.25 mm: L at DC / 1 MHz (PEEC) + DOLFINx",
+   "kind": "exact",
+   "runtime_s": 22.716405207989737,
+   "error": null
+  },
+  {
+   "id": "V5b",
+   "group": "V5",
+   "title": "PCB U-loop over a 30 x 20 mm return plane: L at DC / 1 MHz (PEEC)",
+   "kind": "self-ref",
+   "runtime_s": 15.490178417006973,
+   "error": null
+  },
+  {
+   "id": "V8a",
+   "group": "V8",
+   "title": "Circular loop R 10 mm: H on the axis at 5 mm",
+   "kind": "exact",
+   "runtime_s": 0.47691491700243205,
+   "error": null
+  },
+  {
+   "id": "V8b",
+   "group": "V8",
+   "title": "Rectangular loop 20 x 10 mm: H centre, peak and 41 x 41 map at 5 mm",
+   "kind": "exact",
+   "runtime_s": 0.2695299169863574,
+   "error": null
+  }
+ ],
+ "rows": [
+  {
+   "benchmark": "V5a",
+   "quantity": "L_dc",
+   "tool_value": 4.174174263164803e-08,
+   "reference_value": 4.1743172333816724e-08,
+   "unit": "H",
+   "error_pct": -0.0034249964455578498,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "thin-wire partial inductance (Ruehli/Grover) + mu0/8pi internal, +-0.5 %",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 filament PEEC (round wire as 112 square filaments per side, exact Hoer-Love/Ruehli partial inductances), loop L = I^T Lp I with the DC current distribution",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "448 filaments, 5 nodes, 445 mesh currents",
+    "dofs": 445,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 4.17387787300146e-08
+      },
+      {
+       "scale": 0.5,
+       "value": 4.147373420985649e-08
+      },
+      {
+       "scale": 0.3333333333333333,
+       "value": 4.174174263164803e-08
+      }
+     ],
+     "extrapolated": 4.174174263164803e-08,
+     "observed_order": null,
+     "error_estimate_pct": 0.6420633277258986,
+     "last_change_pct": 0.6420633277258986,
+     "monotone": false,
+     "extrapolation_band_pct": 0.6420633277258986
+    },
+    "entities": [
+     {
+      "benchmark": "V5a"
+     }
+    ],
+    "runtime_s": 0.09449016599683091,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "Ruehli/Grover thin-wire partial inductance + mu0/8pi internal (tier 0)",
+      "value": 4.1743172333816724e-08,
+      "diff_pct_tool_vs_this": -0.0034249964455578498
+     },
+     {
+      "method": "PyPEEC 5.8.0 voxel PEEC, k = 3 voxels across the equal-GMD square wire, 1 kHz (DC distribution); optional cross-check",
+      "value": 4.133870887066183e-08,
+      "runtime_s": 0.2442457500146702,
+      "diff_pct_tool_vs_this": 0.9749548836834466
+     },
+     {
+      "method": "FastHenry",
+      "value": null,
+      "applicable": false,
+      "note": "not on PATH (optional, user-installed; never bundled)"
+     }
+    ],
+    "R_ohm": 0.005255932840666753,
+    "subdivision_levels": [
+     4,
+     8,
+     12
+    ]
+   }
+  },
+  {
+   "benchmark": "V5a",
+   "quantity": "L_1MHz",
+   "tool_value": 4.034699278089037e-08,
+   "reference_value": 4.0302478042120956e-08,
+   "unit": "H",
+   "error_pct": 0.1104516172005353,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "thin-wire partial inductance (surface current) + exact Bessel internal inductance at 1 MHz, +-0.5 %",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 filament PEEC (round wire as 112 square filaments per side, exact Hoer-Love/Ruehli partial inductances), loop L = Im(Z)/omega",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "448 filaments, 5 nodes, 445 mesh currents",
+    "dofs": 445,
+    "frequency_hz": 1000000.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 4.063604203404633e-08
+      },
+      {
+       "scale": 0.5,
+       "value": 4.012556488651955e-08
+      },
+      {
+       "scale": 0.3333333333333333,
+       "value": 4.034699278089037e-08
+      }
+     ],
+     "extrapolated": 4.034699278089037e-08,
+     "observed_order": null,
+     "error_estimate_pct": 1.265217336764091,
+     "last_change_pct": 0.5488089176145352,
+     "monotone": false,
+     "extrapolation_band_pct": 1.265217336764091
+    },
+    "entities": [
+     {
+      "benchmark": "V5a"
+     }
+    ],
+    "runtime_s": 0.09449016599683091,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "Ruehli/Grover thin-wire partial inductance, surface current (tier 0, f -> inf)",
+      "value": 3.8743172333816724e-08,
+      "diff_pct_tool_vs_this": 4.1396208685620755
+     }
+    ],
+    "R_ohm": 0.011253653790005022,
+    "subdivision_levels": [
+     4,
+     8,
+     12
+    ]
+   }
+  },
+  {
+   "benchmark": "V5a",
+   "quantity": "L_dc_tier2",
+   "tool_value": 4.090208608486186e-08,
+   "reference_value": 4.1743172333816724e-08,
+   "unit": "H",
+   "error_pct": -2.0149073535397966,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "thin-wire partial inductance (Ruehli/Grover) + mu0/8pi internal, +-0.5 %",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 2,
+    "method": "tier-2 3D magnetostatic FEM (A formulation), first-order Nedelec, L = 2W/I^2 from the field energy",
+    "solver": "DOLFINx (FEniCSx) N1curl + PETSc CG/hypre AMS",
+    "solver_version": "DOLFINx 0.11.0 + PETSc 3.25.6 + gmsh 4.15.2",
+    "mesh": "gmsh tetrahedra, octant model: 311594 cells, 0.0625 mm at the wire, graded to 6 mm",
+    "dofs": 382708,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "n x A = 0 on the 100 mm octant box and on the x = 0 / y = 0 mirror planes; n x H = 0 on the loop plane z = 0; uniform J in two mitred cylinders",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 3.896090990529336e-08,
+       "dofs": 54666
+      },
+      {
+       "scale": 0.7,
+       "value": 4.009988041623023e-08,
+       "dofs": 146303
+      },
+      {
+       "scale": 0.5,
+       "value": 4.090208608486186e-08,
+       "dofs": 382708
+      }
+     ],
+     "extrapolated": 4.281301577211647e-08,
+     "observed_order": 1.0417354390179598,
+     "error_estimate_pct": 4.463431628890702,
+     "last_change_pct": 1.961283018590412,
+     "monotone": true,
+     "extrapolation_band_pct": 2.618884909261305
+    },
+    "entities": [
+     {
+      "benchmark": "V5a"
+     }
+    ],
+    "runtime_s": 22.083642541023437,
+    "solver_detail": {
+     "ksp": "cg",
+     "pc": "hypre AMS (discrete gradient, edge constant vectors)",
+     "rtol": 1e-10,
+     "iterations": 19,
+     "converged_reason": 2,
+     "gauge": "eps A mass term 1e-6/(mu0 (10 mm)^2) (absorbs the discrete divergence of J on the faceted wire surface)"
+    },
+    "symmetry": "octant (x >= 0, y >= 0, z >= 0); L = 8 x octant energy",
+    "cross_checks": [
+     {
+      "method": "tier-1 PEEC (same loop)",
+      "value": null,
+      "note": "see the V5a L_dc row"
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "V5b",
+   "quantity": "L_dc",
+   "tool_value": 2.2203706562745384e-08,
+   "reference_value": 2.2203706562745384e-08,
+   "unit": "H",
+   "error_pct": 0.12484026245582773,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.12484026245582773,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (trace and plane as graded cell grids, via barrel, pad-sized port with its current column), loop L = I^T Lp I with the DC current distribution",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "7801 filaments, 4006 nodes, 3796 mesh currents",
+    "dofs": 3796,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 4.0,
+       "value": 2.2254219587153133e-08,
+       "dofs": 951
+      },
+      {
+       "scale": 2.0,
+       "value": 2.2231425728293237e-08,
+       "dofs": 1505
+      },
+      {
+       "scale": 1.0,
+       "value": 2.2203706562745384e-08,
+       "dofs": 3796
+      }
+     ],
+     "extrapolated": 2.2203706562745384e-08,
+     "observed_order": null,
+     "error_estimate_pct": 0.12484026245582773,
+     "last_change_pct": -0.12484026245582773,
+     "monotone": false,
+     "extrapolation_band_pct": 0.12484026245582773
+    },
+    "entities": [
+     {
+      "benchmark": "V5b"
+     }
+    ],
+    "runtime_s": 14.668585625011474,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "PyPEEC 5.8.0 voxel PEEC, 0.5 mm voxels, port across the gap (1 mm), 0.3 mm via column; optional cross-check (first-order staircase convergence, J1 trial)",
+      "value": 2.2358440906663615e-08,
+      "runtime_s": 0.2579551250091754,
+      "diff_pct_tool_vs_this": -0.692062315812527
+     },
+     {
+      "method": "FastHenry",
+      "value": null,
+      "applicable": false,
+      "note": "not on PATH (optional, user-installed; never bundled)"
+     },
+     {
+      "method": "Ruehli/Grover rectangular trace loop without a return plane (tier 0)",
+      "value": null,
+      "applicable": false,
+      "note": "a return plane 0.2 mm below changes L completely; no closed form applies"
+     }
+    ],
+    "R_ohm": 0.020452561797905482,
+    "grid": {
+     "h_min_m": 0.0001,
+     "h_max_m": 0.001,
+     "nx": 64,
+     "ny": 54
+    },
+    "levels_R_ohm": [
+     0.02043254464270928,
+     0.02041974392020768,
+     0.020452561797905482
+    ]
+   }
+  },
+  {
+   "benchmark": "V5b",
+   "quantity": "L_1MHz",
+   "tool_value": 6.518308733221813e-09,
+   "reference_value": 6.458404524284849e-09,
+   "unit": "H",
+   "error_pct": 0.9275388172374968,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.9275388172374968,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (trace and plane as graded cell grids, via barrel, pad-sized port with its current column), loop L = Im(Z)/omega",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "7801 filaments, 4006 nodes, 3796 mesh currents",
+    "dofs": 3796,
+    "frequency_hz": 1000000.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 4.0,
+       "value": 6.679591260714864e-09,
+       "dofs": 951
+      },
+      {
+       "scale": 2.0,
+       "value": 6.573513240172e-09,
+       "dofs": 1505
+      },
+      {
+       "scale": 1.0,
+       "value": 6.518308733221813e-09,
+       "dofs": 3796
+      }
+     ],
+     "extrapolated": 6.458404524284849e-09,
+     "observed_order": 0.9422677995986124,
+     "error_estimate_pct": 0.9275388172374968,
+     "last_change_pct": -0.8469145787591551,
+     "monotone": true,
+     "extrapolation_band_pct": 0.6100566703573195
+    },
+    "entities": [
+     {
+      "benchmark": "V5b"
+     }
+    ],
+    "runtime_s": 14.668585625011474,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "PyPEEC 5.8.0 voxel PEEC, 0.5 mm voxels, port across the gap (1 mm), 0.3 mm via column; optional cross-check (first-order staircase convergence, J1 trial)",
+      "value": 6.643851433472712e-09,
+      "runtime_s": 0.28902920900145546,
+      "diff_pct_tool_vs_this": -1.8896072783686215
+     },
+     {
+      "method": "Ruehli/Grover rectangular trace loop without a return plane (tier 0)",
+      "value": null,
+      "applicable": false,
+      "note": "a return plane 0.2 mm below changes L completely; no closed form applies"
+     }
+    ],
+    "R_ohm": 0.02955640519196694,
+    "grid": {
+     "h_min_m": 0.0001,
+     "h_max_m": 0.001,
+     "nx": 64,
+     "ny": 54
+    },
+    "levels_R_ohm": [
+     0.029321415537345602,
+     0.029392243763533017,
+     0.02955640519196694
+    ]
+   }
+  },
+  {
+   "benchmark": "V8a",
+   "quantity": "H",
+   "tool_value": 35.78857640988719,
+   "reference_value": 35.77708763999664,
+   "unit": "A/m",
+   "error_pct": 0.03211208806641671,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact Biot-Savart, circular filament on axis",
+   "tool_location_m": [
+    0.0,
+    0.0,
+    0.005
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 PEEC filament currents + exact Biot-Savart of straight segments (polygonal loop)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "64 filaments, 65 nodes, 1 mesh currents",
+    "dofs": 1,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 35.95950765577391
+      },
+      {
+       "scale": 0.5,
+       "value": 35.822975220931426
+      },
+      {
+       "scale": 0.25,
+       "value": 35.78857640988719
+      }
+     ],
+     "extrapolated": 35.77699082076138,
+     "observed_order": 1.9888131147903811,
+     "error_estimate_pct": 0.03238279368954603,
+     "last_change_pct": -0.09611673470960046,
+     "monotone": true,
+     "extrapolation_band_pct": 0.02586596526866223
+    },
+    "entities": [
+     {
+      "benchmark": "V8a"
+     }
+    ],
+    "runtime_s": 0.2689949999912642,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "exact on-axis formula I R^2 / (2 (R^2 + z^2)^1.5) (tier 0)",
+      "value": 35.77708763999664,
+      "diff_pct_tool_vs_this": 0.03211208806641608
+     }
+    ],
+    "probe_m": [
+     0,
+     0,
+     0.005
+    ]
+   }
+  },
+  {
+   "benchmark": "V8b",
+   "quantity": "H_center",
+   "tool_value": 36.388622317724305,
+   "reference_value": 36.385850724238225,
+   "unit": "A/m",
+   "error_pct": 0.007617228760394277,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact Biot-Savart, rectangular filament",
+   "tool_location_m": [
+    0.0,
+    0.0,
+    0.005
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 PEEC currents of the round-wire loop (r 0.25 mm, 208 filaments) + exact Biot-Savart per filament",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "208 filaments, 5 nodes, 205 mesh currents",
+    "dofs": 205,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "single PEEC solution (currents of a series loop are exact); the field is exact Biot-Savart of the filament currents",
+     "levels": [],
+     "extrapolated": null,
+     "error_estimate_pct": null,
+     "monotone": null,
+     "observed_order": null,
+     "last_change_pct": null,
+     "extrapolation_band_pct": null
+    },
+    "entities": [
+     {
+      "benchmark": "V8b"
+     }
+    ],
+    "runtime_s": 0.05817462503910065,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "probe_m": [
+     0.0,
+     0.0,
+     0.005
+    ],
+    "cross_checks": [
+     {
+      "method": "exact Biot-Savart of the centre-line filament (tier 0)",
+      "value": 36.38585072423822
+     }
+    ],
+    "grid": "41 x 41 points, z = 5 mm, 1681 used (excluded within 0.2 mm of copper)"
+   }
+  },
+  {
+   "benchmark": "V8b",
+   "quantity": "H_peak",
+   "tool_value": 36.638006269129384,
+   "reference_value": 36.63394517202661,
+   "unit": "A/m",
+   "error_pct": 0.011085612220325341,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact Biot-Savart max of |H| over the 41 x 41 map grid",
+   "tool_location_m": [
+    -0.004,
+    0.0,
+    0.005
+   ],
+   "peak_location_error_mm": 0.0,
+   "map_file": "maps/V8b_H.csv",
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 PEEC currents of the round-wire loop (r 0.25 mm, 208 filaments) + exact Biot-Savart per filament; peak of |H| over the map grid",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "208 filaments, 5 nodes, 205 mesh currents",
+    "dofs": 205,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "single PEEC solution (currents of a series loop are exact); the field is exact Biot-Savart of the filament currents",
+     "levels": [],
+     "extrapolated": null,
+     "error_estimate_pct": null,
+     "monotone": null,
+     "observed_order": null,
+     "last_change_pct": null,
+     "extrapolation_band_pct": null
+    },
+    "entities": [
+     {
+      "benchmark": "V8b"
+     }
+    ],
+    "runtime_s": 0.05817462503910065,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "h_peak_m": 0.00025,
+    "cross_checks": [],
+    "grid": "41 x 41 points, z = 5 mm, 1681 used (excluded within 0.2 mm of copper)"
+   },
+   "location_tolerance_mm": 0.5
+  },
+  {
+   "benchmark": "V8b",
+   "quantity": "map_L2",
+   "tool_value": 0.0001343475630057427,
+   "reference_value": 0.0,
+   "unit": "1",
+   "error_pct": 0.01343475630057427,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "relative L2 of |H| map vs exact Biot-Savart on the grid above (the value is the error itself)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": "maps/V8b_H.csv",
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 PEEC currents of the round-wire loop (r 0.25 mm, 208 filaments) + exact Biot-Savart per filament; relative L2 of the H map vs exact filament Biot-Savart",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "208 filaments, 5 nodes, 205 mesh currents",
+    "dofs": 205,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "single PEEC solution (currents of a series loop are exact); the field is exact Biot-Savart of the filament currents",
+     "levels": [],
+     "extrapolated": null,
+     "error_estimate_pct": null,
+     "monotone": null,
+     "observed_order": null,
+     "last_change_pct": null,
+     "extrapolation_band_pct": null
+    },
+    "entities": [
+     {
+      "benchmark": "V8b"
+     }
+    ],
+    "runtime_s": 0.05817462503910065,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [],
+    "grid": "41 x 41 points, z = 5 mm, 1681 used (excluded within 0.2 mm of copper)"
+   }
+  }
+ ],
+ "summary": {
+  "passed": 7,
+  "failed": 0,
+  "self_ref": 2,
+  "self_ref_converged": 2
+ }
+}

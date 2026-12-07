@@ -25,7 +25,7 @@ from ..constants import MU0
 
 K = MU0 / (4 * np.pi)
 #: centre distance / largest cross-section dimension above which the filament formula replaces the exact one
-FAR_RATIO = 10.0
+FAR_RATIO = 5.0
 #: below this ratio the exact 64-term formula is used; between NEAR_RATIO and FAR_RATIO each bar is replaced by
 #: 2-point Gauss sub-filaments across its cross-section (relative error < 6e-4 at 2, < 1e-4 from 3 on)
 NEAR_RATIO = 2.0

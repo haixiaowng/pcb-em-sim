@@ -298,7 +298,7 @@ Tier-1 PEEC and tier-2 3D APIs (J5) used by `analyse --analyses loops` and `anal
 - `pcb_em_sim.solvers.inductance`: exact partial inductances of rectangular bars (Hoer-Love / Ruehli 64-term
   formula, `mutual_parallel_bars`, `self_inductance_bar`), Grover parallel filaments, Neumann quadrature for skew
   filaments (`mutual_skew_filaments`), and `partial_inductance_matrix(p0, p1, width, thick, wdir)` (exact within
-  2 x the largest cross-section dimension, 2-point Gauss sub-filaments up to 10 x, filaments beyond; perpendicular
+  2 x the largest cross-section dimension, 2-point Gauss sub-filaments up to 5 x, filaments beyond; perpendicular
   pairs are 0).
 - `pcb_em_sim.solvers.peec`: `PeecModel` (`add_node`, `add_bar`, `add_wire` = equal-area square-filament bundle,
   `add_contact`, `set_port(n_plus, n_minus, column=...)`) and `solve(model, freqs)` -> `PeecResult` with `Z`, `L`
@@ -313,10 +313,11 @@ Tier-1 PEEC and tier-2 3D APIs (J5) used by `analyse --analyses loops` and `anal
   5 mm, clamped to 30-40 mm per side. Each (layer, net) is its own sheet of cell-centre bars on a graded tensor grid
   (cells 0.2-1.0 mm); pads are equipotential; vias and through-hole barrels are equal-GMD bars with the barrel
   resistance (25 um plating); the port component and closed switches are post + bridge paths 0.3 mm above the pad
-  surface (`provenance.assumptions`). Profiles: smoke 1800 / full 4500 filaments, always two grid levels;
+  surface (`provenance.assumptions`). Profiles: smoke 7000 / full 12000 filaments (coarse level at 0.7 x the budget), always two grid levels;
   `provenance.convergence[freq]` = Richardson block over the two levels; `provenance.accuracy_note` states the tier-1
   accuracy (1-2 % at DC, about 3-5 % at 1 MHz until V5b is checked against COMSOL/Maxwell). MPPT buck loop
-  (C4, Q1/Q2 2-3): 3-7 s per loop.
+  (C4, Q1/Q2 2-3): about 13 s (smoke) / 19 s (full) per loop; L = 6.23 / 2.90 nH (smoke) and 6.25 /
+  2.85 nH (full) at DC / 1 MHz against 6.12 / 2.80 nH from an 11k-filament reference grid.
 - H map CSV (`<loop>_H.csv`, `V8b_H.csv`): header `x,y,z,Hx,Hy,Hz` in m and A/m, rows y-outer / x-inner; at AC
   the values are the real parts and `Hx_im,Hy_im,Hz_im` columns are appended (peak phasors, 1 A port current).
 - `pcb_em_sim.solvers.fem3d` (tier 2, DOLFINx; `FeatureUnavailable` when DOLFINx is missing):

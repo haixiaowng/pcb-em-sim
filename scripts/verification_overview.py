@@ -323,6 +323,7 @@ def page(quick: dict, full: dict | None, board: dict, sw: dict, prefix: str) -> 
     st = {s["layer"]: s for s in board["stats"]}
     links = (f'<nav><a href="{prefix}../index.html">Board import cross-check (J2)</a>'
              f'<a href="{prefix}../datasheets/datasheet_review.html">Datasheet review (J3)</a>'
+             f'<a href="{prefix}magnetic.html">Loop inductance, PEEC and H maps (J5)</a>'
              f'<a href="{prefix}j4_benchmarks_quick.json">quick JSON</a>'
              + (f'<a href="{prefix}j4_benchmarks_full.json">full JSON</a>' if full else "") + "</nav>")
     out = [f"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>pcb-em-sim tier 0/1 verification (J4)</title>"

@@ -464,7 +464,10 @@ def loop_from_board(board, loop: HotLoop, *, grid: GridSpec = GridSpec(h_min=0.2
 
 
 #: settings per analyse profile (filament budget of the finest level; coarse level = 0.45 x that budget)
-LOOP_PROFILES = {"smoke": {"max_filaments": 1800, "levels": 2}, "full": {"max_filaments": 4500, "levels": 2}}
+#: filament budgets. Measured on the MPPT buck loop (fine references 6.12 nH DC / 2.80 nH at 1 MHz with 11k
+#: filaments): 2.7k filaments were +5 % / +37 % off (the return current under the forward path is not resolved
+#: with ~1 mm cells), 7k filaments +2 % / +3 %, 9.7k +2 % / +2 %.
+LOOP_PROFILES = {"smoke": {"max_filaments": 7000, "levels": 2}, "full": {"max_filaments": 12000, "levels": 2}}
 ACCURACY_NOTE = ("Tier-1 PCB loop-L accuracy: about 1-2 % at DC and about 3-5 % at 1 MHz until benchmark V5b is "
                  "run against COMSOL/Maxwell; on boards the cell grid follows the copper as a staircase, so the "
                  "Richardson error estimate below adds to that.")
@@ -472,13 +475,13 @@ ACCURACY_NOTE = ("Tier-1 PCB loop-L accuracy: about 1-2 % at DC and about 3-5 % 
 
 def analyse_loop(board, loop: HotLoop, freqs: Sequence[float] = (0.0, 1e6), *, profile: str = "smoke",
                  map_height: float | None = 1e-3, map_n: int = 41, maps_dir=None,
-                 max_filaments: int | None = None) -> dict:
+                 max_filaments: int | None = None, map_frequency: float | None = None) -> dict:
     """Loop L(f), R(f), current distribution and |H| map of a board hot loop (tier-1 PEEC).
 
     Two grid levels (filament budgets 0.45 x and 1 x the profile's) give a Richardson/mesh-change estimate.
     Returns ``{"loop", "freqs_hz", "L_h", "R_ohm", "provenance", "assumptions", "map": {...} | None,
     "model": PeecModel, "result": PeecResult}`` with values of the finest level. The H map (1 A at the port,
-    first non-zero frequency, else DC) is written to ``maps_dir/<loop>_H.csv`` at ``map_height`` above the top
+    ``map_frequency`` (the closest listed frequency), default the first non-zero frequency, else DC) is written to ``maps_dir/<loop>_H.csv`` at ``map_height`` above the top
     copper surface.
     """
     import time as _time
@@ -492,7 +495,7 @@ def analyse_loop(board, loop: HotLoop, freqs: Sequence[float] = (0.0, 1e6), *, p
     prof = LOOP_PROFILES.get(profile, LOOP_PROFILES["smoke"])
     nmax = max_filaments or prof["max_filaments"]
     t0 = _time.perf_counter()
-    budgets = [int(nmax * 0.45), nmax] if prof["levels"] >= 2 else [nmax]
+    budgets = [int(nmax * 0.7), nmax] if prof["levels"] >= 2 else [nmax]
     sols, models, infos, assumptions = [], [], [], []
     for b in budgets:
         m, info, assumptions = loop_from_board(board, loop, max_filaments=b)
@@ -532,7 +535,10 @@ def analyse_loop(board, loop: HotLoop, freqs: Sequence[float] = (0.0, 1e6), *, p
         z = zt + map_height
         x0, y0, x1, y1 = info.window
         pts = bs.grid((x0, x1), (y0, y1), z, (map_n, map_n))
-        fi = next((k for k, f in enumerate(freqs) if f > 0), 0)
+        if map_frequency is not None:       # the listed frequency closest to the requested one
+            fi = int(np.argmin([abs(f - map_frequency) for f in freqs]))
+        else:
+            fi = next((k for k, f in enumerate(freqs) if f > 0), 0)
         H = res.field(pts, fi)
         mag = np.linalg.norm(np.abs(H), axis=1) if np.iscomplexobj(H) else np.linalg.norm(H, axis=1)
         ipk = int(np.argmax(mag))
