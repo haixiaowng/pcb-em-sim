@@ -40,7 +40,7 @@ a:hover { text-decoration: underline; }
 .btn.primary { background: var(--accent2); border-color: var(--accent2); color: #fff; }
 .btn.danger { border-color: #7a3434; color: #ff9b9b; }
 .btn.ghost { background: none; }
-select, input[type=search], input[type=text], input[type=number] { background: var(--bg); color: var(--text);
+select, input:not([type]), input[type=search], input[type=text], input[type=number] { background: var(--bg); color: var(--text);
   border: 1px solid var(--line2); border-radius: 4px; padding: 4px 6px; font: inherit; }
 select:focus, input:focus { outline: 1px solid var(--accent); }
 .kbd { display: inline-block; font-family: var(--mono); font-size: 10.5px; padding: 0 4px; border: 1px solid var(--line2);
@@ -84,7 +84,8 @@ table.grid td.num, table.grid th.num { text-align: right; font-family: var(--mon
 table.grid tr.click { cursor: pointer; }
 table.grid tr.click:hover td { background: rgba(77,163,255,.07); }
 table.grid tr.sel td { background: rgba(77,163,255,.14); }
-table.grid input { width: 88px; padding: 2px 4px; font-family: var(--mono); font-size: 12px; text-align: right; }
+table.grid input[type=checkbox] { width: auto; }
+table.grid input:not([type=checkbox]) { width: 88px; padding: 2px 4px; font-family: var(--mono); font-size: 12px; text-align: right; }
 table.grid input.edited { border-color: var(--accent); }
 td.flag-default, .flag-default { background: rgba(255,169,77,.13); color: #ffcf99; }
 .flag-default { padding: 0 4px; border-radius: 3px; }
@@ -235,3 +236,10 @@ table.runs td.err { white-space: normal; max-width: 360px; color: #ffb3b3; font-
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line2);
   border-radius: 6px; padding: 8px 14px; z-index: 60; box-shadow: 0 4px 18px rgba(0,0,0,.5); max-width: 70vw; }
 .toast.err { border-color: #7a3434; color: #ffb3b3; }
+
+.ver-wrap { max-height: calc(100vh - 230px); }
+td.refsrc { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.stc { white-space: nowrap; }
+.cellrow { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.cellrow .src { min-width: 44px; text-align: left; }
+table.grid td.ovr input { width: 110px; text-align: left; }

@@ -389,7 +389,17 @@ def write_overrides_yaml(path: Path, rows: list[dict]) -> int:
         status = r.get("status")
         if status not in ("confirmed", "overridden"):
             continue
-        e = {"part": r["part"], "parameter": r["parameter"], "value": float(r["value"]), "unit": r.get("unit") or "",
+        val = r["value"]
+        if isinstance(val, str):
+            try:
+                val = float(val)
+            except ValueError:
+                val = val.strip()            # "650 kHz": parsed with its unit by datasheets.overrides
+                if not val:
+                    raise ValueError(f"{r['part']} {r['parameter']}: empty override value")
+        else:
+            val = float(val)
+        e = {"part": r["part"], "parameter": r["parameter"], "value": val, "unit": r.get("unit") or "",
              "status": status}
         if r.get("file"):
             e = {"file": r["file"], **e}

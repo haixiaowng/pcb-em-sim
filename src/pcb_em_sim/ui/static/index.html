@@ -52,12 +52,6 @@
       </div>
     </div>
     <div class="col">
-      <div class="card" id="datasheet-card" hidden>
-        <h2>Datasheet values <span class="muted small">confirm or override → datasheet_overrides.yaml · links open the PDF at the page</span></h2>
-        <div class="table-wrap tall"><table id="datasheet-table" data-testid="datasheet-table" class="grid"></table></div>
-        <div id="ds-defaults"></div>
-        <div class="row-actions"><button class="btn" id="overrides-save" disabled>Save overrides</button><span id="overrides-msg" class="muted small"></span></div>
-      </div>
       <div class="card" id="config-card">
         <h2>2 · Configure &amp; run</h2>
         <div class="config-grid">
@@ -89,6 +83,12 @@
         <div id="step-progress-list" class="steps"></div>
         <div class="label">Log</div>
         <pre id="run-log" class="log"></pre>
+      </div>
+      <div class="card" id="datasheet-card" hidden>
+        <h2>Datasheet values <span class="muted small">confirm or override → datasheet_overrides.yaml · links open the PDF at the page</span></h2>
+        <div class="table-wrap tall"><table id="datasheet-table" data-testid="datasheet-table" class="grid"></table></div>
+        <div id="ds-defaults"></div>
+        <div class="row-actions"><button class="btn" id="overrides-save" disabled>Save overrides</button><span id="overrides-msg" class="muted small"></span></div>
       </div>
     </div>
   </div>
@@ -185,7 +185,7 @@
           <span id="bench-msg" class="muted small"></span>
         </div>
         <pre id="bench-log" class="log short" hidden></pre>
-        <div class="table-wrap"><table id="verification-table" data-testid="verification-table" class="grid ver-table"></table></div>
+        <div class="table-wrap ver-wrap"><table id="verification-table" data-testid="verification-table" class="grid ver-table"></table></div>
       </div>
     </div>
     <div class="col narrow">

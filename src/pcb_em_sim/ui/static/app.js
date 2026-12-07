@@ -453,8 +453,8 @@ function renderStackup(s) {
     const cell = (key, field, val, scale, unit, editable) => {
       if (val === null || val === undefined) return `<td class="num muted">—</td>`;
       const shown = sig(val * scale, 4);
-      const srcTag = `<div class="src ${src[key] || L.source}">${esc(src[key] || L.source)}${flagged.has(field) && src[key] !== "default" ? " · CAD default" : ""}</div>`;
-      return `<td class="num ${flag(key, field)}">${editable ? `<input data-layer="${esc(L.name)}" data-key="${key}" data-scale="${scale}" value="${shown}" title="${unit}">` : shown}${srcTag}</td>`;
+      const srcTag = `<span class="src ${src[key] || L.source}" title="value source">${esc(flagged.has(field) && src[key] !== "default" ? "CAD default" : (src[key] || L.source))}</span>`;
+      return `<td class="num ${flag(key, field)}"><div class="cellrow">${editable ? `<input data-layer="${esc(L.name)}" data-key="${key}" data-scale="${scale}" value="${shown}" title="${unit}">` : shown}${srcTag}</div></td>`;
     };
     const isCu = L.type === "copper", isDi = L.type === "dielectric";
     return `<tr><td>${esc(L.name)}</td><td>${esc(L.type)}${L.subtype ? ` <span class="muted">${esc(L.subtype)}</span>` : ""}</td>
@@ -495,11 +495,12 @@ function renderDatasheets(ds, pdfBase, editable = true) {
     const low = v.confidence < thr || v.status === "needs_review";
     const link = v.page ? `<a href="${pdfBase}${encodeURIComponent(v.file)}#page=${v.page}" target="_blank" title="${esc(v.text || "")}">${esc(v.file)} p.${v.page}</a>` : `<span class="muted">${esc(v.method)}</span>`;
     return `<tr data-i="${i}" class="${low ? "" : ""}"><td>${esc(v.part)}</td><td class="mono">${esc(v.parameter)}</td>
-      <td class="num">${editable ? `<input data-i="${i}" value="${sig(v.value, 4)}" title="SI value in ${esc(v.unit)}">` : sig(v.value, 4)}</td><td>${esc(prettyUnit(v.unit))}</td>
+      <td class="num" title="${esc(String(v.value))} ${esc(v.unit)} (SI)">${esc(fmt(v.value, v.unit, 4))}</td>
+      ${editable ? `<td class="ovr"><input data-i="${i}" placeholder="override, e.g. ${esc(fmt(v.value, v.unit, 3))}" title="type a value with its unit (e.g. 650 kHz, 12 ns) or an SI number"></td>` : ""}
       <td class="num ${low ? "flag-default" : ""}">${sig(v.confidence, 2)}</td><td class="${v.status === "needs_review" ? "flag-default" : ""}">${esc(v.status)}${v.original_value !== null && v.original_value !== undefined ? ` <span class="muted">(was ${sig(v.original_value, 4)})</span>` : ""}</td>
       <td>${link}</td><td>${editable ? `<label class="small"><input type="checkbox" data-c="${i}" ${v.status === "confirmed" ? "checked" : ""}> confirm</label>` : ""}</td></tr>`;
   });
-  $("#datasheet-table").innerHTML = `<thead><tr><th>part</th><th>parameter</th><th class="num">value (SI)</th><th>unit</th><th class="num">conf.</th><th>status</th><th>source</th><th></th></tr></thead><tbody>${rows.join("")}</tbody>`;
+  $("#datasheet-table").innerHTML = `<thead><tr><th>part</th><th>parameter</th><th class="num">value</th>${editable ? "<th>override</th>" : ""}<th class="num">conf.</th><th>status</th><th>source</th><th></th></tr></thead><tbody>${rows.join("")}</tbody>`;
   const defs = ds.defaults || [];
   $("#ds-defaults").innerHTML = defs.length ? `<div class="label">Assumed (no datasheet value)</div><ul class="assum">${defs.map((x) => `<li><span class="flag-default">${esc(x.part || "")} ${esc(x.ref || "")} ${esc(x.parameter)} = ${esc(fmt(x.value, x.unit))}</span> ${esc(x.reason || "")}</li>`).join("")}</ul>` : "";
   if (!editable) { $("#overrides-save").hidden = true; return; }
@@ -512,9 +513,8 @@ $("#overrides-save").addEventListener("click", async () => {
   const rows = [];
   S.dsRows.forEach((v, i) => {
     const inp = $(`#datasheet-table input[data-i="${i}"]`), cb = $(`#datasheet-table input[data-c="${i}"]`);
-    const val = parseFloat(inp.value);
-    const changed = inp.classList.contains("edited") && Number.isFinite(val) && Math.abs(val - v.value) > 1e-9 * Math.abs(v.value || 1);
-    if (changed) rows.push({ ...v, value: val, status: "overridden" });
+    const raw = inp.value.trim();
+    if (raw) rows.push({ ...v, value: raw, status: "overridden" });
     else if (cb.checked) rows.push({ ...v, status: "confirmed" });
   });
   try {
@@ -618,7 +618,7 @@ function watchRun(id, steps = [], status = "queued") {
 function renderSteps(steps) {
   const icon = { pending: "○", running: "◐", done: "✓", failed: "✗", cancelled: "■", skipped: "–", "not run": "·" };
   $("#step-progress-list").innerHTML = steps.map((s) => `<div class="step ${esc(s.status.replace(" ", "-"))}" data-testid="step-progress" data-step="${esc(s.name)}" data-status="${esc(s.status)}">
-    <span class="st-icon">${icon[s.status] || "?"}</span><span>${esc(s.name)}</span><span class="st-time">${s.status === "pending" ? "" : sig(s.elapsed_s || 0, 3) + " s"}</span><span class="st-msg" title="${esc(s.message || "")}">${esc(s.status === "running" ? "running…" : s.message || "")}</span></div>`).join("");
+    <span class="st-icon">${icon[s.status] || "?"}</span><span>${esc(s.name)}</span><span class="st-time">${s.status === "pending" || !s.started ? "" : (s.elapsed_s || 0).toFixed(s.elapsed_s >= 10 ? 1 : 2) + " s"}</span><span class="st-msg" title="${esc(s.message || "")}">${esc(s.status === "running" ? "running…" : s.message || "")}</span></div>`).join("");
 }
 
 // ------------------------------------------------------------------------------------------------ open a run
@@ -957,7 +957,7 @@ async function loadVerification() {
     return `<tr title="${esc(r.provenance?.method || "")} · ${esc(r.provenance?.solver || "")}"><td class="mono">${esc(r.benchmark)}</td><td class="mono">${esc(r.quantity)}</td>
       <td class="num">${esc(sig(r.tool_value, 5))}</td><td class="num">${r.reference_value === null || r.reference_value === undefined ? "—" : esc(sig(r.reference_value, 5))}</td><td>${esc(prettyUnit(r.unit || ""))}</td>
       <td class="num">${r.error_pct === null || r.error_pct === undefined ? "—" : (r.error_pct >= 0 ? "+" : "") + sig(r.error_pct, 2)}</td><td class="num">${esc(sig(r.tolerance_pct, 2))}${r.tolerance_source === "tool" ? "†" : ""}</td>
-      <td>${st}</td><td class="num">${r.peak_location_error_mm === null || r.peak_location_error_mm === undefined ? "" : sig(r.peak_location_error_mm, 2)}</td><td class="small muted">${esc(r.reference_source || "")}</td></tr>`;
+      <td class="stc">${st}</td><td class="num">${r.peak_location_error_mm === null || r.peak_location_error_mm === undefined ? "" : sig(r.peak_location_error_mm, 2)}</td><td class="small muted refsrc" title="${esc(r.reference_source || "")}">${esc(r.reference_source || "")}</td></tr>`;
   });
   $("#verification-table").innerHTML = `<thead><tr><th>case</th><th>quantity</th><th class="num">tool</th><th class="num">reference</th><th>unit</th><th class="num">error %</th><th class="num">tol. %</th><th>status</th><th class="num">peak loc. (mm)</th><th>reference source</th></tr></thead><tbody>${rows.join("")}</tbody>`;
   const ids = [...new Set(d.rows.map((r) => r.benchmark))];

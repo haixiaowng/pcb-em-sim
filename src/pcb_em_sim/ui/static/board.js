@@ -115,7 +115,8 @@ export class BoardView {
     this.layers = header.layers.map((L, i) => {
       let col;
       if (i === 0) col = LAYER_COLORS.top; else if (i === n - 1 && n > 1) col = LAYER_COLORS.bottom; else col = INNER_COLORS[inner++ % INNER_COLORS.length];
-      return { ...L, visible: true, opacity: 0.78, color: col };
+      const outer = i === 0 || i === n - 1;
+      return { ...L, visible: true, opacity: outer ? 0.8 : 0.42, color: col };
     });
     this.netIndex = new Map(header.nets.map((nm, i) => [nm, i]));
     this.highlight = new Set();
