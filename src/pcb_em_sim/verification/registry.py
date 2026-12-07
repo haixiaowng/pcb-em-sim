@@ -80,9 +80,11 @@ def select(only: str | None) -> tuple[list[Case], list[str]]:
 # ---------------------------------------------------------------------------------------------
 def exact_row(case_id: str, quantity: str, value: float, unit: str, prov: dict, *,
               location: list[float] | None = None, map_file: str | None = None,
-              ref_quantity: str | None = None) -> dict:
+              ref_quantity: str | None = None, mirror_xy: bool = False) -> dict:
     """A row compared against the pinned reference: PASS/FAIL within the pinned tolerance (``ref_quantity``:
-    compare against another quantity's pinned value, e.g. V5a ``L_dc_tier2`` against ``L_dc``)."""
+    compare against another quantity's pinned value, e.g. V5a ``L_dc_tier2`` against ``L_dc``). ``mirror_xy``: the
+    geometry is symmetric about x = 0 and y = 0, so the mirror images of the pinned peak location are equally valid
+    (a map of a centred loop has two or four equal peaks; which grid point wins the tie is rounding)."""
     ref = reference(case_id, ref_quantity or quantity)
     if ref is None:
         raise KeyError(f"no pinned reference for {case_id} {quantity}")
@@ -97,6 +99,8 @@ def exact_row(case_id: str, quantity: str, value: float, unit: str, prov: dict, 
         cands = ref["peak_location_m"]
         if isinstance(cands[0], (int, float)):
             cands = [cands]
+        if mirror_xy:
+            cands = [[sx * c[0], sy * c[1]] for c in cands for sx in (1, -1) for sy in (1, -1)]
         d = min(math.dist(location[:2], c[:2]) for c in cands)
         row["peak_location_error_mm"] = d * 1e3
         lt = max(ref.get("location_tolerance_m", 1e-4), 2 * (prov.get("h_peak_m") or 0.0))

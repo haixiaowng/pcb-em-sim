@@ -396,7 +396,7 @@ def _run_v8b(profile: str, maps_dir: Path | None = None) -> list[dict]:
     rows.append(exact_row("V8b", "H_center", float(np.linalg.norm(Hc)), "A/m", p1, location=[0.0, 0.0, z]))
     p2 = _peec_prov(meth + "; peak of |H| over the map grid", res, conv, "V8b", 0.0, rt, h_peak_m=h_grid / 2, **base)
     rows.append(exact_row("V8b", "H_peak", float(mag[ipk]), "A/m", p2, location=[float(v) for v in pts[ipk]],
-                          map_file=map_file))
+                          map_file=map_file, mirror_xy=True))
     p3 = _peec_prov(meth + "; relative L2 of the H map vs exact filament Biot-Savart", res, conv, "V8b", 0.0, rt, **base)
     row = exact_row("V8b", "map_L2", l2, "1", p3, map_file=map_file)
     row["error_pct"] = 100 * l2
