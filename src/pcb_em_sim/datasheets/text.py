@@ -12,7 +12,7 @@ import re
 
 from .candidates import BASE_CONFIDENCE, Candidate
 from .layout import Block, PageLayout
-from .units import QUANTITY_RE, to_si
+from .units import QUANTITY_RE, num_float, to_si
 from .vocab import EXAMPLE_SECTIONS, EXCLUDED_SECTIONS, SPEC_BY_NAME, SPECS, ParamSpec
 
 _RANGE_SEP = re.compile(r"^\s*(?:to|–|—|-|…|\.\.\.?)\s*$", re.I)
@@ -72,14 +72,14 @@ def block_candidates(page: PageLayout, block: Block, section: str | None, base: 
     for i, q in enumerate(qs):
         if i in used:
             continue
-        conv = to_si(float(q.group("num").replace("−", "-").replace("–", "-")), q.group("unit"))
+        conv = to_si(num_float(q.group("num")), q.group("unit"))
         if conv is None:
             continue
         val, dim = conv
         # range "A to B" (second quantity right after a separator)
         rng = None
         if i + 1 < len(qs) and _RANGE_SEP.match(text[q.end():qs[i + 1].start()]):
-            c2 = to_si(float(qs[i + 1].group("num").replace("−", "-").replace("–", "-")),
+            c2 = to_si(num_float(qs[i + 1].group("num")),
                        qs[i + 1].group("unit"))
             if c2 and c2[1] == dim:
                 rng = (qs[i + 1], c2[0])

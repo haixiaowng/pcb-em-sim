@@ -57,6 +57,7 @@ def _code_hash() -> str:
     global _CODE_HASH
     if _CODE_HASH is None:
         h = hashlib.sha256(__version__.encode())
+        h.update(json.dumps(_versions(), sort_keys=True).encode())  # pdfplumber / pdfminer upgrades invalidate
         for f in sorted(Path(__file__).parent.glob("*.py")):
             h.update(f.read_bytes())
         _CODE_HASH = h.hexdigest()[:16]

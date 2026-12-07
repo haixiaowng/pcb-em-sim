@@ -511,3 +511,56 @@ def test_defaults_are_written_and_replaceable(tmp_path):
     assert user[("TX4138", "f_sw")]["value"] == pytest.approx(1.2e6) and user[("TX4138", "f_sw")]["file"] is None
     assert user[("LMR16006", "t_rise")]["value"] == pytest.approx(6e-9)
     assert not any(a.get("part") == "TX4138" and a.get("parameter") == "f_sw" for a in doc2["assumptions"])
+
+
+# ---------------------------------------------------------------------------------------------------------
+# regressions from the independent review
+# ---------------------------------------------------------------------------------------------------------
+def test_llm_number_check_respects_units():
+    from pcb_em_sim.datasheets.llm import _number_in_text
+    assert _number_in_text(700, "kHz", "fSW Switching frequency LMR16006X 595 700 805 kHz")
+    assert not _number_in_text(700, "MHz", "fSW Switching frequency LMR16006X 595 700 805 kHz")
+    assert not _number_in_text(4.5, "MHz", "VIN Input voltage 4.5 V")
+    assert _number_in_text(0.7, "MHz", "fixed at 0.7 MHz (X version)")
+    assert not _number_in_text(200, "mA", "peak current 1,200 mA")
+    assert _number_in_text(1200, "mA", "peak current 1,200 mA")
+
+
+def test_dash_minus_and_thousands():
+    assert parse_number("1,200") == 1200 and parse_number("0,5") == 0.5
+    cs = block_candidates(SimpleNamespace(number=1), _block("• Input voltage range —0.3 V to 6 V"), None, None, set())
+    assert {c.parameter: c.value for c in cs} == {"v_in_min": -0.3, "v_in_max": 6.0}
+    cs = block_candidates(SimpleNamespace(number=1), _block("• Output current up to 1,200 mA"), None, None, set())
+    assert [c.value for c in cs] == [pytest.approx(1.2)]
+
+
+def test_override_unit_checks(tmp_path):
+    p = tmp_path / "o.yaml"
+    p.write_text("overrides:\n  - {file: a.pdf, parameter: f_sw, value: \"5 V\", status: overridden}\n")
+    with pytest.raises(InputFileError, match="is in V, but this parameter is in Hz"):
+        read_overrides(p)
+    p.write_text("overrides:\n  - {file: a.pdf, parameter: v_fb, value: 0.8, unit: Hz, status: overridden}\n")
+    with pytest.raises(InputFileError, match="v_fb is in V"):
+        read_overrides(p)
+    p.write_text("overrides:\n  - {file: a.pdf, parameter: v_in_min, value: \"–0.3 V\", status: overridden}\n")
+    assert read_overrides(p)[0]["value"] == pytest.approx(-0.3) and read_overrides(p)[0]["unit"] == "V"
+
+
+def test_overrides_mixed_file_and_part_only_entries_and_odd_text(tmp_path):
+    vals = [_sel(status="overridden") | {"original_value": 1.0, "text": "bad \x0c text \x01 with \"quotes\"\nand lines"},
+            {**_sel(status="overridden"), "file": None, "part": "TX4138", "parameter": "f_sw", "method": "user",
+             "page": None, "notes": ["note \x02 with control"]}]
+    p = tmp_path / "o.yaml"
+    write_overrides(p, vals, 0.8)
+    got = read_overrides(p)  # parses (no control characters leak into the YAML)
+    assert {(o["file"], o["part"]) for o in got} == {("lmr16006.pdf", "LMR16006X"), (None, "TX4138")}
+
+
+def test_no_board_variant_selection_with_generic_tagged_value():
+    info = PartInfo(family=["LMR16006"], names={"LMR16006", "LMR16006X", "LMR16006Y"}, device_names={"LMR16006"},
+                    primary="LMR16006", generic="LMR16006")
+    mk = lambda k, v, tags: Candidate("f_sw", v, "Hz", 5, (0, 0, 1, 1), "fSW", "table", 0.9, tags=tags, key=k)
+    cands = [mk(0, 700e3, ("LMR16006",)), mk(1, 700e3, ("LMR16006X",)), mk(2, 2.1e6, ("LMR16006Y",))]
+    vals = select(SimpleNamespace(info=info, candidates=cands, name="lmr16006.pdf"))
+    sel = {v["part"]: v["value"] for v in vals if v["role"] == "selected"}
+    assert sel.get("LMR16006X") == pytest.approx(700e3) and sel.get("LMR16006Y") == pytest.approx(2.1e6)

@@ -13,19 +13,21 @@ value) or ``overridden`` (with a new ``value``). Entries with any other status a
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
 
 from ..errors import InputFileError
-from .units import QUANTITY_RE, fmt_si, to_si
+from .units import QUANTITY_RE, fmt_si, num_float, to_si
 from .vocab import CANONICAL
 
 APPLY_STATUSES = ("confirmed", "overridden")
 _UNITS = {"Hz", "s", "A", "V"}
 
 
-def _parse_value(v: Any, unit: str | None, where: str, path: Path) -> float:
+def _parse_value(v: Any, unit: str, where: str, path: Path) -> float:
+    """Value of an override in SI units; a string with a unit must have the parameter's dimension (``unit``)."""
     if isinstance(v, bool) or v is None:
         raise InputFileError(path, f"{where}: 'value' must be a number (SI units) or a string like '700 kHz'")
     if isinstance(v, (int, float)):
@@ -35,13 +37,25 @@ def _parse_value(v: Any, unit: str | None, where: str, path: Path) -> float:
         return float(s)
     except ValueError:
         pass
-    m = QUANTITY_RE.search(s)
+    m = QUANTITY_RE.fullmatch(s) or QUANTITY_RE.search(s)
     if m:
-        conv = to_si(float(m.group("num").replace("\u2212", "-")), m.group("unit"))
-        if conv and (unit is None or conv[1] == unit):
+        try:
+            conv = to_si(num_float(m.group("num")), m.group("unit"))
+        except ValueError:
+            conv = None
+        if conv and conv[1] != unit:
+            raise InputFileError(path, f"{where}: value {v!r} is in {conv[1]}, but this parameter is in {unit}")
+        if conv:
             return conv[0]
     raise InputFileError(path, f"{where}: cannot read value {v!r}",
                          "write a number in SI units (700e3) or a quantity with a unit ('700 kHz')")
+
+
+def param_unit(parameter: str) -> str:
+    """SI unit of a canonical parameter (``f_sw`` -> ``Hz``, ``v_in_min`` -> ``V``)."""
+    from .vocab import SPEC_BY_NAME
+    base = parameter[:-4] if parameter.endswith(("_min", "_max")) and parameter[:-4] in SPEC_BY_NAME else parameter
+    return SPEC_BY_NAME[base].dim
 
 
 def read_overrides(path: str | Path) -> list[dict]:
@@ -76,12 +90,16 @@ def read_overrides(path: str | Path) -> list[dict]:
             raise InputFileError(path, f"{where}: unknown parameter {e['parameter']!r}",
                                  "use one of " + ", ".join(CANONICAL))
         unit = e.get("unit")
+        expected = param_unit(e["parameter"])
         if unit is not None and unit not in _UNITS:
             raise InputFileError(path, f"{where}: unit {unit!r} is not an SI base unit (Hz, s, A, V)",
                                  "give the value in SI units, e.g. value: 700e3, unit: Hz")
+        if unit is not None and unit != expected:
+            raise InputFileError(path, f"{where}: {e['parameter']} is in {expected}, not {unit}")
+        unit = expected
         if "value" not in e and status == "overridden":
             raise InputFileError(path, f"{where}: status 'overridden' needs a 'value'")
-        val = _parse_value(e["value"], unit, where, path) if "value" in e else None
+        val = _parse_value(e["value"], expected, where, path) if "value" in e else None
         out.append({"file": Path(str(e["file"])).name if e.get("file") else None,
                     "part": str(e.get("part") or "") or None, "ref": e.get("ref"),
                     "parameter": e["parameter"], "value": val, "unit": unit, "status": status,
@@ -164,13 +182,23 @@ def _yaml_scalar(v: Any) -> str:
         return "null"
     if isinstance(v, bool):
         return "true" if v else "false"
-    if isinstance(v, (int, float)):
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
         r = repr(float(v))
         return r if ("e" in r or "." in r) else r + ".0"
     s = str(v)
     if re.fullmatch(r"[A-Za-z0-9_.\-/]+", s) and not re.fullmatch(r"(?i)(yes|no|on|off|true|false|null|~|[-+.\d].*)", s):
         return s
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
+    return json.dumps(s, ensure_ascii=True)  # a valid YAML double-quoted scalar; control characters escaped
+
+
+def _comment(text: str, width: int = 200) -> str:
+    """One YAML comment line: control characters and line breaks removed, long text shortened at a word."""
+    t = re.sub(r"[\x00-\x1f\x7f]+", " ", str(text)).strip()
+    if len(t) > width:
+        t = t[:width].rsplit(" ", 1)[0] + " ..."
+    return f"  # {t}"
 
 
 def write_overrides(path: str | Path, values: list[dict], threshold: float, defaults: list[dict] | None = None) -> int:
@@ -183,7 +211,8 @@ def write_overrides(path: str | Path, values: list[dict], threshold: float, defa
     lines = [_HEADER.format(threshold=threshold), "overrides:"]
     n_review = 0
     entries = [v for v in values if v.get("role") == "selected" and v["status"] in ("needs_review", "confirmed", "overridden")]
-    entries.sort(key=lambda v: (v["status"] != "needs_review", v["file"], v["part"], CANONICAL.index(v["parameter"])))
+    entries.sort(key=lambda v: (v["status"] != "needs_review", v["file"] or "", v["part"] or "",
+                                CANONICAL.index(v["parameter"])))
     for v in entries:
         if v["status"] == "needs_review":
             n_review += 1
@@ -196,8 +225,8 @@ def write_overrides(path: str | Path, values: list[dict], threshold: float, defa
         if v.get("override_note"):
             d["note"] = v["override_note"]
         human = fmt_si(v["value"], v["unit"]) if isinstance(v["value"], (int, float)) else str(v["value"])
-        lines.append(f"  # {v['file']} p.{v.get('page')}: {v['part']} {v['parameter']} = {human}"
-                     + (f"  (notes: {'; '.join(v.get('notes') or [])})" if v.get("notes") else ""))
+        lines.append(_comment(f"{v['file']} p.{v.get('page')}: {v['part']} {v['parameter']} = {human}"
+                              + (f"  (notes: {'; '.join(v.get('notes') or [])})" if v.get("notes") else "")))
         body = ", ".join(f"{k}: {_yaml_scalar(x)}" for k, x in {**d, **ctx}.items() if x is not None)
         lines.append(f"  - {{{body}}}")
     if defaults:
@@ -205,7 +234,7 @@ def write_overrides(path: str | Path, values: list[dict], threshold: float, defa
         for d in defaults:
             e = {"file": d.get("file"), "part": d["part"], "ref": d.get("ref"), "parameter": d["parameter"],
                  "value": d["value"], "unit": d["unit"], "status": "default"}
-            lines.append(f"  # {d['reason'][:150]}")
+            lines.append(_comment(d["reason"]))
             lines.append("  - {" + ", ".join(f"{k}: {_yaml_scalar(x)}" for k, x in e.items() if x is not None) + "}")
     if not entries and not defaults:
         lines[-1] = "overrides: []"

@@ -289,9 +289,13 @@ def select(res: FileResult, threshold: float = DEFAULT_THRESHOLD) -> list[dict]:
 
     for target in targets:
         for param in CANONICAL:
-            pool = [c for c in cands if c.parameter == param and applies(c, target)]
             if target != info.primary:
-                pool = [c for c in pool if c.tags]  # other variants: only their own tagged values
+                # another variant (no board): only values written for that variant
+                pool = [c for c in cands if c.parameter == param and c.tags
+                        and any(t != info.generic and info.applies(t, target) for t in c.tags)]
+            else:
+                pool = [c for c in cands if c.parameter == param and applies(c, target)]
+            pool = [c for c in pool if c.key not in selected]  # one candidate is selected for one target only
             if not pool:
                 continue
             clusters: list[list[Candidate]] = []

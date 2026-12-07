@@ -27,7 +27,7 @@ from typing import Any
 from .candidates import BASE_CONFIDENCE, Candidate
 from .layout import PageLayout, union_bbox
 from .parts import part_token
-from .units import QUANTITY_RE, parse_unit, same_value
+from .units import QUANTITY_RE, num_float, parse_unit, same_value
 from .vocab import CANONICAL
 
 #: Latest Claude model at build time; override with PCBEM_LLM_MODEL.
@@ -103,18 +103,33 @@ def locate(cited: str, page: PageLayout):
 
 
 def _number_in_text(value: float, unit: str, text: str) -> bool:
-    """True when the cited text states ``value`` (same SI value with a unit, or the bare number)."""
+    """True when the cited text prints ``value`` in ``unit``'s dimension.
+
+    A quantity with a unit must agree in SI value and dimension. A bare number (a table cell such as
+    "595 700 805 kHz") counts only when the proposed unit itself is printed in the citation and no quantity of
+    another dimension is: "700" with "MHz" in a kHz row, or "4.5" from a voltage row, is rejected."""
     pu = parse_unit(unit)
+    if pu is None:
+        return False
+    spans = []
+    other_dim = False
     for m in QUANTITY_RE.finditer(text):
+        spans.append((m.start(), m.end()))
         conv = parse_unit(m.group("unit"))
         try:
-            num = float(m.group("num").replace("−", "-"))
+            num = num_float(m.group("num"))
         except ValueError:
             continue
-        if conv and pu and conv[1] == pu[1] and same_value(num * conv[0], value * pu[0], 1e-6):
+        if conv and conv[1] == pu[1] and same_value(num * conv[0], value * pu[0], 1e-6):
             return True
-    for tok in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", text):
-        if same_value(float(tok), value, 1e-9):
+        if conv and (conv[1] != pu[1] or conv[0] != pu[0]):
+            other_dim = True
+    if other_dim or not re.search(r"(?<![A-Za-zµμ])" + re.escape(unit) + r"(?![A-Za-z])", text):
+        return False
+    for m in re.finditer(r"(?<![\w.,])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\w.])", text):
+        if any(a <= m.start() < b for a, b in spans):
+            continue
+        if same_value(num_float(m.group(0)), value, 1e-9):
             return True
     return False
 
@@ -156,14 +171,17 @@ def parse_response(resp: Any) -> list[dict]:
         text = _get(block, "text", "") or ""
         cits = list(_get(block, "citations", None) or [])
         pieces = text.split("\n")
-        target = len(lines) - 1  # whitespace-only block: cite the current line
+        targets: list[int] = []
         for k, piece in enumerate(pieces):
             if k > 0:
                 lines.append({"text": "", "citations": []})
             lines[-1]["text"] += piece
             if piece.strip():
-                target = len(lines) - 1
-        lines[target]["citations"].extend(cits)
+                targets.append(len(lines) - 1)
+        # a block spanning several lines cites all of them; each proposal must still find its own number (in its
+        # own unit) in the cited text, so one line's citation cannot vouch for another line's number
+        for t in targets or [len(lines) - 1]:
+            lines[t]["citations"].extend(cits)
     out = []
     for i, L in enumerate(lines):
         m = _PROPOSAL.search(L["text"])

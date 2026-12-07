@@ -17,7 +17,16 @@ BASE_UNITS = {"Hz": "Hz", "s": "s", "A": "A", "V": "V"}
 
 _UNIT_RE = re.compile(r"^(?P<prefix>[kKMGmµμunp]?)(?P<base>Hz|V|A|s)$")
 _MINUS = "−–—‒"  # − – — ‒
-NUMBER_RE = re.compile(r"^[" + _MINUS + r"+\-]?\d+(?:[.,]\d+)?(?:\(\d\))?%?$")
+NUMBER_RE = re.compile(r"^[" + _MINUS + r"+\-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:[.,]\d+)?(?:\(\d\))?%?$")
+_THOUSANDS = re.compile(r"^[" + _MINUS + r"+\-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
+
+
+def num_float(s: str) -> float:
+    """``float()`` for a matched number: any Unicode minus/dash, thousands separators ("1,200") removed."""
+    t = s.strip()
+    for ch in _MINUS:
+        t = t.replace(ch, "-")
+    return float(t.replace(",", ""))
 _NUM_CORE = re.compile(r"[" + _MINUS + r"+\-]?\d+(?:\.\d+)?")
 
 
@@ -44,6 +53,8 @@ def parse_number(token: str) -> float | None:
     if not t or t.endswith("%") or not NUMBER_RE.match(t):
         return None
     t = re.sub(r"\(\d\)$", "", t)
+    if _THOUSANDS.match(t):
+        t = t.replace(",", "")  # "1,200" is twelve hundred, not 1.2
     for ch in _MINUS:
         t = t.replace(ch, "-")
     t = t.replace(",", ".")
@@ -79,4 +90,4 @@ def same_value(a: float, b: float, rel: float = 0.02) -> bool:
 
 #: Regex fragment for a quantity in running text: number, optional hyphen ("15-ns"), unit.
 QUANTITY_RE = re.compile(
-    r"(?<![\w.])(?P<num>[" + _MINUS + r"\-]?\d+(?:\.\d+)?)\s?-?\s?(?P<unit>[kKMGmµμunp]?(?:Hz|V|A|s))(?![A-Za-z0-9])")
+    r"(?<![\w.])(?P<num>[" + _MINUS + r"\-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s?-?\s?(?P<unit>[kKMGmµμunp]?(?:Hz|V|A|s))(?![A-Za-z0-9])")
