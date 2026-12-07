@@ -286,7 +286,25 @@ def _run_v5b(profile: str, maps_dir: Path | None = None) -> list[dict]:
             grid={"h_min_m": g["h_min"], "h_max_m": g["h_max"], "nx": g["nx"], "ny": g["ny"]},
             levels_R_ohm=[float(R[k]) for R in Rs])
         rows.append(self_ref_row("V5b", q, float(Ls[-1][k]), "H", prov))
+    rows.append(_run_v5b_tier2(profile, float(Ls[-1][0])))
     return rows
+
+
+def _run_v5b_tier2(profile: str, L_tier1: float) -> dict:
+    """V5b with the tier-2 board-region solver (the same code path as ``analyse --refine``), compared with the
+    tier-1 PEEC value of the same loop (cross-tier SELF-REF, 5 %)."""
+    from ..solvers import fem3d_region as FR
+    geom = FR.u_loop_geometry(V5B)
+    out = FR.solve_region(geom, "smoke" if profile == "quick" else "full", map_height=None)
+    prov = dict(out["provenance"])
+    prov.update(entities=[{"benchmark": "V5b"}], quantity_note="tier-2 L_dc of the U-loop over its return plane",
+                cross_checks=list(prov.get("cross_checks", [])) + [
+                    {"method": "tier-1 sheet-grid PEEC (V5b L_dc row, finest grid)", "value": L_tier1,
+                     "diff_pct_tool_vs_this": 100 * (out["L_dc"] - L_tier1) / L_tier1}])
+    row = self_ref_row("V5b", "L_dc_tier2", float(out["L_dc"]), "H", prov, converged=L_tier1, tol=5.0)
+    row["reference_source"] = ("SELF-REF across tiers: the tool's own tier-1 PEEC value of the same loop "
+                               "(not validated against COMSOL/Maxwell)")
+    return row
 
 
 def _run_v8a(profile: str, maps_dir: Path | None = None) -> list[dict]:
@@ -358,8 +376,8 @@ def _run_v8b(profile: str, maps_dir: Path | None = None) -> list[dict]:
 
 register(Case("V5a", "V5", "Rectangular wire loop 20 x 10 mm, r 0.25 mm: L at DC / 1 MHz (PEEC) + DOLFINx",
               "exact", ["L_dc", "L_1MHz", "L_dc_tier2"], _v5a_model, _run_v5a, 4))
-register(Case("V5b", "V5", "PCB U-loop over a 30 x 20 mm return plane: L at DC / 1 MHz (PEEC)", "self-ref",
-              ["L_dc", "L_1MHz"], _v5b_model, _run_v5b, 4))
+register(Case("V5b", "V5", "PCB U-loop over a 30 x 20 mm return plane: L at DC / 1 MHz (PEEC) + DOLFINx region",
+              "self-ref", ["L_dc", "L_1MHz", "L_dc_tier2"], _v5b_model, _run_v5b, 4))
 register(Case("V8a", "V8", "Circular loop R 10 mm: H on the axis at 5 mm", "exact", ["H"], _v8a_model, _run_v8a,
               0.5))
 register(Case("V8b", "V8", "Rectangular loop 20 x 10 mm: H centre, peak and 41 x 41 map at 5 mm", "exact",
