@@ -96,6 +96,8 @@ What it does (run folder layout and JSON fields: `docs/design/interfaces.md` sec
    opens 0.25 mm traces; listed in `refinements_not_run` with the reason), and a tier-2 solve that does not connect
    the loop is rejected instead of reported.
 5. **report.html**: one self-contained file (no external resources) with per-layer |J| / IR-drop maps, |H| maps,
+   per-layer |E| maps of the high-voltage gaps (2D FEM peak per gap, else the tier-0 V/gap screen), a 2D |E|
+   cross-section per clearance solve (copper edges, laminate, plane, equipotentials, the flux-recovered peak),
    findings, suggestions with before/after and sensitivity bars, tables (impedance, differential pairs, IR drop,
    loops with the after-change L, clearance, AC R), assumptions, thresholds, verification status (SELF-REF rows
    labelled converged, not validated), accuracy limits and per-number provenance; A4 print stylesheet (provenance

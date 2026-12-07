@@ -931,13 +931,14 @@ def step_clearance(ctx: Context) -> None:
                                         "voltage_v": g.voltage, "neighbour_voltage_assumed": g.v_b_assumed,
                                         "v_over_gap": scr.value, "E_bound": scr.provenance.get("E_bound_v_per_m"),
                                         "flag": scr.provenance.get("flag"), "location": loc(*g.mid, g.layer),
+                                        "points_m": [list(g.point_a), list(g.point_b)],
                                         "screen_result_id": sid, "E_peak": None, "result_id": None,
                                         "class": str(key)})
     ranked = sorted(classes.values(), key=lambda c: (not c["flag"], -c["V"] / c["gap"]))
     fem = ranked[: P["clearance_fem"]]
     for c in fem:
         kw = dict(voltage=c["V"], gap=c["gap"], t=c["t"], w1=1e-3, h=c["h"], er=c["er"], plane_depth=c["plane"],
-                  mask=c["mask"], scales=P["xs_scales"][-2:], entities=[{"nets": [g.net_a, g.net_b],
+                  mask=c["mask"], scales=P["xs_scales"][-2:], field=True, entities=[{"nets": [g.net_a, g.net_b],
                                                                          "layer": g.layer, "gap_m": g.gap_m,
                                                                          "at_m": list(g.mid)} for g in c["gaps"]])
         ctx.submit(xs_job, dict(kind="clearance", **kw), lambda r, c=c, kw=kw: _clearance_done(ctx, c, kw, r))
@@ -956,6 +957,11 @@ def _clearance_done(ctx: Context, c: dict, kw: dict, r: dict) -> None:
         if row["class"] == str((round(c["V"], 1), c["gap"], c["outer"], round(c["h"] * 1e6), round(c["er"], 2))):
             row["E_peak"] = v["value"]
             row["result_id"] = rid
+    if r.get("field"):
+        try:
+            _xs_e_map(ctx, c, g0, r["field"], rid, v)
+        except Exception as e:  # noqa: BLE001 - the map is an extra, the result stands
+            ctx.run.log(f"clearance {g0.net_a}|{g0.net_b}: cross-section map failed: {type(e).__name__}: {e}")
     ratio = v["value"] / th["value"]
     cand = {"physics": "clearance", "nets": [g0.net_a, g0.net_b], "result_id": rid, "value": v["value"],
             "unit": "V/m", "ratio": ratio, "threshold": th, "voltage_v": c["V"], "v_b_assumed": g0.v_b_assumed, "location": loc(*g0.mid, g0.layer, _gap_bbox(g0)),
@@ -970,7 +976,8 @@ def _clearance_done(ctx: Context, c: dict, kw: dict, r: dict) -> None:
         # widen the gap until E <= 0.9 x threshold (E falls slower than 1/gap at rounded edges): re-simulate
         g2 = c["gap"] * (ratio / 0.9) ** 1.25
         g2 = math.ceil(g2 * 2e4) / 2e4
-        kw2 = dict(kw, gap=g2, entities=kw["entities"] + [{"modification": f"gap {c['gap']} -> {g2} m"}])
+        kw2 = dict(kw, gap=g2, field=False,
+                   entities=kw["entities"] + [{"modification": f"gap {c['gap']} -> {g2} m"}])
         cand["suggestion"] = {"text": "", "action": "widen_gap", "before": {"value": v["value"], "unit": "V/m",
                                                                             "result_id": rid},
                               "after": None, "improvement_pct": None, "new_gap_m": g2}
@@ -989,6 +996,80 @@ def _clearance_done(ctx: Context, c: dict, kw: dict, r: dict) -> None:
                      f"{v2['value'] / 1e6:.2f} kV/mm ({imp:.0f} % lower), threshold {th['value'] / 1e6:.2f} kV/mm.",
                 after={"value": v2["value"], "unit": "V/m", "result_id": aid}, improvement_pct=imp)
         ctx.submit(xs_job, dict(kind="clearance", **kw2), done)
+
+
+def _xs_e_map(ctx: Context, c: dict, g0, f: dict, rid: str, v: dict) -> None:
+    """Cross-section |E| map of one 2D clearance solve (frame: x across the gap from its centre, y up from the
+    copper bottom, m), with the potential, the conductor and dielectric geometry for drawing."""
+    mid = f"E_xs_{slug(g0.net_a)}__{slug(g0.net_b)}_{slug(g0.layer)}"
+    vals = np.array([[np.nan if a is None else a for a in row] for row in f["E"]], float)
+    desc = (f"|E| across the {c['gap'] * 1e3:.2f} mm gap {g0.net_a} | {g0.net_b} on {g0.layer} at {_xy(g0.mid)}, "
+            f"{c['V']:g} V (2D electrostatics; cell = element mean, the edge peak "
+            f"{v['value'] / 1e6:.2f} kV/mm is the flux-recovered value)")
+    extra = {"frame": "cross_section", "potential_v": f["V"], "conductors": f["conductors"],
+             "regions": f["regions"], "plane_y_m": f["plane_y_m"], "peak_location_m": f["peak_location_m"],
+             "E_peak_v_per_m": v["value"], "result_id": rid, "nets": [g0.net_a, g0.net_b], "gap_m": c["gap"],
+             "voltage_v": c["V"], "board_location_m": list(g0.mid), "applies_to": len(c["gaps"]),
+             "axes": {"x": "across the gap from its centre (m)", "y": "up from the copper bottom (m)"}}
+    mm = write_map(ctx.run.path / "maps" / f"{mid}.json", mid=mid, quantity="E", unit="V/m", layer=g0.layer,
+                   x0=f["x0"], y0=f["y0"], dx=f["dx"], dy=f["dy"], nx=f["nx"], ny=f["ny"], values=vals,
+                   description=desc, extra=extra)
+    prov = v["provenance"]
+    ctx.field_maps.append({"id": mid, "layer": g0.layer, "quantity": "E", "unit": "V/m", "file": f"maps/{mid}.json",
+                           "min": mm["min"], "max": mm["max"], "height_m": None, "frame": "cross_section",
+                           "nets": [g0.net_a, g0.net_b], "description": desc, "result_id": rid,
+                           "provenance": {"tier": 1, "method": prov.get("method"), "solver": prov.get("solver"),
+                                          "solver_version": prov.get("solver_version"), "mesh": prov.get("mesh"),
+                                          "dofs": prov.get("dofs"), "result_ids": [rid]}})
+
+
+def clearance_maps(ctx: Context) -> None:
+    """Per-layer board |E| map of the clearance gaps: each gap's peak |E| (the 2D FEM value of its geometry class
+    where solved, else the tier-0 V/gap screen) drawn as a band along the gap segment; elsewhere not computed.
+    Called once the 2D results are collected."""
+    rows = ctx.tables.get("clearance") or []
+    g = ctx.grid
+    if not rows or g is None:
+        return
+    band = max(g.step, 1.0e-3)
+    for L in sorted({r["layer"] for r in rows}):
+        arr = g.empty()
+        gaps, rids = [], []
+        for r in rows:
+            if r["layer"] != L or not r.get("points_m"):
+                continue
+            val = r["E_peak"] if r.get("E_peak") is not None else r["v_over_gap"]
+            tier = 1 if r.get("E_peak") is not None else 0
+            (ax, ay), (bx, by) = r["points_m"]
+            idx = g.subset([min(ax, bx) - band, min(ay, by) - band, max(ax, bx) + band, max(ay, by) + band])
+            if idx.size:
+                p = g.pts[idx]
+                d = np.array([bx - ax, by - ay])
+                ll = float(d @ d)
+                s = np.clip(((p - [ax, ay]) @ d) / ll, 0.0, 1.0) if ll > 0 else np.zeros(len(p))
+                near = np.hypot(*(p - (np.array([ax, ay]) + s[:, None] * d)).T) <= band
+                sel = idx[near]
+                arr[sel] = np.fmax(arr[sel], val)
+            gaps.append({"nets": r["nets"], "points_m": r["points_m"], "gap_m": r["gap_m"],
+                         "voltage_v": r["voltage_v"], "E_v_per_m": val, "tier": tier,
+                         "result_id": r.get("result_id") or r.get("screen_result_id")})
+            rids.append(r.get("result_id") or r.get("screen_result_id"))
+        if not gaps:
+            continue
+        mid = f"clearance_E_{slug(L)}"
+        n1 = sum(x["tier"] == 1 for x in gaps)
+        desc = (f"peak |E| of {len(gaps)} high-voltage gaps on {L} ({n1} from the 2D FEM of their geometry class, "
+                f"{len(gaps) - n1} tier-0 V/gap screen), drawn {band * 1e3:.2g} mm either side of each gap")
+        mm = write_map(ctx.run.path / "maps" / f"{mid}.json", mid=mid, quantity="E", unit="V/m", layer=L,
+                       x0=g.x0, y0=g.y0, dx=g.step, dy=g.step, nx=g.nx, ny=g.ny, values=arr, description=desc,
+                       extra={"gaps": gaps})
+        ctx.field_maps.append({"id": mid, "layer": L, "quantity": "E", "unit": "V/m", "file": f"maps/{mid}.json",
+                               "min": mm["min"], "max": mm["max"], "height_m": None, "description": desc,
+                               "nets": sorted({n for x in gaps for n in x["nets"] if n}), "provenance": {
+                                   "tier": 1 if n1 else 0, "method": "per gap: 2D electrostatic peak |E| of its "
+                                   "geometry class (flux recovery on rounded copper edges) or the tier-0 V/gap "
+                                   "screen; drawn along the gap segment", "solver": "pcb-em-sim xsection + tier0",
+                                   "solver_version": __version__, "result_ids": [x for x in rids if x]}})
 
 
 def _gap_bbox(g) -> list[float]:

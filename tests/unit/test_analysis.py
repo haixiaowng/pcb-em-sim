@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -195,6 +196,38 @@ def test_analyse_impedance_only(tmp_path):
     assert (run / "report.html").exists() and (run / "board.json").exists() and (run / "geometry.json").exists()
     m = json.loads((run / "manifest.json").read_text())
     assert m["status"] == "done" and {s["name"] for s in m["steps"]} >= {"import", "impedance", "report"}
+
+
+def test_clearance_e_maps(tmp_path):
+    """|E| field maps for the clearance regions: a cross-section map per 2D clearance solve (field, potential,
+    geometry) and a per-layer board map of the gaps, listed in field_maps and drawn in the report."""
+    from pcb_em_sim.analysis.orchestrator import analyse
+    from pcb_em_sim.analysis.results import read_map
+    os.environ["PCBEM_QUIET"] = "1"
+    code, run = analyse(MPPT, datasheets=DS, profile="smoke", analyses="clearance", out=tmp_path / "c", workers=0)
+    assert code == 0
+    res = json.loads((run / "results.json").read_text())
+    em = [m for m in res["field_maps"] if m["quantity"] == "E"]
+    xs = [m for m in em if m.get("frame") == "cross_section"]
+    board = [m for m in em if m.get("frame") != "cross_section"]
+    assert xs and board
+    peaks = {r["id"]: r["value"] for r in res["results"] if r["quantity"] == "E_peak"}
+    for m in em:
+        assert m["unit"] == "V/m" and 0 <= m["min"] <= m["max"] and m["provenance"]["result_ids"]
+        d = read_map(run / m["file"])
+        assert d["array"].shape == (d["ny"], d["nx"]) and abs(float(np.nanmax(d["array"])) - m["max"]) <= 1e-4 * m["max"]
+    for m in xs:
+        d = read_map(run / m["file"])
+        assert len(d["conductors"]) == 2 and len(d["potential_v"]) == d["ny"]
+        # the element-mean map stays below the flux-recovered edge peak, within a factor 2
+        assert 0.5 * peaks[m["result_id"]] <= m["max"] <= 1.05 * peaks[m["result_id"]]
+        assert any(np.isnan(d["array"]).ravel())                      # copper cells are blank
+    top = max(board, key=lambda m: m["max"])
+    d = read_map(run / top["file"])
+    assert d["gaps"] and abs(top["max"] - max(g["E_v_per_m"] for g in d["gaps"])) <= 1e-4 * top["max"]
+    assert any(g["tier"] == 1 for g in d["gaps"]) and np.isnan(d["array"]).mean() > 0.9   # gaps only
+    page = (run / "report.html").read_text()
+    assert 'id="xs-maps"' in page and f'id="map-{xs[0]["id"]}"' in page and f'id="map-{top["id"]}"' in page
 
 
 # ---- review round: topology voltages, stage current, interfaces, finding texts -------------------

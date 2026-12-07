@@ -517,6 +517,109 @@ def _render_map(m: dict, ov: _Overlay, markers: list[tuple[float, float, int, st
     return lin, logp
 
 
+def _render_xs(m: dict) -> bytes:
+    """PNG of a cross-section |E| map (frame x across the gap, y up, mm): field, equipotentials, copper, laminate
+    and plane outlines, the flux-recovered peak marked."""
+    import matplotlib
+    matplotlib.use("Agg", force=False)
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.patches import FancyBboxPatch
+
+    lab, scale, unit, cmap_name = _map_display(m)
+    nx, ny = int(m["nx"]), int(m["ny"])
+    vals = np.array([[np.nan if v is None else float(v) for v in row] for row in m["values"]], float) * scale
+    x0, y0, d = float(m["x0"]) * 1e3, float(m["y0"]) * 1e3, float(m["dx"]) * 1e3
+    ext = (x0 - d / 2, x0 + (nx - 0.5) * d, y0 - d / 2, y0 + (ny - 0.5) * d)
+    ar = (ext[3] - ext[2]) / max(ext[1] - ext[0], 1e-9)
+    fig, ax = plt.subplots(figsize=(6.2, max(2.6, 5.0 * ar + 0.9)), dpi=110)
+    cmap = plt.get_cmap(cmap_name).with_extremes(bad=(1, 1, 1, 0))
+    fin = vals[np.isfinite(vals)]
+    peak = m.get("E_peak_v_per_m")
+    vmax = max(float(fin.max()) if fin.size else 1.0, 1e-30)
+    im = ax.imshow(vals, origin="lower", extent=ext, cmap=cmap, vmin=0.0, vmax=vmax, interpolation="bilinear",
+                   zorder=1)
+    pot = m.get("potential_v")
+    if pot:
+        P = np.array([[np.nan if v is None else float(v) for v in row] for row in pot], float)
+        X = x0 + d * np.arange(nx)
+        Y = y0 + d * np.arange(ny)
+        if np.isfinite(P).sum() > 10:
+            cs = ax.contour(X, Y, np.ma.masked_invalid(P), levels=11, colors="white", linewidths=0.45, alpha=0.7,
+                            zorder=2)
+            cs.set_label("equipotentials")
+    for rg in m.get("regions") or []:
+        rx0, ry0, rx1, ry1 = [float(v) * 1e3 for v in rg["rect_m"]]
+        if rg["name"] == "laminate":
+            ax.axhline(ry1, color="#d0d0d0", lw=0.6, ls="--", zorder=3)
+            ax.text(ext[0] + 0.02 * (ext[1] - ext[0]), max(ry0, ext[2]) + 0.05 * (ext[3] - ext[2]),
+                    f"laminate εr {rg['er']:g}", color="white", fontsize=7, zorder=6)
+    if m.get("plane_y_m") is not None:
+        ax.axhline(float(m["plane_y_m"]) * 1e3, color="black", lw=2.0, zorder=4)
+    for c in m.get("conductors") or []:
+        cx, cy, cw, ct = (float(c[k]) * 1e3 for k in ("x_m", "y_m", "w_m", "t_m"))
+        rr = min(float(c.get("r_m") or 0.0) * 1e3, ct / 2)
+        ax.add_patch(FancyBboxPatch((cx + rr, cy + rr), max(cw - 2 * rr, 1e-6), max(ct - 2 * rr, 1e-6),
+                                    boxstyle=f"round,pad={rr}", fc="#b87333", ec="#5a3a1a", lw=0.6, zorder=5))
+        lx = min(max(cx + cw / 2, ext[0] + 0.08 * (ext[1] - ext[0])), ext[1] - 0.08 * (ext[1] - ext[0]))
+        ax.text(lx, cy + ct + 0.03 * (ext[3] - ext[2]), f"{float(c['voltage_v']):+g} V", ha="center", fontsize=7,
+                color="white", zorder=6, bbox=dict(boxstyle="round,pad=0.15", fc="#5a3a1a", ec="none", alpha=0.8))
+    pk = m.get("peak_location_m")
+    if pk:
+        ax.plot(float(pk[0]) * 1e3, float(pk[1]) * 1e3, marker="o", ms=7, mfc="none", mec="red", mew=1.4,
+                zorder=7)
+        if peak:
+            ax.annotate(f"peak {float(peak) * scale:.3g} {unit}", (float(pk[0]) * 1e3, float(pk[1]) * 1e3),
+                        xytext=(8, 10), textcoords="offset points", fontsize=7, color="red", zorder=7)
+    ax.set_xlim(ext[0], ext[1])
+    ax.set_ylim(ext[2], ext[3])
+    ax.set_aspect("equal")
+    ax.set_xlabel("across the gap (mm)", fontsize=8)
+    ax.set_ylabel("height above the copper bottom (mm)", fontsize=8)
+    ax.tick_params(labelsize=7)
+    nets = m.get("nets") or []
+    ax.set_title(f"{m.get('layer', '')} · {lab} cross-section · {' | '.join(str(n) for n in nets)}", fontsize=8.5)
+    cb = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.03, shrink=0.9)
+    cb.set_label(f"{lab} ({unit})", fontsize=8)
+    cb.ax.tick_params(labelsize=7)
+    fig.tight_layout()
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=110, bbox_inches="tight", pad_inches=0.05)
+    plt.close(fig)
+    return buf.getvalue()
+
+
+def _xs_figure(ctx: "_Ctx", run_path: Path, fm: dict) -> str:
+    try:
+        data = json.loads((Path(run_path) / fm["file"]).read_text())
+        m = dict(fm, **data)
+        png = _render_xs(m)
+    except Exception as ex:  # a broken map must not kill the report
+        return (f'<figure class="map"><figcaption><b>{e(str(fm.get("id")))}</b>: could not be rendered '
+                f'({e(type(ex).__name__)}: {e(str(ex))[:200]})</figcaption></figure>')
+    lab, scale, unit, _ = _map_display(m)
+    cap = [f"<b>{e(str(m.get('id')))}</b> · {e(lab)} ({e(unit)})"]
+    if m.get("description"):
+        cap.append(e(str(m["description"])))
+    bl = m.get("board_location_m")
+    extra = []
+    if bl:
+        extra.append(f"board location ({bl[0] * 1e3:.2f}, {bl[1] * 1e3:.2f}) mm")
+    if (m.get("applies_to") or 1) > 1:
+        extra.append(f"same geometry for {m['applies_to']} gaps")
+    rid = m.get("result_id")
+    if rid and rid in ctx.anchor:
+        extra.append(f'result <a href="#{ctx.anchor[rid]}">{e(str(rid))}</a>')
+    extra.append("white lines: equipotentials; red circle: flux-recovered peak")
+    cap.append(" · ".join(extra))
+    prov = fm.get("provenance") or {}
+    if prov:
+        cap.append(f'<details><summary>Provenance</summary>'
+                   f'{_prov_html({k: v for k, v in prov.items() if k != "result_ids"})}</details>')
+    return (f'<figure class="map" id="map-{e(str(m.get("id")))}">{_img(png, "lin", str(m.get("id")))}'
+            f'<figcaption>{"<br>".join(cap)}</figcaption></figure>')
+
+
 def _img(b: bytes, cls: str, alt: str) -> str:
     return (f'<img class="{cls}" alt="{e(alt)}" src="data:image/png;base64,'
             f'{base64.b64encode(b).decode("ascii")}">')
@@ -664,7 +767,9 @@ def _findings(ctx: _Ctx) -> str:
 
 
 def _maps(ctx: _Ctx, run_path: Path, ov: _Overlay, layers: list[str]) -> str:
-    fms = ctx.doc.get("field_maps") or []
+    allm = ctx.doc.get("field_maps") or []
+    fms = [m for m in allm if m.get("frame") != "cross_section"]
+    xsm = [m for m in allm if m.get("frame") == "cross_section"]
     findings = ctx.doc.get("findings") or []
     out = ['<section id="maps"><h2>Field maps per layer</h2>',
            '<p class="muted">Board frame as in KiCad (x right, y down), mm. Black: board outline; grey: copper '
@@ -687,6 +792,14 @@ def _maps(ctx: _Ctx, run_path: Path, ov: _Overlay, layers: list[str]) -> str:
         out.append('<div class="maps">')
         for m in ms:
             out.append(_map_figure(ctx, run_path, ov, m, findings))
+        out.append("</div>")
+    if xsm:
+        out.append('<h3 id="xs-maps">Clearance cross-sections (2D |E|)</h3><p class="muted">Each 2D clearance '
+                   'solve: the two copper edges at ±V/2 across the gap (copper), the laminate below (dashed: its '
+                   'top), a plane if one is near (black line). The colour is the element-mean |E|; the red circle '
+                   'and its value are the flux-recovered edge peak used in the findings.</p><div class="maps">')
+        for m in xsm:
+            out.append(_xs_figure(ctx, run_path, m))
         out.append("</div>")
     out.append("</section>")
     return "".join(out)

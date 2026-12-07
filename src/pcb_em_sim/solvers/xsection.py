@@ -135,8 +135,11 @@ def coupled_microstrip(w: float, s: float, h: float, t: float, er: float, *, mas
 def clearance_gap(voltage: float, gap: float, *, t: float = 35e-6, w1: float = 1e-3, w2: float | None = None,
                   h: float | None = 1.6e-3, er: float = 4.4, edge_radius: float | None = None,
                   mask: tuple[float, float] | None = None, plane_depth: float | None = None,
-                  scales: Sequence[float] = (1.0, 0.5), entities: list | None = None) -> dict:
+                  scales: Sequence[float] = (1.0, 0.5), entities: list | None = None, field: bool = False) -> dict:
     """Peak |E| in a clearance gap between two coplanar copper features at +-V/2 (full domain).
+
+    ``field``: also return ``"field"`` = |E| and potential of the finest level sampled on a regular grid around
+    the gap (see :func:`sample_xs_field`), with the conductor and dielectric geometry, for field maps.
 
     ``w1``/``w2``: widths of the two features (pads/traces are long compared to the gap, so 2D applies);
     ``h``: laminate thickness below (None: no laminate); ``plane_depth``: grounded plane this far below the
@@ -179,7 +182,48 @@ def clearance_gap(voltage: float, gap: float, *, t: float = 35e-6, w1: float = 1
                  h_peak_m=fin["h_cell"], location_local_m=fin["location"], peak_conductor=fin["conductor"],
                  geometry={"V": voltage, "gap_m": gap, "t_m": t, "w1_m": w1, "w2_m": w2, "h_m": h, "er": er,
                            "edge_radius_m": r, "mask": list(mask) if mask else None, "plane_depth_m": plane_depth})
-    return {"E_peak": _val(vals[-1], "V/m", prov)}
+    out = {"E_peak": _val(vals[-1], "V/m", prov)}
+    if field:
+        xh = gap / 2 + min(max(gap, 0.25e-3), max(w1, w2))
+        y0 = -min(h, 0.8 * xh) if h else -0.8 * xh
+        win = (-xh, y0, xh, t + 0.8 * xh)
+        f = sample_xs_field(fin, win)
+        f["conductors"] = [{"name": c.name, "x_m": c.x, "y_m": c.y, "w_m": c.w, "t_m": c.t, "r_m": r,
+                            "voltage_v": volts[c.name]} for c in conds]
+        f["regions"] = [{"name": g.name, "rect_m": list(g.params), "er": g.er} for g in regs]
+        f["plane_y_m"] = -plane_depth if plane_depth else None
+        f["peak_location_m"] = list(fin["location"])
+        out["field"] = f
+    return out
+
+
+def sample_xs_field(fin: dict, window: tuple[float, float, float, float], nx: int = 161) -> dict:
+    """|E| and potential of a :func:`fem2d.peak_surface_field` solution on a regular grid over ``window`` (x0, y0,
+    x1, y1 in the cross-section frame, m; dx = dy). |E| is the element mean of the P2 gradient (the edge peak is
+    the flux-recovered ``E_peak``, not this map's maximum); the potential is linear in the vertex values.
+    Points outside the mesh (inside copper) are ``None``. Values are row-major, y outer from y0 up."""
+    import matplotlib.tri as mtri
+    import numpy as np
+    m = fin["fm"].mesh
+    basis = fin["fields"]["basis"]
+    u = fin["fields"]["potential"]["solution"]
+    g = basis.interpolate(u).grad                      # (2, n_elements, n_quadrature_points)
+    E_el = np.sqrt((g.mean(axis=2) ** 2).sum(axis=0))
+    tri = mtri.Triangulation(m.p[0], m.p[1], m.t[:3].T)
+    x0, y0, x1, y1 = window
+    d = (x1 - x0) / (nx - 1)
+    ny = max(2, int(round((y1 - y0) / d)) + 1)
+    X, Y = np.meshgrid(x0 + d * np.arange(nx), y0 + d * np.arange(ny))
+    el = tri.get_trifinder()(X.ravel(), Y.ravel())
+    E = np.where(el >= 0, E_el[np.maximum(el, 0)], np.nan)
+    V = np.ma.filled(mtri.LinearTriInterpolator(tri, u[: m.p.shape[1]])(X.ravel(), Y.ravel()).astype(float),
+                     np.nan)
+    V = np.where(el >= 0, V, np.nan)
+
+    def rows(a):
+        return [[None if not np.isfinite(v) else float(f"{v:.5g}") for v in r] for r in a.reshape(ny, nx)]
+    return {"x0": float(x0), "y0": float(y0), "dx": float(d), "dy": float(d), "nx": int(nx), "ny": int(ny),
+            "E": rows(E), "V": rows(V), "E_max_grid": float(np.nanmax(E)) if np.isfinite(E).any() else None}
 
 
 # ---------------------------------------------------------------------------------------------

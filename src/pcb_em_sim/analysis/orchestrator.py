@@ -239,6 +239,8 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
         with run.step("cross-sections") as st:
             n_jobs = len(ctx.pending)
             ctx.collect()               # callbacks may queue re-simulations; collect() waits for those too
+            if "clearance" in an:
+                PH.clearance_maps(ctx)  # per-layer |E| of the gaps (needs the collected 2D peaks)
             st["message"] = f"{ctx.n_submitted} 2D FEM solves ({n_jobs} queued before this step, the rest re-simulations)"
         with run.step("re-simulate") as st:
             done = 0

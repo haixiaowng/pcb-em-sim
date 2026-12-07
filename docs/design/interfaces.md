@@ -475,7 +475,17 @@ entry point the UI calls; option `--workers N` = processes for the 2D cross-sect
   computed; point (i, j) is at (x0 + i dx, y0 + j dy), board frame. DC maps `dc_J_<layer>` (|J|, max over the
   solved nets) and `dc_V_drop_<layer>` (drop below each net's source pad) for every copper layer; `H_<loop>`
   (|H| peak phasor at 1 MHz, 1 mm above the top copper, scaled to the stage current; layer = top copper; the raw
-  PEEC CSV per 1 A is `field_maps[].csv`).
+  PEEC CSV per 1 A is `field_maps[].csv`). |E| maps (quantity `E`, unit V/m):
+  - `clearance_E_<layer>` (board frame): per high-voltage gap its peak |E| (2D FEM of its geometry class where
+    solved, else the tier-0 V/gap screen) drawn 1 mm either side of the gap segment; extra `gaps` [{nets,
+    points_m, gap_m, voltage_v, E_v_per_m, tier, result_id}]. The clearance table rows add `points_m`.
+  - `E_xs_<net_a>__<net_b>_<layer>` (**cross-section frame**, `field_maps[].frame: "cross_section"`): one per 2D
+    clearance solve, x across the gap from its centre and y up from the copper bottom (m), dx = dy; cell value =
+    element-mean |E| (the edge peak is `E_peak_v_per_m`, the flux-recovered value, at `peak_location_m`);
+    extras `potential_v` (same grid, V), `conductors` [{name, x_m, y_m, w_m, t_m, r_m, voltage_v}] (rectangles
+    with rounded edges), `regions` [{name, rect_m: [x0, y0, x1, y1], er}], `plane_y_m`, `result_id`, `nets`,
+    `gap_m`, `voltage_v`, `board_location_m`, `applies_to` (gaps sharing the geometry), `axes`. A viewer must
+    not draw these on the board.
 - `results[]` extras: optional `scenario: "after"` (re-simulated suggestion), `frequency_hz`, `loop` {name, kind,
   port, shorts}, `per_layer`, `source_pad`/`sink_pad`/`current_a`. Extra quantities: `loop_R` (ohm),
   `V_overshoot` (V, tier 0: L(1 MHz) I / t_rise), `E_gap_screen` (V/m, tier-0 V/gap screen, never a peak field).
