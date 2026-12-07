@@ -50,9 +50,17 @@ DOFs, boundary conditions, mesh-convergence block, validity range):
 |---|---|---|
 | 0 | `pcb_em_sim.tier0` | Hammerstad-Jensen microstrip (thickness-corrected), Kirschning-Jansen coupled microstrip, Cohn stripline, IPC-2141 (labelled comparison only), ρL/A and skin-depth R, naive V/gap clearance screen (conservative flag only), Grover/Ruehli loop L, Biot-Savart for filaments. Out-of-range inputs are flagged in `validity`. |
 | 1 | `pcb_em_sim.solvers.xsection` / `fem2d` | 2D cross-section FEM (scikit-fem P2 + gmsh): Maxwell C and L matrices, Z0, ε_eff, even/odd Z0, NEXT/FEXT; peak clearance |E| and its location with rounded copper edges (r = t/2) and consistent flux recovery; AC resistance by 2D eddy current (A_z formulation) for single traces, go-return pairs and trace over plane. Richardson indicator in `provenance.convergence`. |
+| 1 | `pcb_em_sim.solvers.peec` / `peec_board` | In-house filament PEEC (FastHenry-style): exact Hoer-Love/Ruehli partial inductances, mesh-current solve, L(f) and R(f) from DC up, current distribution, H maps by Biot-Savart (`x,y,z,Hx,Hy,Hz` CSV). Board hot loops: `analyse_loop(board, HotLoop("buck", ("C4", "1", "2"), [("Q1", "2", "3"), ("Q2", "2", "3")]))`, 30-40 mm window, 3-7 s per loop. Accuracy: loop L about 1-2 % at DC and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell. |
+| 2 | `pcb_em_sim.solvers.fem3d` | DOLFINx 3D magnetostatics (N1curl + AMS) and DC conduction. The V5a wire loop is validated (L within 2 %). Board region refinement `refine_loop` is **experimental** (it disagrees with tier 1 on the MPPT loop; do not use its numbers for design). |
 | 1 | `pcb_em_sim.solvers.sheet_dc` | 2.5D DC sheet FEM on board copper: all layers of a net coupled through via and through-hole barrels, current/voltage terminals on pads, potential and |J| per layer, IR drop per load, current balance ≤ 1e-9. `model_from_board(board, "GND")` + `pad_terminal(...)`. |
 
+Optional cross-checks for the magnetic cases (V5a, V5b) are reported as extra columns in `provenance.cross_checks`,
+never as the primary value: PyPEEC (`pip install pypeec`, MPL-2.0; its tolerance file is shipped in
+`src/pcb_em_sim/data/pypeec_tolerance.yaml` under MPL-2.0) and FastHenry, used only if a user-installed
+`fasthenry` is on PATH (it is never bundled).
+
 ```bash
+pcb-em-sim benchmarks --quick --only V5,V8 --json out/j5.json                    # magnetic: about 20-25 s
 pcb-em-sim benchmarks --quick --only V1,V2,V3,V4,V6,V7 --json out/bench.json   # maps go to out/maps/
 pcb-em-sim benchmarks --list
 ```

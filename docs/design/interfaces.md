@@ -294,6 +294,45 @@ Tier-1 Python APIs (J4) used by `analyse`:
   with `terminal_voltage`, `terminal_current`, `ir_drop(reference)`, `via_current`, `sample(layer, points)` (V, Jx,
   Jy, |J|), `layer_stats()`, `balance_rel` (< 1e-9) and `provenance()`.
 
+Tier-1 PEEC and tier-2 3D APIs (J5) used by `analyse --analyses loops` and `analyse --refine`:
+- `pcb_em_sim.solvers.inductance`: exact partial inductances of rectangular bars (Hoer-Love / Ruehli 64-term
+  formula, `mutual_parallel_bars`, `self_inductance_bar`), Grover parallel filaments, Neumann quadrature for skew
+  filaments (`mutual_skew_filaments`), and `partial_inductance_matrix(p0, p1, width, thick, wdir)` (exact within
+  2 x the largest cross-section dimension, 2-point Gauss sub-filaments up to 10 x, filaments beyond; perpendicular
+  pairs are 0).
+- `pcb_em_sim.solvers.peec`: `PeecModel` (`add_node`, `add_bar`, `add_wire` = equal-area square-filament bundle,
+  `add_contact`, `set_port(n_plus, n_minus, column=...)`) and `solve(model, freqs)` -> `PeecResult` with `Z`, `L`
+  (H; DC = I^T Lp I, AC = Im Z / omega), `R` (ohm), `currents[freq_index]` per filament (A, 1 A at the port),
+  `field(points, freq_index)` (H in A/m, complex at AC) and `info` (`n_filaments`, `n_meshes`, `runtime_s`).
+  Mesh-current formulation: planar faces per sheet group plus fundamental cycles, dense LU.
+- `pcb_em_sim.solvers.peec_board`: `HotLoop(name, port=(ref, pad_plus, pad_minus), shorts=[(ref, pad_a, pad_b)],
+  nets=None, window=None)`; `loop_from_board(board, loop, grid=GridSpec(...), max_filaments=4000,
+  body_height=0.3e-3)` -> (`PeecModel`, `SheetModelInfo`, assumptions); `analyse_loop(board, loop, freqs=(0, 1e6),
+  profile="smoke"|"full", map_height=1e-3, map_n=41, maps_dir=None)` -> `{"loop", "freqs_hz", "L_h", "R_ohm",
+  "provenance", "assumptions", "map", "model", "result"}`. Window: the loop's pads and forward-path copper bbox plus
+  5 mm, clamped to 30-40 mm per side. Each (layer, net) is its own sheet of cell-centre bars on a graded tensor grid
+  (cells 0.2-1.0 mm); pads are equipotential; vias and through-hole barrels are equal-GMD bars with the barrel
+  resistance (25 um plating); the port component and closed switches are post + bridge paths 0.3 mm above the pad
+  surface (`provenance.assumptions`). Profiles: smoke 1800 / full 4500 filaments, always two grid levels;
+  `provenance.convergence[freq]` = Richardson block over the two levels; `provenance.accuracy_note` states the tier-1
+  accuracy (1-2 % at DC, about 3-5 % at 1 MHz until V5b is checked against COMSOL/Maxwell). MPPT buck loop
+  (C4, Q1/Q2 2-3): 3-7 s per loop.
+- H map CSV (`<loop>_H.csv`, `V8b_H.csv`): header `x,y,z,Hx,Hy,Hz` in m and A/m, rows y-outer / x-inner; at AC
+  the values are the real parts and `Hx_im,Hy_im,Hz_im` columns are appended (peak phasors, 1 A port current).
+- `pcb_em_sim.solvers.fem3d` (tier 2, DOLFINx; `FeatureUnavailable` when DOLFINx is missing):
+  `magnetostatic(msh, J, dirichlet_facets, eps_gauge, rtol)` (N1curl + CG/hypre AMS, returns `two_W`, `dofs`,
+  `iterations`), `ball_average_curl`, `wire_loop_inductance(a, b, r, scale)` (octant model, validated by V5a
+  `L_dc_tier2`), and `refine_loop(board, loop, bbox=None, profile="smoke"|"full")` -> `{"L_dc", "R_dc", "cells",
+  "dofs", "dofs_conduction", "iterations", "grid", "h_min_m", "region_m", "margin_m" (3 x stack height),
+  "t_solve_s", "runtime_s", "tier": 2, "solver", "method", "status": "experimental", "note", ...}`.
+  `refine_loop` builds a hex tensor grid over the cut box, solves DC conduction (P1, BoomerAMG) for the loop current
+  and then magnetostatics. **Experimental:** on the MPPT loop it disagrees with tier 1 (L_dc 1.14 nH vs about
+  6.5 nH) and the smoke grid takes about 5 min; callers must show tier-1 values and label tier-2 numbers as such.
+- `pcb_em_sim.verification.peec_validators`: `cross_checks_wire_loop(a, b, r, profile)` and
+  `cross_checks_v5b(profile)` -> `{quantity: [{"method", "value" | None, "runtime_s", "note"}]}`. PyPEEC
+  (optional, MPL-2.0) and FastHenry (only if `fasthenry` is on PATH; never bundled) appear in
+  `provenance.cross_checks` of V5a/V5b rows, never as the primary value.
+
 ## 6. `pcb-em-sim export-reference (--benchmark ID | --all | --run RUN_DIR --region x0,y0,x1,y1) --out DIR`
 
 Per model writes `<id>_model.json`, `<id>_mph.py` (MPh), `<id>_comsol.java` (comsolbatch) and `<id>_pyaedt.py` (PyAEDT).
