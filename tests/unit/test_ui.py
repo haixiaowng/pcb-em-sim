@@ -242,3 +242,19 @@ def test_serve_refuses_non_loopback(tmp_path):
 def test_non_loopback_client_refused(tmp_path):
     c = TestClient(create_app(tmp_path / "runs"), client=("10.0.0.5", 1234))
     assert c.get("/api/info").status_code == 403
+
+
+def test_gerber_zip_upload(client, tmp_path):
+    c, _ = client
+    gdir = ROOT / "examples" / "boards" / "esp32-poe-m1" / "Gerbers"
+    zp = tmp_path / "esp32_gerbers.zip"
+    with zipfile.ZipFile(zp, "w") as z:
+        for f in sorted(gdir.iterdir()):
+            z.write(f, f"Gerbers/{f.name}")
+    with open(zp, "rb") as f:
+        d = c.post("/api/upload", files=[("files", (zp.name, f))]).json()
+    assert d["ok"], d
+    s = d["summary"]
+    assert s["source"]["format"] == "gerber" and s["n_copper_layers"] == 4
+    blob = c.get(f"/api/uploads/{d['upload_id']}/scene").content
+    assert scene_summary(blob)["n_vertices"] > 1000

@@ -405,7 +405,9 @@ async function doUpload(files) {
   $("#start-run").disabled = true;
   if (hasBoard) { $("#summary-card").hidden = true; $("#stackup-card").hidden = true; $("#datasheet-card").hidden = true; }
   try {
-    const d = await api("/api/upload" + q, { method: "POST", body: fd });
+    const d = await uploadWithProgress("/api/upload" + q, fd, (f) => {
+      $("#upload-busy-text").textContent = f < 1 ? `Uploading ${Math.round(100 * f)} % …` : "Importing the board" + (ok.some((x) => extOf(x.name) === ".pdf") ? " and extracting the datasheets …" : " …");
+    });
     S.upload = d;
     if (d.errors?.length) showError([...errs, ...d.errors].join("\n"));
     renderUpload();
@@ -416,6 +418,22 @@ async function doUpload(files) {
     $("#upload-busy").hidden = true;
     $("#start-run").disabled = !(S.upload && S.upload.summary);
   }
+}
+
+function uploadWithProgress(url, fd, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", url);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.upload.onload = () => onProgress(1);
+    x.onload = () => {
+      let d;
+      try { d = JSON.parse(x.responseText); } catch (e) { reject(new Error(`upload: unexpected response (${x.status})`)); return; }
+      if (d && d.ok === false) { const e = new Error(d.error || "upload failed"); e.data = d; reject(e); } else resolve(d);
+    };
+    x.onerror = () => reject(new Error("upload failed: the server did not answer"));
+    x.send(fd);
+  });
 }
 
 function renderUpload() {
@@ -816,6 +834,8 @@ function renderResultProvenance(rid) {
     board.flyTo(x, y, Math.max(board.view.zoom, 10));
   }
   setHighlight(r.nets || []);
+  const xs = (S.results?.field_maps || []).find((m) => m.frame === "cross_section" && m.result_id === rid);
+  if (xs) showField(xs.id);                       // the 2D cross-section behind this number
   $("#provenance").innerHTML = `<h3>${esc(r.quantity)} · tier ${esc(String(r.tier))}</h3>
     <div><span class="big">${esc(fmt(r.value, r.unit, 4))}</span></div>
     ${kv([["Result", `<span class="mono">${esc(r.id)}</span>`], ["SI value", `<span class="mono">${esc(String(r.value))} ${esc(r.unit || "")}</span>`], ["Location", loc.x_m !== undefined && loc.x_m !== null ? `${mm(loc.x_m)}, ${mm(loc.y_m)} mm · ${esc(loc.layer || "")}` : "—"], ["Nets", esc((r.nets || []).join(", ") || "—")], r.scenario ? ["Scenario", esc(r.scenario)] : null])}
