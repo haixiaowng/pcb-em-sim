@@ -1,0 +1,3 @@
+benchmark_id,quantity,unit,value,x,y,z,source,solver,solver_version,mesh_info
+V1b,Z0,ohm,50.21,,,,SYNTHETIC example (not a COMSOL result),COMSOL Multiphysics,6.2.0.290,mesh1 61044 elements
+V1b,eeff,1,3.2991,,,,SYNTHETIC example (not a COMSOL result),COMSOL Multiphysics,6.2.0.290,mesh1 61044 elements

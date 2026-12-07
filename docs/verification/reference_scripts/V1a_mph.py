@@ -254,6 +254,13 @@ def build(model, mesh_scale=1.0):
     model.component("comp1").selection("sel_strip").set("condition", "inside")
 
     # ---- materials -----------------------------------------------------------------------
+    # background material first: a material lower in the list overrides the ones above it
+    model.component("comp1").material().create("mat_air", "Common")
+    model.component("comp1").material("mat_air").label("air")
+    model.component("comp1").material("mat_air").propertyGroup("def").set("relpermittivity", S("air_er"))
+    model.component("comp1").material("mat_air").propertyGroup("def").set("electricconductivity", S("air_sigma"))
+    model.component("comp1").material("mat_air").propertyGroup("def").set("relpermeability", S("air_mur"))
+    model.component("comp1").material("mat_air").selection().all()
     model.component("comp1").material().create("mat_FR4", "Common")
     model.component("comp1").material("mat_FR4").label("FR4")
     model.param().set("er_FR4", "FR4_er", "relative permittivity in use (set to 1 for the C0 solve)")
@@ -261,12 +268,6 @@ def build(model, mesh_scale=1.0):
     model.component("comp1").material("mat_FR4").propertyGroup("def").set("electricconductivity", S("FR4_sigma"))
     model.component("comp1").material("mat_FR4").propertyGroup("def").set("relpermeability", S("FR4_mur"))
     model.component("comp1").material("mat_FR4").selection().named("sel_substrate")
-    model.component("comp1").material().create("mat_air", "Common")
-    model.component("comp1").material("mat_air").label("air")
-    model.component("comp1").material("mat_air").propertyGroup("def").set("relpermittivity", S("air_er"))
-    model.component("comp1").material("mat_air").propertyGroup("def").set("electricconductivity", S("air_sigma"))
-    model.component("comp1").material("mat_air").propertyGroup("def").set("relpermeability", S("air_mur"))
-    model.component("comp1").material("mat_air").selection().all()
 
     # ---- physics ---------------------------------------------------------------------------
     model.component("comp1").physics().create("es", "Electrostatics", "geom1")

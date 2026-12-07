@@ -227,6 +227,7 @@ public class V4a_comsol {
         model.component("comp1").selection("sel_rim").set("subtract", new String[]{"sel_top", "sel_bottom", "sel_via_hole"});
 
         // ---- materials -----------------------------------------------------------------------
+        // background material first: a material lower in the list overrides the ones above it
         model.component("comp1").material().create("mat_copper", "Common");
         model.component("comp1").material("mat_copper").label("copper");
         model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermittivity", new String[]{"copper_er"});

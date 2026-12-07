@@ -748,13 +748,31 @@ import java.util.*;
         e, m = self.e, self.m
         e.c("---- materials -----------------------------------------------------------------------")
         used = {g.get("material") for g in m.geometry}
-        for i, mat in enumerate(m.materials):
+        # the port column of a 3D loop carries the coil current: it is copper in COMSOL (as in the tool and PyAEDT)
+        port_cu = m.physics == "magnetoquasistatic" and self.dim3
+
+        def prims_of(mat: dict) -> list[dict]:
+            return [g for g in m.geometry if g.get("material") == mat["name"]
+                    or (port_cu and mat["name"] == "copper" and g.get("role") == "port" and not g.get("material"))]
+
+        def covers_all(mat: dict) -> bool:
+            prims = prims_of(mat)
+            return (mat["name"] == "air" or m.physics == "dc_conduction"
+                    or (any(g.get("role") == "domain" for g in prims) and not self.sel.get(prims[0]["name"])))
+
+        # COMSOL: a material lower in the Materials list overrides the ones above it on shared domains, so the
+        # background material (all domains) is created first and the conductors / dielectrics after it
+        ordered = sorted(m.materials, key=lambda mt: 0 if covers_all(mt) else 1)
+        e.c("background material first: a material lower in the list overrides the ones above it")
+        for mat in ordered:
             if mat["name"] not in used and not (mat["name"] == "air" and (self.dim3 or m.physics != "dc_conduction")):
                 continue
             if m.physics == "electrostatics" and mat["name"] == "copper":
                 continue                                           # conductors are holes (equipotential)
             if m.physics == "dc_conduction" and mat["name"] != "copper":
                 continue
+            if m.physics == "magnetostatics" and mat["name"] != "air":
+                continue                                           # filaments are edges: no material domain
             tag = "mat_" + ident(mat["name"])
             M = f'{COMP}.material({q(tag)})'
             e.st(f'{COMP}.material().create({q(tag)}, "Common")')
@@ -767,14 +785,12 @@ import java.util.*;
             e.st(f'{M}.propertyGroup("def").set("relpermittivity", {e.S(er)})')
             e.st(f'{M}.propertyGroup("def").set("electricconductivity", {e.S(self.mat_param(mat, "sigma"))})')
             e.st(f'{M}.propertyGroup("def").set("relpermeability", {e.S(self.mat_param(mat, "mur"))})')
-            prims = [g for g in m.geometry if g.get("material") == mat["name"]]
-            if mat["name"] == "air" or any(g.get("role") == "domain" for g in prims) and not self.sel.get(prims[0]["name"]):
+            prims = prims_of(mat)
+            if covers_all(mat):
                 e.st(f'{M}.selection().all()')
             else:
                 tags = [self.sel[g["name"]] for g in prims if g["name"] in self.sel]
-                if m.physics == "dc_conduction":
-                    e.st(f'{M}.selection().all()')
-                elif len(tags) == 1:
+                if len(tags) == 1:
                     e.st(f'{M}.selection().named({q(tags[0])})')
                 else:
                     e.st(f'{SEL}.create({q("sel_" + tag)}, "Union")')
@@ -968,9 +984,11 @@ import java.util.*;
                 e.st(f'{MESH}.create("bl1", "BndLayer")')
                 e.st(f'{MESH}.feature("bl1").create("blp1", "BndLayerProp")')
                 bsel = "sel_copper" if self.dim3 else "sel_loss"
-                e.st(f'{MESH}.feature("bl1").feature("blp1").selection().named({q("sel_copper_bnd")})')
                 e.st(f'{SEL}.create("sel_copper_bnd", "Adjacent")')
+                e.st(f'{COMP}.selection("sel_copper_bnd").label("conductor boundaries (boundary layers)")')
                 e.st(f'{COMP}.selection("sel_copper_bnd").set("input", {e.S(bsel)})')
+                e.st(f'{MESH}.feature("bl1").selection().named({q(bsel)})')
+                e.st(f'{MESH}.feature("bl1").feature("blp1").selection().named({q("sel_copper_bnd")})')
                 e.st(f'{MESH}.feature("bl1").feature("blp1").set("blnlayers", 6)')
                 e.st(f'{MESH}.feature("bl1").feature("blp1").set("blhminfact", 1)')
                 e.st(f'{MESH}.feature("bl1").feature("blp1").set("blhmin", "delta/4*mesh_scale")')

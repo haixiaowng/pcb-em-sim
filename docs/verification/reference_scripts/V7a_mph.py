@@ -236,6 +236,7 @@ def build(model, mesh_scale=1.0):
     model.component("comp1").selection("sel_cyl_neg").set("condition", "inside")
 
     # ---- materials -----------------------------------------------------------------------
+    # background material first: a material lower in the list overrides the ones above it
     model.component("comp1").material().create("mat_air", "Common")
     model.component("comp1").material("mat_air").label("air")
     model.component("comp1").material("mat_air").propertyGroup("def").set("relpermittivity", S("air_er"))

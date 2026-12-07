@@ -191,3 +191,35 @@ def test_compare_ignores_unknown_and_reports_unmatched(bench, tmp_path):
     doc = compare(bdoc, p, refs)
     assert any(u["quantity"] == "Zdiff" for u in doc["unmatched"])
     assert all(math.isfinite(r["error_pct"]) for r in doc["rows"])
+
+
+def test_nothing_matched_is_an_error(bench, tmp_path, capsys):
+    """An empty or mismatched refs folder must not report '0 passed, 0 failed' with exit 0."""
+    p, _ = bench
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    rc = main(["verify", "--refs", str(empty), "--results", str(p)])
+    out = capsys.readouterr().out
+    assert rc == 1 and "no reference value matched any tool row" in out
+    wrong = tmp_path / "wrong"
+    wrong.mkdir()
+    (wrong / "V2.csv").write_text(f"{HEADER}\nV2,Zdiff,ohm,50.0,,,,t,s,1,m\n")      # benchmark ok, quantity unknown
+    rc = main(["verify", "--refs", str(wrong), "--results", str(p)])
+    out = capsys.readouterr().out
+    assert rc == 1 and "1 unmatched" in out and "benchmarks --list" in out
+    doc = run_verify(wrong, p)
+    assert doc["summary"]["nothing_compared"] and doc["summary"]["failed"] == 0
+
+
+def test_readme_worked_example():
+    """docs/verification/example_refs against the committed full record gives the README's numbers."""
+    root = Path(__file__).resolve().parents[2]
+    ex, full = root / "docs" / "verification" / "example_refs", root / "docs" / "verification" / "benchmarks_full.json"
+    if not (ex.exists() and full.exists()):
+        pytest.skip("example not committed")
+    doc = run_verify(ex, full)
+    s = doc["summary"]
+    assert (s["passed"], s["failed"], s["self_ref_now_checked"]) == (7, 0, 4)
+    m = next(r for r in doc["rows"] if r["quantity"] == "map_L2")
+    assert "interpolation" in m["map"]["interpolation"] and m["tool_value"] < 0.01
+    assert "7 passed, 0 failed" in (root / "docs" / "verification" / "README.md").read_text()

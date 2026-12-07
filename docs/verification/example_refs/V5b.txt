@@ -1,0 +1,8 @@
+% Model:              V5b.mph
+% Version:            COMSOL 6.2.0.290
+% Date:               Dec 7 2026, 10:00
+% Description:        SYNTHETIC example for docs/verification/README.md (not a COMSOL result)
+% Table:              Global Evaluation 1 - loop inductance
+% mesh_scale (1)   L_dc (nH)    L_1MHz (nH)
+1                  22.31        6.548
+0.5                22.27        6.531

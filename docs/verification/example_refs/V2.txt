@@ -1,0 +1,7 @@
+% Model:              V2.mph
+% Version:            COMSOL 6.2.0.290
+% Date:               Dec 7 2026, 10:00
+% Description:        SYNTHETIC example for docs/verification/README.md (not a COMSOL result)
+% Table:              Global Evaluation 1 - Z0
+% Z0 (Ω)
+47.951

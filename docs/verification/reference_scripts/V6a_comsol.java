@@ -188,18 +188,19 @@ public class V6a_comsol {
         model.component("comp1").selection("sel_wire").set("condition", "inside");
 
         // ---- materials -----------------------------------------------------------------------
-        model.component("comp1").material().create("mat_copper", "Common");
-        model.component("comp1").material("mat_copper").label("copper");
-        model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermittivity", new String[]{"copper_er"});
-        model.component("comp1").material("mat_copper").propertyGroup("def").set("electricconductivity", new String[]{"copper_sigma"});
-        model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermeability", new String[]{"copper_mur"});
-        model.component("comp1").material("mat_copper").selection().named("sel_wire");
+        // background material first: a material lower in the list overrides the ones above it
         model.component("comp1").material().create("mat_air", "Common");
         model.component("comp1").material("mat_air").label("air");
         model.component("comp1").material("mat_air").propertyGroup("def").set("relpermittivity", new String[]{"air_er"});
         model.component("comp1").material("mat_air").propertyGroup("def").set("electricconductivity", new String[]{"air_sigma"});
         model.component("comp1").material("mat_air").propertyGroup("def").set("relpermeability", new String[]{"air_mur"});
         model.component("comp1").material("mat_air").selection().all();
+        model.component("comp1").material().create("mat_copper", "Common");
+        model.component("comp1").material("mat_copper").label("copper");
+        model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermittivity", new String[]{"copper_er"});
+        model.component("comp1").material("mat_copper").propertyGroup("def").set("electricconductivity", new String[]{"copper_sigma"});
+        model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermeability", new String[]{"copper_mur"});
+        model.component("comp1").material("mat_copper").selection().named("sel_wire");
 
         // ---- physics ---------------------------------------------------------------------------
         model.component("comp1").physics().create("mf", "InductionCurrents", "geom1");
@@ -232,9 +233,11 @@ public class V6a_comsol {
         model.param().set("delta", "sqrt(2/(2*pi*f0*mu0_const*copper_sigma))", "skin depth");
         model.component("comp1").mesh("mesh1").create("bl1", "BndLayer");
         model.component("comp1").mesh("mesh1").feature("bl1").create("blp1", "BndLayerProp");
-        model.component("comp1").mesh("mesh1").feature("bl1").feature("blp1").selection().named("sel_copper_bnd");
         model.component("comp1").selection().create("sel_copper_bnd", "Adjacent");
+        model.component("comp1").selection("sel_copper_bnd").label("conductor boundaries (boundary layers)");
         model.component("comp1").selection("sel_copper_bnd").set("input", new String[]{"sel_loss"});
+        model.component("comp1").mesh("mesh1").feature("bl1").selection().named("sel_loss");
+        model.component("comp1").mesh("mesh1").feature("bl1").feature("blp1").selection().named("sel_copper_bnd");
         model.component("comp1").mesh("mesh1").feature("bl1").feature("blp1").set("blnlayers", 6);
         model.component("comp1").mesh("mesh1").feature("bl1").feature("blp1").set("blhminfact", 1);
         model.component("comp1").mesh("mesh1").feature("bl1").feature("blp1").set("blhmin", "delta/4*mesh_scale");

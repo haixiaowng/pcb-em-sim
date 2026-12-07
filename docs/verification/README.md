@@ -50,7 +50,9 @@ the numbers** (mesh convergence with `--mesh-scale 0.5` / a halved adaptive erro
 open boundary, current balance). The scripts were generated against the MPh 1.4, COMSOL 6.2 Java and PyAEDT 1.11
 APIs but have **not been run against COMSOL or Maxwell here** (no licence on this machine): the unit tests
 type-check the Java files against a stub of the COMSOL API calls they use, run every Python script against fake
-MPh / PyAEDT modules, and check that every model number is in the scripts' code. If a COMSOL feature tag
+MPh / PyAEDT modules (the fake MPh enforces the COMSOL rules a script can break silently: a selection is
+created before it is referenced, the all-domains background material comes first in the Materials list because a
+lower material overrides the ones above it, materials go on domains, not edges), and check that every model number is in the scripts' code. If a COMSOL feature tag
 differs in your version, build that feature once in the GUI, save the model as Java and compare the call.
 
 ## Model JSON (`<id>_model.json`, `schema: "pcbem.reference_model/1"`)
@@ -158,13 +160,9 @@ Tolerances, clarification 3). Three numbers per map, each a row of the table:
 
 ## The table `verify` prints
 
-```
-benchmark | quantity | tool value | reference value | unit | error % | tol % | status | peak loc. err mm | reference source
-V2        | Z0       | 47.8787    | 47.91           | ohm  | -0.065  | 3     | PASS   | -                | COMSOL via MPh (COMSOL Multiphysics 6.2.0.290) [V2.csv:2]
-V5b       | L_dc     | 2.21916e-08| 2.205e-08       | H    | +0.642  | 5     | PASS (was SELF-REF) | -   | ...
-...
-14 passed, 0 failed; 2 former SELF-REF row(s) now checked against an external reference
-```
+See the worked example below for the real output on a reference folder. Columns: benchmark | quantity | tool value
+| reference value | unit | error % (signed) | tol % | status | peak loc. err mm | reference source [file:line],
+then one line per map, the notes and `N passed, M failed`.
 
 * error % is signed, `100 (tool - reference) / reference`; tolerances are the brief's (Z0 / eeff 3 %, DC R and
   IR drop 3 %, loop L 5 %, AC R 10 %, peak E / H 10 %, map L2 10 %) and, for C/L matrix entries (3 %) and
@@ -172,7 +170,67 @@ V5b       | L_dc     | 2.21916e-08| 2.205e-08       | H    | +0.642  | 5     | P
 * a row the tool labels SELF-REF becomes PASS/FAIL against the external reference (`(was SELF-REF)`);
 * malformed files are listed as `error: file:line: what is wrong (what to do)` and count as failures;
   reference values that match no tool row are listed as notes; `--json OUT` writes the comparison
-  (`schema: "pcbem.verify/1"`).
+  (`schema: "pcbem.verify/1"`);
+* if **no** reference value matches a tool row (an empty folder, wrong file names, the tool's quantity names not
+  used) `verify` prints `error: no reference value matched any tool row ...` and exits with status 1, never
+  `0 passed, 0 failed` with status 0.
 
 Board-region references (`refs/<region id>.csv`) have no benchmark row: compare their `R_dc` / `L_dc` with the
 run's `results.json` (`refinements`: tier 2, `tables.loop_inductance`: tier 1).
+
+## Worked example: check your first real run against this
+
+[`example_refs/`](example_refs/) is a **synthetic** reference folder in the formats a first COMSOL run produces
+(written by `python scripts/make_verify_example.py`; the scalar values are plausible numbers, *not* COMSOL results,
+and the V8b map is the exact Biot-Savart field of the filament):
+
+| file | format | what it shows |
+|---|---|---|
+| `V2.txt` | COMSOL table export, `% Z0 (Ω)` | an exact-reference row; the unit `Ω` is read as ohm |
+| `V5b.txt` | COMSOL table export, `% mesh_scale (1)   L_dc (nH)    L_1MHz (nH)`, two rows | a mesh-halving sweep: the **last** row is used, nH converted to H; two SELF-REF rows become PASS; the extra `mesh_scale` column is listed as a note |
+| `V1b.csv` | the scripts' CSV | two SELF-REF rows become PASS |
+| `V8b_H.txt` | COMSOL data export, `% Length unit: mm`, columns `mf.Hx (A/m)` ... on a 45 x 45 grid over +-12 mm | the map is interpolated onto the tool's 41 x 41 grid (+-10 mm, 0.5 mm) |
+
+The full loop on the COMSOL machine is
+
+```bash
+pcb-em-sim export-reference --benchmark V5b --out refmodels/       # or use reference_scripts/ as committed
+python refmodels/V5b_mph.py                                       # COMSOL: writes refmodels/refs/V5b.csv
+python refmodels/V5b_mph.py --mesh-scale 0.5   # mesh check (header): rewrites refs/V5b.csv, keep the first
+pcb-em-sim verify --refs refmodels/refs --results docs/verification/benchmarks_full.json
+```
+
+and on the example folder:
+
+```
+$ pcb-em-sim verify --refs docs/verification/example_refs --results docs/verification/benchmarks_full.json
+pcb-em-sim verify: tool results docs/verification/benchmarks_full.json (full profile) vs external references
+benchmark | quantity                        | tool value  | reference value | unit | error % | tol % | status              | peak loc. err mm | reference source
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+V1b       | Z0                              | 50.1578     | 50.21           | ohm  | -0.104  | 3     | PASS (was SELF-REF) | -                | SYNTHETIC example (not a COMSOL result) (COMSOL Multiphysics 6.2.0.290) [V1b.csv:2]
+V1b       | eeff                            | 3.30255     | 3.2991          | 1    | +0.104  | 3     | PASS (was SELF-REF) | -                | SYNTHETIC example (not a COMSOL result) (COMSOL Multiphysics 6.2.0.290) [V1b.csv:3]
+V2        | Z0                              | 47.8787     | 47.951          | ohm  | -0.151  | 3     | PASS                | -                | COMSOL table export V2.txt (COMSOL 6.2.0.290) [V2.txt:7]
+V5b       | L_dc                            | 2.21916e-08 | 2.22700e-08     | H    | -0.352  | 5     | PASS (was SELF-REF) | -                | COMSOL table export V5b.txt (COMSOL 6.2.0.290) [V5b.txt:8]
+V5b       | L_1MHz                          | 6.50408e-09 | 6.53100e-09     | H    | -0.412  | 5     | PASS (was SELF-REF) | -                | COMSOL table export V5b.txt (COMSOL 6.2.0.290) [V5b.txt:8]
+V8b       | map_L2 (H map rel. L2)          | 0.00253277  | 0               | 1    | +0.253  | 10    | PASS                | -                | COMSOL data export V8b_H.txt (COMSOL 6.2.0.290) [V8b_H.txt]
+V8b       | H_map_peak (max |H| on the map) | 36.6379     | 36.6261         | A/m  | +0.032  | 10    | PASS                | 0.000 (tol 1)    | COMSOL data export V8b_H.txt (COMSOL 6.2.0.290) [V8b_H.txt]
+  V8b map: 1681 of 1681 grid points compared (points within 0.2 mm of conductors excluded; 0 outside the reference); linear interpolation of the reference (2025 points) onto the tool grid
+  note: reference V5b mesh_scale (V5b.txt:8) not compared: no tool row
+7 passed, 0 failed; 4 former SELF-REF row(s) now checked against an external reference; 3 tool row(s) of these benchmarks have no reference value
+$ echo $?
+0
+```
+
+What to look for in your own run: every row of your benchmarks appears (a missing row is listed as a note: check
+the quantity name); `reference source` names your file and line; the map line says how many grid points were
+compared and whether the reference was interpolated; `peak loc. err` is within its tolerance.
+
+A FAIL and a malformed file (here `V2.txt` edited to 50.6 Ω and `L_dc` typed as `22.1O` in a CSV) look like this,
+with exit status 1:
+
+```
+V2        | Z0       | 47.8787    | 50.6            | ohm  | -5.378  | 3     | FAIL   | -                | COMSOL table export V2.txt (COMSOL 6.2.0.290) [V2.txt:7]
+Reference file errors (each counts as a failure):
+  error: refs/V5b.csv:2: value '22.1O' is not a number
+0 passed, 2 failed (1 malformed reference file(s))
+```

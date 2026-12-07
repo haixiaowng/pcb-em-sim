@@ -240,15 +240,7 @@ public class V8b_comsol {
         model.component("comp1").selection("sel_side4").set("condition", "inside");
 
         // ---- materials -----------------------------------------------------------------------
-        model.component("comp1").material().create("mat_copper", "Common");
-        model.component("comp1").material("mat_copper").label("copper");
-        model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermittivity", new String[]{"copper_er"});
-        model.component("comp1").material("mat_copper").propertyGroup("def").set("electricconductivity", new String[]{"copper_sigma"});
-        model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermeability", new String[]{"copper_mur"});
-        model.component("comp1").selection().create("sel_mat_copper", "Union");
-        model.component("comp1").selection("sel_mat_copper").set("entitydim", 3);
-        model.component("comp1").selection("sel_mat_copper").set("input", new String[]{"sel_side1", "sel_side2", "sel_side3", "sel_side4"});
-        model.component("comp1").material("mat_copper").selection().named("sel_mat_copper");
+        // background material first: a material lower in the list overrides the ones above it
         model.component("comp1").material().create("mat_air", "Common");
         model.component("comp1").material("mat_air").label("air");
         model.component("comp1").material("mat_air").propertyGroup("def").set("relpermittivity", new String[]{"air_er"});

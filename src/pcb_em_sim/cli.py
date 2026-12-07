@@ -238,7 +238,8 @@ def cmd_verify(a: argparse.Namespace) -> int:
     print_report(doc)
     if a.json:
         print(f"JSON written to {a.json}")
-    return EXIT_ERROR if doc["summary"]["failed"] else EXIT_OK
+    s = doc["summary"]
+    return EXIT_ERROR if s["failed"] or s.get("nothing_compared") else EXIT_OK
 
 
 def cmd_export_reference(a: argparse.Namespace) -> int:

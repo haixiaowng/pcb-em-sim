@@ -253,6 +253,7 @@ def build(model, mesh_scale=1.0):
     model.component("comp1").selection("sel_strip").set("condition", "inside")
 
     # ---- materials -----------------------------------------------------------------------
+    # background material first: a material lower in the list overrides the ones above it
     model.component("comp1").material().create("mat_FR4", "Common")
     model.component("comp1").material("mat_FR4").label("FR4")
     model.param().set("er_FR4", "FR4_er", "relative permittivity in use (set to 1 for the C0 solve)")

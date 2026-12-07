@@ -224,13 +224,22 @@ def compare(bench: dict, results_path: Path, refs: RefSet) -> dict:
                     if (b, q) not in used and any(x.benchmark == b for x in refs.scalars + refs.maps)]
     n_pass = sum(r["status"] == "PASS" for r in out)
     n_fail = sum(r["status"] == "FAIL" for r in out) + len(refs.errors)
+    nothing = None
+    if not out:
+        ids = sorted({b for b, _ in tool_rows})
+        nothing = (f"no reference value matched any tool row: {len(refs.scalars)} scalar(s) and {len(refs.maps)} "
+                   f"map(s) read, {len(unmatched)} unmatched. Reference file names must start with a benchmark id "
+                   f"of the results ({', '.join(ids[:8])}{' ...' if len(ids) > 8 else ''}) and quantities use the "
+                   "tool's names (`pcb-em-sim benchmarks --list`); see docs/verification/README.md")
     return {"schema": SCHEMA, "created": dt.datetime.now(dt.timezone.utc).isoformat(),
             "results": str(results_path), "tool_version": bench.get("tool_version"),
             "benchmarks_profile": bench.get("profile"), "rows": out,
             "summary": {"passed": n_pass, "failed": n_fail, "file_errors": len(refs.errors),
                         "self_ref_now_checked": sum(r["status"] in ("PASS", "FAIL") and r.get("tool_status") ==
                                                     "SELF-REF" for r in out),
-                        "unmatched_references": len(unmatched), "tool_rows_without_reference": len(not_compared)},
+                        "unmatched_references": len(unmatched), "tool_rows_without_reference": len(not_compared),
+                        "nothing_compared": nothing is not None},
+            "nothing_compared_reason": nothing,
             "errors": [str(e) for e in refs.errors], "unmatched": unmatched, "not_compared": not_compared,
             "ignored_files": [{"file": f, "reason": r} for f, r in refs.ignored], "notes": notes}
 
@@ -289,11 +298,14 @@ def print_report(doc: dict, out: TextIO | None = None) -> None:
         print(f"  note: ignored {f['file']}: {f['reason']}", file=out)
     s = doc["summary"]
     nc = s["tool_rows_without_reference"]
+    if s.get("nothing_compared"):
+        print(f"error: {doc.get('nothing_compared_reason')}", file=out)
     print(f"{s['passed']} passed, {s['failed']} failed"
           + (f" ({s['file_errors']} malformed reference file(s))" if s["file_errors"] else "")
           + (f"; {s['self_ref_now_checked']} former SELF-REF row(s) now checked against an external reference"
              if s["self_ref_now_checked"] else "")
-          + (f"; {nc} tool row(s) of these benchmarks have no reference value" if nc else ""), file=out)
+          + (f"; {nc} tool row(s) of these benchmarks have no reference value" if nc else "")
+          + ("; nothing compared (exit status 1)" if s.get("nothing_compared") else ""), file=out)
 
 
 def _ids_and_units(bench: dict) -> tuple[list[str], dict, dict]:
@@ -346,9 +358,8 @@ def run_verify(refs_dir: Path, results: Path | None = None, *, workers: int | No
     ids, units, known = _ids_and_units(bench)
     refs = load_refs(refs_dir, sorted(set(ids) | set(all_ids)), units, known)
     doc = compare(bench, results, refs)
-    if not doc["rows"] and not refs.errors:
-        raise PcbEmError(f"--refs {refs_dir}: no reference value matched a tool row; quantities must use the "
-                         "tool's names (see `pcb-em-sim benchmarks --list` and docs/verification/README.md)")
+    if doc["summary"].get("nothing_compared"):
+        doc["nothing_compared_reason"] = f"--refs {refs_dir}: {doc['nothing_compared_reason']}"
     if json_out is not None:
         Path(json_out).parent.mkdir(parents=True, exist_ok=True)
         Path(json_out).write_text(json.dumps(doc, indent=1, default=float))

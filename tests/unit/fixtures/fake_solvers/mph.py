@@ -3,6 +3,16 @@
 NOT MPh. Every node is chainable; ``getReal()`` returns 1.0; a ``Data`` export writes a COMSOL-style text file on
 the grid given by its ``gridx3/gridy3/gridz3`` (``range(a, step, b)``) settings, so the generated scripts run end
 to end and write their refs/ files. The calls are appended to ``CALLS`` (and to $FAKE_MPH_LOG if set).
+
+It enforces the COMSOL rules a script can break without a syntax error (raising ``FakeComsolError`` as COMSOL
+would fail or silently mis-solve):
+
+* a selection is referenced (``.named(tag)``, or as an ``input`` / ``add`` / ``subtract`` of another selection)
+  only after ``component.selection().create(tag, ...)``;
+* material precedence: a material lower in the Materials list overrides the ones above it on shared domains, so a
+  material assigned to all domains (``selection().all()``) after another material has been given domains would
+  override it (copper / FR-4 becoming air) -- refused;
+* a material is assigned to a selection of domains (entity dimension = geometry dimension), not edges/boundaries.
 """
 from __future__ import annotations
 
@@ -10,6 +20,58 @@ import math
 import os
 
 CALLS: list[str] = []
+SELECTIONS: set[str] = set()
+MATERIALS: list[list] = []          # [tag, "all" | selection tag | None] in creation order
+SELDIM: dict[str, int] = {}         # selection tag -> entity dimension
+GEOM = {"dim": None}
+
+
+class FakeComsolError(RuntimeError):
+    """What real COMSOL would reject (or silently mis-solve)."""
+
+
+def _check(path: str, name: str, args: tuple) -> None:
+    a = [str(x) for x in args]
+    if name == "create" and path.endswith("component(comp1).selection()"):
+        SELECTIONS.add(a[0])
+        if len(a) > 1 and a[1] == "Adjacent" and GEOM["dim"]:
+            SELDIM[a[0]] = GEOM["dim"] - 1                  # Adjacent outputs boundaries by default
+    elif name == "create" and path == "model.component(comp1).geom()":
+        GEOM["dim"] = int(a[1])
+    elif name == "set" and path.startswith("model.component(comp1).selection(") and a[0] == "entitydim":
+        SELDIM[path[len("model.component(comp1).selection("):-1]] = int(a[1])
+    elif name == "named":
+        if a[0] not in SELECTIONS:
+            raise FakeComsolError(f"{path}.named({a[0]!r}): unknown selection {a[0]!r} (not created yet)")
+        _material_sel(path, a[0])
+    elif name == "all":
+        _material_sel(path, "all")
+    elif name == "set" and ".component(comp1).selection(" in path and a[0] in ("input", "add", "subtract"):
+        items = args[1] if isinstance(args[1], (list, tuple)) else [args[1]]
+        missing = [str(i) for i in items if str(i) not in SELECTIONS]
+        if missing:
+            raise FakeComsolError(f"{path}.set({a[0]!r}): unknown input selection(s) {missing}")
+    elif name == "create" and path.endswith("component(comp1).material()"):
+        MATERIALS.append([a[0], None])
+
+
+def _material_sel(path: str, sel: str) -> None:
+    pre = "model.component(comp1).material("
+    if not (path.startswith(pre) and path.endswith(").selection()")):
+        return
+    tag = path[len(pre):-len(").selection()")]
+    entry = next((m for m in MATERIALS if m[0] == tag), None)
+    if entry is None:
+        raise FakeComsolError(f"material {tag!r} configured before material().create")
+    if sel != "all" and GEOM["dim"] and SELDIM.get(sel, GEOM["dim"]) != GEOM["dim"]:
+        raise FakeComsolError(f"material {tag!r} assigned to {sel!r} of entity dimension {SELDIM[sel]}; materials "
+                              f"need domains (dimension {GEOM['dim']})")
+    if sel == "all":
+        covered = [m[0] for m in MATERIALS[:MATERIALS.index(entry)] if m[1] not in (None, "all")]
+        if covered:
+            raise FakeComsolError(f"material {tag!r} on all domains is below {covered} in the Materials list and "
+                                  f"overrides them (create the background material first)")
+    entry[1] = sel
 
 
 def _range(a, step, b):
@@ -30,6 +92,7 @@ class Node:
     def __getattr__(self, name):
         def call(*args):
             CALLS.append(f"{self.path}.{name}{tuple(str(a) for a in args)}")
+            _check(self.path, name, args)
             if name == "set" and len(args) >= 2:
                 self.props[str(args[0])] = args[1]
             if name == "tags":

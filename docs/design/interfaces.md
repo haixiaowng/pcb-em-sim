@@ -406,12 +406,12 @@ A SELF-REF case with an external reference becomes PASS/FAIL against that refere
 rows: [{benchmark, quantity, tool_value, reference_value, unit, error_pct, tolerance_pct, status, tool_status,
 peak_location_error_mm, location_tolerance_mm?, reference_source, reference_file, map?}], errors: ["file:line: message"],
 unmatched, not_compared, ignored_files, notes, summary: {passed, failed, file_errors, self_ref_now_checked,
-unmatched_references, tool_rows_without_reference}}`), `--workers N` and `-q`. Without `--results` only the benchmarks named by the reference
+unmatched_references, tool_rows_without_reference, nothing_compared}, nothing_compared_reason}`), `--workers N` and `-q`. Without `--results` only the benchmarks named by the reference
 files are run. Map rows: the L2 row keeps the tool's quantity name (`map_L2`, `J_map_L2`) and a
 `<field>_map_peak` row compares max |F|; references are linearly interpolated onto the tool's grid (exact match
 when the points coincide), points within `exclude_within_m` of conductors are dropped, and peak locations of
 mirror-symmetric maps match the nearest tied peak. Units with SI prefixes are converted; a malformed file is
-reported as `file:line: message` and counts as a failure (exit 1). Formats in `docs/verification/README.md`.
+reported as `file:line: message` and counts as a failure (exit 1). When no reference value matches any tool row, `verify` prints the reason and exits 1. Formats in `docs/verification/README.md`.
 
 ## 8. `pcb-em-sim analyse BOARD [--datasheets DIR] [--stackup FILE] [--overrides FILE] [--thresholds FILE] [--analyses dc,loops,clearance,impedance,acr[,thermal,pdn]] [--profile smoke|full] [--refine REGION]... [--out DIR]`
 

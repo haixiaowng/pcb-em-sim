@@ -192,3 +192,78 @@ def test_export_model_roundtrip(tmp_path):
     export_model(m, tmp_path)
     back = ReferenceModel.from_json(json.loads((tmp_path / "V2_model.json").read_text()))
     assert back.geometry == m.geometry and back.excitations == m.excitations
+
+
+_FAKE_CASES = {
+    "material_override": """
+j.component('comp1').geom().create('geom1', 2)
+j.component('comp1').selection().create('sel_cu', 'Box')
+j.component('comp1').selection('sel_cu').set('entitydim', 2)
+j.component('comp1').material().create('mat_copper', 'Common')
+j.component('comp1').material('mat_copper').selection().named('sel_cu')
+j.component('comp1').material().create('mat_air', 'Common')
+j.component('comp1').material('mat_air').selection().all()
+""",
+    "named_before_created": """
+j.component('comp1').mesh('mesh1').feature('bl1').feature('blp1').selection().named('sel_copper_bnd')
+j.component('comp1').selection().create('sel_copper_bnd', 'Adjacent')
+""",
+    "unknown_input": """
+j.component('comp1').selection().create('sel_u', 'Union')
+j.component('comp1').selection('sel_u').set('input', ['sel_nope'])
+""",
+    "material_on_edges": """
+j.component('comp1').geom().create('geom1', 3)
+j.component('comp1').selection().create('sel_loop', 'Box')
+j.component('comp1').selection('sel_loop').set('entitydim', 1)
+j.component('comp1').material().create('mat_copper', 'Common')
+j.component('comp1').material('mat_copper').selection().named('sel_loop')
+""",
+}
+
+
+@pytest.mark.parametrize("case", list(_FAKE_CASES))
+def test_fake_mph_enforces_comsol_rules(case, tmp_path):
+    """The fake refuses what real COMSOL rejects or silently mis-solves (so the script tests have teeth)."""
+    code = "import mph\nj = mph.start().create('t').java\n" + _FAKE_CASES[case]
+    env = dict(os.environ, PYTHONPATH=str(FIX / "fake_solvers"))
+    r = subprocess.run([sys.executable, "-c", code], cwd=str(tmp_path), env=env, capture_output=True, text=True)
+    assert r.returncode != 0 and "FakeComsolError" in r.stderr, (case, r.stderr[-800:])
+
+
+@pytest.mark.parametrize("bid", list(cases()))
+def test_comsol_material_order(exported, bid):
+    """Background material (all domains) first, conductors / dielectrics after it (COMSOL: lower overrides upper)."""
+    out, _ = exported
+    for f in (out / f"{bid}_mph.py", out / f"{bid}_comsol.java"):
+        txt = f.read_text()
+        created = re.findall(r'material\(\)\.create\("(mat_\w+)"', txt)
+        alls = re.findall(r'material\("(mat_\w+)"\)\.selection\(\)\.all\(\)', txt)
+        assert len(alls) <= 1, (f.name, alls)
+        if alls and len(created) > 1:
+            assert created[0] == alls[0], (f.name, created, alls)
+        # every selection is created before it is referenced
+        for tag in set(re.findall(r'\.named\("(sel_\w+)"\)', txt)):
+            first_use = txt.index(f'.named("{tag}")')
+            assert f'selection().create("{tag}"' in txt[:first_use], (f.name, tag)
+
+
+def test_v5b_port_column_is_copper(exported):
+    out, _ = exported
+    for f in (out / "V5b_mph.py", out / "V5b_comsol.java"):
+        txt = f.read_text()
+        line = next(ln for ln in txt.splitlines() if 'selection("sel_mat_copper").set("input"' in ln)
+        assert '"sel_port"' in line, f.name
+        assert '"sel_port"' in next(ln for ln in txt.splitlines() if 'selection("sel_copper").set("input"' in ln)
+
+
+def test_committed_reference_scripts_are_current(exported):
+    """docs/verification/reference_scripts must equal a fresh `export-reference --all` (regenerate if this fails)."""
+    out, _ = exported
+    ref = ROOT / "docs" / "verification" / "reference_scripts"
+    if not ref.exists():
+        pytest.skip("no committed reference scripts")
+    stale = [p.name for p in sorted(out.glob("*_*.*")) if p.is_file()
+             and (not (ref / p.name).exists() or (ref / p.name).read_text() != p.read_text())]
+    assert not stale, ("regenerate: pcb-em-sim export-reference --all --out docs/verification/reference_scripts",
+                       stale)

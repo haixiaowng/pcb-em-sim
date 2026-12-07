@@ -253,6 +253,7 @@ def build(model, mesh_scale=1.0):
     model.component("comp1").selection("sel_rim").set("subtract", S("sel_top", "sel_bottom", "sel_via_hole"))
 
     # ---- materials -----------------------------------------------------------------------
+    # background material first: a material lower in the list overrides the ones above it
     model.component("comp1").material().create("mat_copper", "Common")
     model.component("comp1").material("mat_copper").label("copper")
     model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermittivity", S("copper_er"))

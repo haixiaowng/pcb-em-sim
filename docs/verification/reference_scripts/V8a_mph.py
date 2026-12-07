@@ -217,12 +217,7 @@ def build(model, mesh_scale=1.0):
     model.component("comp1").selection("sel_loop").set("condition", "inside")
 
     # ---- materials -----------------------------------------------------------------------
-    model.component("comp1").material().create("mat_copper", "Common")
-    model.component("comp1").material("mat_copper").label("copper")
-    model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermittivity", S("copper_er"))
-    model.component("comp1").material("mat_copper").propertyGroup("def").set("electricconductivity", S("copper_sigma"))
-    model.component("comp1").material("mat_copper").propertyGroup("def").set("relpermeability", S("copper_mur"))
-    model.component("comp1").material("mat_copper").selection().named("sel_loop")
+    # background material first: a material lower in the list overrides the ones above it
     model.component("comp1").material().create("mat_air", "Common")
     model.component("comp1").material("mat_air").label("air")
     model.component("comp1").material("mat_air").propertyGroup("def").set("relpermittivity", S("air_er"))
