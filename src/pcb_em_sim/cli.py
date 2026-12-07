@@ -201,6 +201,31 @@ def cmd_doctor(a: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------------------------
+# benchmarks
+# ---------------------------------------------------------------------------------------------
+def cmd_benchmarks(a: argparse.Namespace) -> int:
+    from .verification.registry import cases
+    from .verification.runner import print_table, run_benchmarks
+
+    if a.list:
+        for c in cases().values():
+            print(f"{c.id:<5} {c.group:<4} {c.kind:<9} {', '.join(c.quantities)[:60]:<60}  {c.title}")
+        return EXIT_OK
+    profile = "quick" if a.quick else "full"
+    if not a.quiet:
+        print(f"Running benchmarks ({profile} profile{', ' + a.only if a.only else ''}) ...", flush=True)
+    try:
+        doc = run_benchmarks(profile, a.only, a.maps_dir, a.json, workers=a.workers,
+                             progress=None if a.quiet else sys.stdout)
+    except ValueError as e:
+        raise PcbEmError(str(e)) from None
+    print_table(doc)
+    if a.json:
+        print(f"JSON written to {a.json}")
+    return EXIT_ERROR if doc["summary"]["failed"] else EXIT_OK
+
+
+# ---------------------------------------------------------------------------------------------
 # commands filled by later jobs
 # ---------------------------------------------------------------------------------------------
 def _not_implemented(name: str) -> Callable[[argparse.Namespace], int]:
@@ -265,12 +290,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", type=Path)
     s.set_defaults(func=_not_implemented("analyse"))
 
-    s = sub.add_parser("benchmarks", help="run the verification benchmark suite V1-V8")
-    s.add_argument("--quick", action="store_true")
-    s.add_argument("--only")
-    s.add_argument("--json", type=Path)
-    s.add_argument("--maps-dir", type=Path)
-    s.set_defaults(func=_not_implemented("benchmarks"))
+    s = sub.add_parser("benchmarks", help="run the verification benchmark suite V1-V8",
+                       description="Run the verification benchmarks (report Verification plan): every case is solved "
+                                   "on three mesh levels; exact-reference cases print PASS/FAIL against the pinned "
+                                   "references, self-referenced cases print SELF-REF with their convergence. "
+                                   "Exit code 1 if any row FAILs.")
+    s.add_argument("--quick", action="store_true", help="coarser mesh levels (still within every tolerance)")
+    s.add_argument("--only", help="comma-separated groups or cases, e.g. V1,V4b,V7")
+    s.add_argument("--json", type=Path, help="write the pcbem.benchmarks/1 JSON here")
+    s.add_argument("--maps-dir", type=Path, help="folder for field-map CSVs (default: <json folder>/maps)")
+    s.add_argument("--workers", type=int, help="parallel worker processes (default: half the cores)")
+    s.add_argument("--list", action="store_true", help="list the registered cases and exit")
+    s.add_argument("--quiet", "-q", action="store_true", help="no progress lines")
+    s.set_defaults(func=cmd_benchmarks)
 
     s = sub.add_parser("verify", help="compare benchmark results with COMSOL/Maxwell reference files")
     s.add_argument("--refs", type=Path, required=True)

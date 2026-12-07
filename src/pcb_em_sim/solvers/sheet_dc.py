@@ -263,14 +263,14 @@ def _mesh_layer(geom: BaseGeometry, h: float, h_fine: float, fine_shapes: Sequen
 
 def clean_geometry(g: BaseGeometry, h: float) -> BaseGeometry:
     """Make polygons safe to mesh: snap to a 0.1 um grid, drop repeated and nearly collinear vertices
-    (tolerance min(h / 50, 2 um)) and specks smaller than (h / 4)^2. Without this, near-duplicate vertices from
+    (tolerance min(h / 50, 0.2 um), far below any drill circle sagitta) and specks smaller than (h / 4)^2. Without this, near-duplicate vertices from
     boolean operations give gmsh zero-area triangles that destroy the current balance."""
     import shapely
     if g is None or g.is_empty:
         return g
     g = shapely.set_precision(g, 1e-7)
     g = shapely.remove_repeated_points(g, 1e-7)
-    g = g.simplify(min(h / 50, 2e-6), preserve_topology=True)
+    g = g.simplify(min(h / 50, 0.2e-6), preserve_topology=True)
     if not g.is_valid:
         g = g.buffer(0)
     keep = [q for q in _polys(g) if q.area > (h / 4) ** 2]
