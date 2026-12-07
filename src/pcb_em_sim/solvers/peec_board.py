@@ -33,11 +33,15 @@ VIA_PLATING_M = 25e-6
 
 @dataclass
 class SheetLayer:
-    name: str
+    """One copper sheet: the copper of one net on one layer (different nets on a layer are separate sheets, so
+    cells of neighbouring nets are never linked across a clearance gap)."""
+    name: str                        # unique sheet name, e.g. "Top|GND"
     z: float                         # centre height of the copper (m)
     thickness: float
-    geometry: BaseGeometry           # copper of the loop's nets on this layer (board frame, m)
+    geometry: BaseGeometry           # copper of the sheet (board frame, m)
     sigma: float = SIGMA_CU
+    layer: str = ""                  # board layer name (informational)
+    net: str = ""
 
 
 @dataclass
@@ -117,6 +121,7 @@ class SheetModelInfo:
     vias: int = 0
     warnings: list[str] = field(default_factory=list)
     node_of_pad: dict = field(default_factory=dict)
+    grid: GridSpec | None = None
 
 
 def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, float], *,
@@ -124,39 +129,65 @@ def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, 
                port: tuple[str, str] | None = None, port_column: bool = False,
                shorts: Sequence[tuple[str, str]] = (), grid: GridSpec = GridSpec(),
                extra_keys: tuple[Sequence[float], Sequence[float]] = ((), ()),
+               copper_edge_keys: bool = True, max_filaments: int | None = None,
                description: str = "") -> tuple[PeecModel, SheetModelInfo]:
     """Build the PEEC model of copper sheets in a window (see the module docstring).
 
     ``port`` = (plus pad, minus pad); ``port_column`` adds the port's vertical current column (pads on
     different layers). ``shorts`` are closed switches between pads (e.g. a FET's drain and source).
+    ``copper_edge_keys``: put grid lines on every copper edge (exact Manhattan copper; benchmarks) or only on
+    pads and vias (boards: copper outlines are then followed by the cells, staircase). ``max_filaments``: the grid
+    is coarsened in 1.25x steps until the estimated filament count fits (the dense solve scales as N^2-N^3).
     """
     x0, y0, x1, y1 = window
     win = sbox(x0, y0, x1, y1)
     geoms = {L.name: L.geometry.intersection(win) for L in layers}
-    kx, ky = _edge_keys(list(geoms.values()) + [p.geometry for p in pads], grid.h_min)
-    for v in vias:
-        r = v.drill / 2
-        kx += [v.x - r, v.x + r]
-        ky += [v.y - r, v.y + r]
-    kx += list(extra_keys[0])
-    ky += list(extra_keys[1])
-    xl = graded_lines(kx, x0, x1, grid.h_min, grid.h_max, grid.growth)
-    yl = graded_lines(ky, y0, y1, grid.h_min, grid.h_max, grid.growth)
-    cx, cy = (xl[:-1] + xl[1:]) / 2, (yl[:-1] + yl[1:]) / 2
+    zs = {L.name: L.z for L in layers}
+
+    def layout(g: GridSpec):
+        if copper_edge_keys:
+            kx, ky = _edge_keys(list(geoms.values()) + [p.geometry for p in pads], g.h_min)
+        else:
+            kx, ky = _edge_keys([p.geometry.envelope for p in pads], g.h_min)
+        for v in (vias if copper_edge_keys else ()):        # boards: a via joins the cell it falls in
+            r = v.drill / 2
+            kx += [v.x - r, v.x + r]
+            ky += [v.y - r, v.y + r]
+        kx += list(extra_keys[0])
+        ky += list(extra_keys[1])
+        xl = graded_lines(kx, x0, x1, g.h_min, g.h_max, g.growth)
+        yl = graded_lines(ky, y0, y1, g.h_min, g.h_max, g.growth)
+        cx, cy = (xl[:-1] + xl[1:]) / 2, (yl[:-1] + yl[1:]) / 2
+        CX, CY = np.meshgrid(cx, cy, indexing="ij")
+        pad_masks = {p.name: (p.layer, shapely.contains_xy(p.geometry, CX, CY)) for p in pads}
+        masks = {}
+        for L in layers:
+            mask = shapely.contains_xy(geoms[L.name], CX, CY) if not geoms[L.name].is_empty \
+                else np.zeros(CX.shape, bool)
+            for lay, pm in pad_masks.values():
+                if lay == L.name:
+                    mask |= pm                                 # pads are copper of their layer
+            masks[L.name] = mask
+        for v in vias:                                         # the via's own cell is copper of each sheet it joins
+            i = int(np.clip(np.searchsorted(xl, v.x) - 1, 0, len(cx) - 1))
+            j = int(np.clip(np.searchsorted(yl, v.y) - 1, 0, len(cy) - 1))
+            for l in v.layers:
+                if l in masks:
+                    masks[l][i, j] = True
+        nlinks = sum(int((mk[:-1, :] & mk[1:, :]).sum() + (mk[:, :-1] & mk[:, 1:]).sum()) for mk in masks.values())
+        return xl, yl, cx, cy, CX, CY, pad_masks, masks, nlinks * g.nt + len(vias)
+
+    for _ in range(16):
+        xl, yl, cx, cy, CX, CY, pad_masks, masks, nfil = layout(grid)
+        if max_filaments is None or nfil <= max_filaments:
+            break
+        grid = GridSpec(grid.h_min * 1.25, grid.h_max * 1.25, grid.growth, grid.nt)
     dx, dy = np.diff(xl), np.diff(yl)
-    CX, CY = np.meshgrid(cx, cy, indexing="ij")
     m = PeecModel(description or "PCB loop (sheet-grid PEEC)")
     info = SheetModelInfo(window, xl, yl)
     node_idx: dict[str, np.ndarray] = {}
-    zs = {L.name: L.z for L in layers}
-    pad_masks: dict[str, tuple[str, np.ndarray]] = {}
-    for p in pads:
-        pad_masks[p.name] = (p.layer, shapely.contains_xy(p.geometry, CX, CY))
     for gi, L in enumerate(layers):
-        mask = shapely.contains_xy(geoms[L.name], CX, CY) if not geoms[L.name].is_empty else np.zeros(CX.shape, bool)
-        for pname, (lay, pm) in pad_masks.items():
-            if lay == L.name:
-                mask |= pm                                 # pads are copper of their layer
+        mask = masks[L.name]
         idx = np.full(CX.shape, -1, int)
         m.groups[gi] = L.name
         for i, j in zip(*np.nonzero(mask)):
@@ -179,6 +210,7 @@ def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, 
             m.add_bar(idx[i, j], idx[i, j + 1], dx[i], L.thickness, wdir=(1.0, 0, 0), sigma=sig, nt=grid.nt,
                       group=gi)
         info.links += int((mask[:-1, :] & mask[1:, :]).sum() + (mask[:, :-1] & mask[:, 1:]).sum())
+    info.grid = grid
 
     def cell_node(layer: str, x: float, y: float, within: float | None = None) -> int | None:
         idx = node_idx[layer]
@@ -244,3 +276,207 @@ def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, 
                                                   nt=grid.nt, nx=len(cx), ny=len(cy)),
                   cells=info.cells, vias=info.vias, warnings=info.warnings)
     return m, info
+
+
+# ---------------------------------------------------------------------------------------------
+# board API
+# ---------------------------------------------------------------------------------------------
+@dataclass
+class HotLoop:
+    """A high-di/dt loop on a board: the port component (its two pads; e.g. the input capacitor), the closed
+    switches (pad pairs shorted, e.g. high-side and low-side FET drain-source) and the nets the loop runs on."""
+    name: str
+    port: tuple[str, str, str]                          # (ref, plus pad, minus pad)
+    shorts: list[tuple[str, str, str]] = field(default_factory=list)   # (ref, pad a, pad b)
+    nets: list[str] = field(default_factory=list)       # default: the nets of the port and short pads
+    window: tuple[float, float, float, float] | None = None   # default: 30-40 mm square around the loop pads
+
+
+def _side_layer(board, ref: str) -> str:
+    fp = board.footprint(ref)
+    names = board.copper_layer_names
+    return names[-1] if fp is not None and fp.side == "bottom" else names[0]
+
+
+def _pad_poly(p) -> BaseGeometry:
+    from shapely.geometry import Point, Polygon
+    return Polygon(p.outline) if len(p.outline) >= 3 else Point(*p.at).buffer(min(p.size) / 2)
+
+
+def loop_window(board, loop: HotLoop, side_min: float = 30e-3, side_max: float = 40e-3,
+                margin: float = 5e-3) -> tuple[float, float, float, float]:
+    """Square window centred on the loop's pads: side = pad extent + 2 x margin, clamped to 30-40 mm (report:
+    a window reaching >= 5 mm beyond the loop stays within 0.1 % of the full-board L)."""
+    pts = []
+    for ref, *pads in [loop.port] + list(loop.shorts):
+        for n in pads:
+            p = board.pad(ref, n)
+            if p is None:
+                raise ValueError(f"hot loop {loop.name}: pad {ref}.{n} not found on the board")
+            pts.append(p.at)
+    xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+    ext = max(max(xs) - min(xs), max(ys) - min(ys))
+    side = min(max(ext + 2 * margin, side_min), max(side_max, ext + 2 * margin))
+    cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+    return (cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
+
+
+def loop_from_board(board, loop: HotLoop, *, grid: GridSpec = GridSpec(h_min=0.2e-3, h_max=1.0e-3),
+                    max_filaments: int = 4000, plating: float = VIA_PLATING_M
+                    ) -> tuple[PeecModel, SheetModelInfo, list[dict]]:
+    """PEEC model of a hot loop on a board (see :class:`HotLoop`). The grid is coarsened by 1.3x steps until the
+    model has at most ``max_filaments`` filaments (grid lines on the pads and vias; copper outlines followed by the cells). Returns (model, info, assumptions)."""
+    from .sheet_dc import _board_layer_names, _copper_z
+    win = loop.window or loop_window(board, loop)
+    W = sbox(*win)
+    nets = list(loop.nets)
+    for ref, *pads in [loop.port] + list(loop.shorts):
+        for n in pads:
+            net = board.pad(ref, n).net
+            if net and net not in nets:
+                nets.append(net)
+    zt = _copper_z(board)
+    assumptions: list[dict] = [
+        {"field": "via_plating_thickness", "value": plating, "unit": "m", "category": "solver",
+         "reason": "barrel plating is not in the board files; 25 um assumed (PEEC via resistance)"},
+        {"field": f"loop[{loop.name}].switches", "value": [f"{r}.{a}-{b}" for r, a, b in loop.shorts], "unit": "",
+         "category": "solver", "reason": "closed switches modelled as ideal zero-impedance shorts between their "
+                                         "pads (package and die inductance not included)"},
+        {"field": f"loop[{loop.name}].port", "value": f"{loop.port[0]}.{loop.port[1]}/{loop.port[2]}", "unit": "",
+         "category": "solver", "reason": "the port component is replaced by a lumped port between its "
+                                         "equipotential pads (its own ESL is not part of the board loop L)"}]
+    sheets: list[SheetLayer] = []
+    for lay in board.copper_layer_names:
+        z, t = zt.get(lay, (None, None))
+        if not t:
+            t = 35e-6
+            assumptions.append({"field": f"copper_thickness[{lay}]", "value": t, "unit": "m", "category": "solver",
+                                "reason": "no copper thickness in the stackup; 1 oz assumed"})
+        if z is None:
+            z = 0.0
+        geo = board.net_geometry(lay)
+        for net in nets:
+            g = geo.get(net)
+            if g is None or g.is_empty:
+                continue
+            g = g.intersection(W)
+            if g.is_empty:
+                continue
+            sheets.append(SheetLayer(f"{lay}|{net}", -z, t, g, SIGMA_CU, lay, net))
+    names = {s.name for s in sheets}
+    vias: list[ViaSpec] = []
+    for net in nets:
+        for i, v in enumerate(board.vias_of_net(net)):
+            if not W.contains(sbox(v.at[0] - 1e-9, v.at[1] - 1e-9, v.at[0] + 1e-9, v.at[1] + 1e-9)):
+                continue
+            ls = [f"{n}|{net}" for n in _board_layer_names(board, v.layers) if f"{n}|{net}" in names]
+            if len(ls) >= 2:
+                vias.append(ViaSpec(v.at[0], v.at[1], v.drill, ls, plating, name=f"via:{net}:{i}"))
+        for p in board.pads_of_net(net):
+            if p.kind == "thru_hole" and p.drill and p.drill[0] > 0 and W.contains(sbox(*p.at, *p.at).buffer(1e-9)):
+                ls = [f"{n}|{net}" for n in _board_layer_names(board, p.layers) if f"{n}|{net}" in names]
+                if len(ls) >= 2:
+                    vias.append(ViaSpec(p.at[0], p.at[1], min(p.drill), ls, plating, name=f"{p.footprint}.{p.number}"))
+    pads: list[PadSpec] = []
+    for ref, *pnums in [loop.port] + list(loop.shorts):
+        lay = _side_layer(board, ref)
+        for n in pnums:
+            p = board.pad(ref, n)
+            sheet = f"{lay}|{p.net}"
+            if sheet not in names:
+                cand = [s for s in names if s.endswith(f"|{p.net}")]
+                if not cand:
+                    raise ValueError(f"hot loop {loop.name}: pad {ref}.{n} (net {p.net}) has no copper in the window")
+                sheet = cand[0]
+            pads.append(PadSpec(f"{ref}.{n}", sheet, _pad_poly(p).intersection(W)))
+    m, info = loop_model(sheets, win, vias=vias, pads=pads,
+                         port=(f"{loop.port[0]}.{loop.port[1]}", f"{loop.port[0]}.{loop.port[2]}"),
+                         shorts=[(f"{r}.{a}", f"{r}.{b}") for r, a, b in loop.shorts], grid=grid,
+                         copper_edge_keys=False, max_filaments=max_filaments, description=f"hot loop {loop.name}")
+    m.meta.update(loop=loop.name, nets=nets, sheets=[s.name for s in sheets],
+                  entities=[{"kind": "net", "name": n} for n in nets]
+                  + [{"kind": "pad", "ref": r, "number": a} for r, *ps in [loop.port] + list(loop.shorts) for a in ps])
+    return m, info, assumptions
+
+
+#: settings per analyse profile (filament budget of the finest level; coarse level = 0.45 x that budget)
+LOOP_PROFILES = {"smoke": {"max_filaments": 1800, "levels": 2}, "full": {"max_filaments": 4500, "levels": 2}}
+ACCURACY_NOTE = ("Tier-1 PCB loop-L accuracy: about 1-2 % at DC and about 3-5 % at 1 MHz until benchmark V5b is "
+                 "run against COMSOL/Maxwell; on boards the cell grid follows the copper as a staircase, so the "
+                 "Richardson error estimate below adds to that.")
+
+
+def analyse_loop(board, loop: HotLoop, freqs: Sequence[float] = (0.0, 1e6), *, profile: str = "smoke",
+                 map_height: float | None = 1e-3, map_n: int = 41, maps_dir=None,
+                 max_filaments: int | None = None) -> dict:
+    """Loop L(f), R(f), current distribution and |H| map of a board hot loop (tier-1 PEEC).
+
+    Two grid levels (filament budgets 0.45 x and 1 x the profile's) give a Richardson/mesh-change estimate.
+    Returns ``{"loop", "freqs_hz", "L_h", "R_ohm", "provenance", "assumptions", "map": {...} | None,
+    "model": PeecModel, "result": PeecResult}`` with values of the finest level. The H map (1 A at the port,
+    first non-zero frequency, else DC) is written to ``maps_dir/<loop>_H.csv`` at ``map_height`` above the top
+    copper surface.
+    """
+    import time as _time
+    from pathlib import Path
+
+    from .. import __version__
+    from ..provenance import provenance, solver_versions
+    from . import biot_savart as bs
+    from . import peec as P
+    from .convergence import richardson
+    prof = LOOP_PROFILES.get(profile, LOOP_PROFILES["smoke"])
+    nmax = max_filaments or prof["max_filaments"]
+    t0 = _time.perf_counter()
+    budgets = [int(nmax * 0.45), nmax] if prof["levels"] >= 2 else [nmax]
+    sols, models, infos, assumptions = [], [], [], []
+    for b in budgets:
+        m, info, assumptions = loop_from_board(board, loop, max_filaments=b)
+        sols.append(P.solve(m, freqs))
+        models.append(m)
+        infos.append(info)
+    res, m, info = sols[-1], models[-1], infos[-1]
+    rt = _time.perf_counter() - t0
+    conv_by_f = []
+    for k, f in enumerate(freqs):
+        vals = [s.L[k] for s in sols]
+        hs = [inf.grid.h_max for inf in infos]
+        c = richardson(vals, hs, [s.info["n_meshes"] for s in sols])
+        if len(vals) == 2:
+            c["note"] = "two grid levels: error estimate = last change (no extrapolation)"
+        conv_by_f.append(c)
+    g = info.grid
+    prov = provenance(
+        1, "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, "
+           "via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+        solver="pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+        solver_version=f"pcb-em-sim {__version__}; " + solver_versions("numpy", "scipy", "shapely"),
+        mesh=f"{m.n_filaments} filaments, {len(m.nodes)} nodes, grid {m.meta['grid']['nx']} x {m.meta['grid']['ny']} "
+             f"cells, {g.h_min * 1e3:.3g} mm at the port/switch pads graded to {g.h_max * 1e3:.3g} mm, window "
+             f"{(info.window[2] - info.window[0]) * 1e3:.1f} x {(info.window[3] - info.window[1]) * 1e3:.1f} mm",
+        dofs=res.info["n_meshes"], frequency_hz=[float(f) for f in freqs],
+        boundary_conditions="open space; copper outside the window ignored (report: < 0.1 % for >= 5 mm margin); "
+                            "1 V lumped port between the port component's pads, 1 A normalised",
+        convergence=conv_by_f[-1], convergence_per_frequency=conv_by_f, entities=m.meta.get("entities", []),
+        window_m=list(info.window), runtime_s=rt, accuracy_note=ACCURACY_NOTE, warnings=info.warnings,
+        sheets=m.meta.get("sheets"), vias=info.vias)
+    out = {"loop": loop.name, "freqs_hz": [float(f) for f in freqs], "L_h": [float(v) for v in res.L],
+           "R_ohm": [float(v) for v in res.R], "provenance": prov, "assumptions": assumptions, "map": None,
+           "model": m, "result": res}
+    if map_height is not None:
+        zt = max(n[2] for n in m.nodes) + max(m.f_t) / 2
+        z = zt + map_height
+        x0, y0, x1, y1 = info.window
+        pts = bs.grid((x0, x1), (y0, y1), z, (map_n, map_n))
+        fi = next((k for k, f in enumerate(freqs) if f > 0), 0)
+        H = res.field(pts, fi)
+        mag = np.linalg.norm(np.abs(H), axis=1) if np.iscomplexobj(H) else np.linalg.norm(H, axis=1)
+        ipk = int(np.argmax(mag))
+        mp = {"height_m": map_height, "z_m": z, "frequency_hz": float(freqs[fi]), "n": [map_n, map_n],
+              "min": float(mag.min()), "max": float(mag.max()), "peak_location_m": pts[ipk].tolist(),
+              "unit": "A/m", "per_ampere": True, "file": None}
+        if maps_dir is not None:
+            safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in loop.name)
+            mp["file"] = str(bs.write_map_csv(Path(maps_dir) / f"{safe}_H.csv", pts, H))
+        out["map"] = mp
+    return out
