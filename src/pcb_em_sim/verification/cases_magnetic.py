@@ -274,6 +274,13 @@ def _run_v5b(profile: str, maps_dir: Path | None = None) -> list[dict]:
         conv = richardson([L[k] for L in Ls], scales, dofs)
         crs = [dict(c, diff_pct_tool_vs_this=100 * (Ls[-1][k] - c["value"]) / c["value"]) if c.get("value")
                else c for c in xc.get(q, [])]
+        vals = [float(Ls[-1][k])] + [c["value"] for c in crs if c.get("value")]
+        spread = None
+        if len(vals) >= 2:
+            spread = {"methods": ["tool (tier-1 PEEC)"] + [c["method"].split(",")[0] for c in crs if c.get("value")],
+                      "values": vals, "spread_pct": 100 * (max(vals) - min(vals)) / (sum(vals) / len(vals)),
+                      "note": "spread (max - min) / mean of the tool and the available PEEC cross-checks: an "
+                              "uncertainty indicator until a COMSOL/Maxwell reference exists"}
         crs.append({"method": "Ruehli/Grover rectangular trace loop without a return plane (tier 0)",
                     "value": None, "applicable": False,
                     "note": "a return plane 0.2 mm below changes L completely; no closed form applies"})
@@ -284,7 +291,7 @@ def _run_v5b(profile: str, maps_dir: Path | None = None) -> list[dict]:
                                                        else "Im(Z)/omega"),
             res, conv, "V5b", f, rt, cross_checks=crs, R_ohm=float(Rs[-1][k]),
             grid={"h_min_m": g["h_min"], "h_max_m": g["h_max"], "nx": g["nx"], "ny": g["ny"]},
-            levels_R_ohm=[float(R[k]) for R in Rs])
+            levels_R_ohm=[float(R[k]) for R in Rs], cross_check_spread=spread)
         rows.append(self_ref_row("V5b", q, float(Ls[-1][k]), "H", prov))
     rows.append(_run_v5b_tier2(profile, float(Ls[-1][0])))
     return rows

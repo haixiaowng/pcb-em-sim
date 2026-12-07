@@ -722,8 +722,9 @@ def board_region_geometry(board, loop, *, bbox=None, body_height: float | None =
         wbr = max(min(ba[2] - ba[0], ba[3] - ba[1], bb[2] - bb[0], bb[3] - bb[1]), 0.2e-3)
         bridge = shapely.LineString([(ca.x, ca.y), (cb.x, cb.y)]).buffer(wbr / 2, cap_style="flat").union(
             shapely.Point(ca.x, ca.y).buffer(wbr / 2)).union(shapely.Point(cb.x, cb.y).buffer(wbr / 2))
-        top = surf + sgn * (body_height + 0.1e-3)
-        mid = surf + sgn * body_height
+        # the 0.1 mm thick bridge is centred on body_height, where tier 1 puts its bridge bar
+        top = surf + sgn * (body_height + 0.05e-3)
+        mid = surf + sgn * (body_height - 0.05e-3)
         boxes = [(pa, *sorted([surf, top])), (pb, *sorted([surf, top])), (bridge, *sorted([mid, top]))]
         bodies.append(Body(ref, kind, boxes, (pa, surf), (pb, surf), board.pad(ref, a).net, board.pad(ref, b).net,
                            names=(a, b)))

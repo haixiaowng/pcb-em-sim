@@ -1,7 +1,7 @@
 {
  "schema": "pcbem.benchmarks/1",
  "profile": "quick",
- "created": "2026-12-07T03:52:00.688233+00:00",
+ "created": "2026-12-07T09:18:16.959590+00:00",
  "tool_version": "0.2.0",
  "machine": {
   "cpu": "Apple M3",
@@ -10,7 +10,7 @@
   "os": "Darwin 25.6.0 (arm64)",
   "python": "3.12.16"
  },
- "wall_time_s": 22.903078542032745,
+ "wall_time_s": 62.22821429197211,
  "workers": 4,
  "cases": [
   {
@@ -18,15 +18,15 @@
    "group": "V5",
    "title": "Rectangular wire loop 20 x 10 mm, r 0.25 mm: L at DC / 1 MHz (PEEC) + DOLFINx",
    "kind": "exact",
-   "runtime_s": 22.716405207989737,
+   "runtime_s": 61.824571625038516,
    "error": null
   },
   {
    "id": "V5b",
    "group": "V5",
-   "title": "PCB U-loop over a 30 x 20 mm return plane: L at DC / 1 MHz (PEEC)",
+   "title": "PCB U-loop over a 30 x 20 mm return plane: L at DC / 1 MHz (PEEC) + DOLFINx region",
    "kind": "self-ref",
-   "runtime_s": 15.490178417006973,
+   "runtime_s": 33.67159029096365,
    "error": null
   },
   {
@@ -34,7 +34,7 @@
    "group": "V8",
    "title": "Circular loop R 10 mm: H on the axis at 5 mm",
    "kind": "exact",
-   "runtime_s": 0.47691491700243205,
+   "runtime_s": 0.5734199170256034,
    "error": null
   },
   {
@@ -42,7 +42,7 @@
    "group": "V8",
    "title": "Rectangular loop 20 x 10 mm: H centre, peak and 41 x 41 map at 5 mm",
    "kind": "exact",
-   "runtime_s": 0.2695299169863574,
+   "runtime_s": 0.3284642910002731,
    "error": null
   }
  ],
@@ -99,7 +99,7 @@
       "benchmark": "V5a"
      }
     ],
-    "runtime_s": 0.09449016599683091,
+    "runtime_s": 0.15281433297786862,
     "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
     "cross_checks": [
      {
@@ -110,7 +110,7 @@
      {
       "method": "PyPEEC 5.8.0 voxel PEEC, k = 3 voxels across the equal-GMD square wire, 1 kHz (DC distribution); optional cross-check",
       "value": 4.133870887066183e-08,
-      "runtime_s": 0.2442457500146702,
+      "runtime_s": 0.34877008298644796,
       "diff_pct_tool_vs_this": 0.9749548836834466
      },
      {
@@ -180,7 +180,7 @@
       "benchmark": "V5a"
      }
     ],
-    "runtime_s": 0.09449016599683091,
+    "runtime_s": 0.15281433297786862,
     "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
     "cross_checks": [
      {
@@ -200,10 +200,10 @@
   {
    "benchmark": "V5a",
    "quantity": "L_dc_tier2",
-   "tool_value": 4.090208608486186e-08,
+   "tool_value": 4.090304366711439e-08,
    "reference_value": 4.1743172333816724e-08,
    "unit": "H",
-   "error_pct": -2.0149073535397966,
+   "error_pct": -2.0126133682028127,
    "tolerance_pct": 5.0,
    "tolerance_source": "brief",
    "status": "PASS",
@@ -217,8 +217,8 @@
     "method": "tier-2 3D magnetostatic FEM (A formulation), first-order Nedelec, L = 2W/I^2 from the field energy",
     "solver": "DOLFINx (FEniCSx) N1curl + PETSc CG/hypre AMS",
     "solver_version": "DOLFINx 0.11.0 + PETSc 3.25.6 + gmsh 4.15.2",
-    "mesh": "gmsh tetrahedra, octant model: 311594 cells, 0.0625 mm at the wire, graded to 6 mm",
-    "dofs": 382708,
+    "mesh": "gmsh tetrahedra, octant model: 311900 cells, 0.0625 mm at the wire, graded to 6 mm",
+    "dofs": 383112,
     "frequency_hz": 0.0,
     "boundary_conditions": "n x A = 0 on the 100 mm octant box and on the x = 0 / y = 0 mirror planes; n x H = 0 on the loop plane z = 0; uniform J in two mitred cylinders",
     "convergence": {
@@ -226,33 +226,33 @@
      "levels": [
       {
        "scale": 1.0,
-       "value": 3.896090990529336e-08,
-       "dofs": 54666
+       "value": 3.895223164037089e-08,
+       "dofs": 54777
       },
       {
        "scale": 0.7,
-       "value": 4.009988041623023e-08,
-       "dofs": 146303
+       "value": 4.01003504942261e-08,
+       "dofs": 146770
       },
       {
        "scale": 0.5,
-       "value": 4.090208608486186e-08,
-       "dofs": 382708
+       "value": 4.090304366711439e-08,
+       "dofs": 383112
       }
      ],
-     "extrapolated": 4.281301577211647e-08,
-     "observed_order": 1.0417354390179598,
-     "error_estimate_pct": 4.463431628890702,
-     "last_change_pct": 1.961283018590412,
+     "extrapolated": 4.276832573878283e-08,
+     "observed_order": 1.0637060770023798,
+     "error_estimate_pct": 4.361363320745983,
+     "last_change_pct": 1.9624289561943873,
      "monotone": true,
-     "extrapolation_band_pct": 2.618884909261305
+     "extrapolation_band_pct": 2.566809814792797
     },
     "entities": [
      {
       "benchmark": "V5a"
      }
     ],
-    "runtime_s": 22.083642541023437,
+    "runtime_s": 60.9624705829774,
     "solver_detail": {
      "ksp": "cg",
      "pc": "hypre AMS (discrete gradient, edge constant vectors)",
@@ -274,16 +274,16 @@
   {
    "benchmark": "V5b",
    "quantity": "L_dc",
-   "tool_value": 2.2203706562745384e-08,
-   "reference_value": 2.2203706562745384e-08,
+   "tool_value": 2.220215509162712e-08,
+   "reference_value": 2.220215509162712e-08,
    "unit": "H",
-   "error_pct": 0.12484026245582773,
+   "error_pct": 0.13073963070071495,
    "tolerance_pct": 5.0,
    "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": "non-monotone",
-   "error_estimate_pct": 0.12484026245582773,
+   "error_estimate_pct": 0.13073963070071495,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -302,40 +302,40 @@
      "levels": [
       {
        "scale": 4.0,
-       "value": 2.2254219587153133e-08,
+       "value": 2.225392710983519e-08,
        "dofs": 951
       },
       {
        "scale": 2.0,
-       "value": 2.2231425728293237e-08,
+       "value": 2.2231182107201513e-08,
        "dofs": 1505
       },
       {
        "scale": 1.0,
-       "value": 2.2203706562745384e-08,
+       "value": 2.220215509162712e-08,
        "dofs": 3796
       }
      ],
-     "extrapolated": 2.2203706562745384e-08,
+     "extrapolated": 2.220215509162712e-08,
      "observed_order": null,
-     "error_estimate_pct": 0.12484026245582773,
-     "last_change_pct": -0.12484026245582773,
+     "error_estimate_pct": 0.13073963070071495,
+     "last_change_pct": -0.13073963070071495,
      "monotone": false,
-     "extrapolation_band_pct": 0.12484026245582773
+     "extrapolation_band_pct": 0.13073963070071495
     },
     "entities": [
      {
       "benchmark": "V5b"
      }
     ],
-    "runtime_s": 14.668585625011474,
+    "runtime_s": 25.64034891698975,
     "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
     "cross_checks": [
      {
       "method": "PyPEEC 5.8.0 voxel PEEC, 0.5 mm voxels, port across the gap (1 mm), 0.3 mm via column; optional cross-check (first-order staircase convergence, J1 trial)",
       "value": 2.2358440906663615e-08,
-      "runtime_s": 0.2579551250091754,
-      "diff_pct_tool_vs_this": -0.692062315812527
+      "runtime_s": 0.5811915419762954,
+      "diff_pct_tool_vs_this": -0.6990014003611361
      },
      {
       "method": "FastHenry",
@@ -361,22 +361,34 @@
      0.02043254464270928,
      0.02041974392020768,
      0.020452561797905482
-    ]
+    ],
+    "cross_check_spread": {
+     "methods": [
+      "tool (tier-1 PEEC)",
+      "PyPEEC 5.8.0 voxel PEEC"
+     ],
+     "values": [
+      2.220215509162712e-08,
+      2.2358440906663615e-08
+     ],
+     "spread_pct": 0.7014529834497305,
+     "note": "spread (max - min) / mean of the tool and the available PEEC cross-checks: an uncertainty indicator until a COMSOL/Maxwell reference exists"
+    }
    }
   },
   {
    "benchmark": "V5b",
    "quantity": "L_1MHz",
-   "tool_value": 6.518308733221813e-09,
-   "reference_value": 6.458404524284849e-09,
+   "tool_value": 6.518300456910171e-09,
+   "reference_value": 6.458370655752782e-09,
    "unit": "H",
-   "error_pct": 0.9275388172374968,
+   "error_pct": 0.9279399457200004,
    "tolerance_pct": 5.0,
    "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
-   "error_estimate_pct": 0.9275388172374968,
+   "error_estimate_pct": 0.9279399457200004,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -395,40 +407,40 @@
      "levels": [
       {
        "scale": 4.0,
-       "value": 6.679591260714864e-09,
+       "value": 6.67958945090458e-09,
        "dofs": 951
       },
       {
        "scale": 2.0,
-       "value": 6.573513240172e-09,
+       "value": 6.573512300719859e-09,
        "dofs": 1505
       },
       {
        "scale": 1.0,
-       "value": 6.518308733221813e-09,
+       "value": 6.518300456910171e-09,
        "dofs": 3796
       }
      ],
-     "extrapolated": 6.458404524284849e-09,
-     "observed_order": 0.9422677995986124,
-     "error_estimate_pct": 0.9275388172374968,
-     "last_change_pct": -0.8469145787591551,
+     "extrapolated": 6.458370655752782e-09,
+     "observed_order": 0.9420642362521152,
+     "error_estimate_pct": 0.9279399457200004,
+     "last_change_pct": -0.8470282119498947,
      "monotone": true,
-     "extrapolation_band_pct": 0.6100566703573195
+     "extrapolation_band_pct": 0.6102910220145263
     },
     "entities": [
      {
       "benchmark": "V5b"
      }
     ],
-    "runtime_s": 14.668585625011474,
+    "runtime_s": 25.64034891698975,
     "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
     "cross_checks": [
      {
       "method": "PyPEEC 5.8.0 voxel PEEC, 0.5 mm voxels, port across the gap (1 mm), 0.3 mm via column; optional cross-check (first-order staircase convergence, J1 trial)",
       "value": 6.643851433472712e-09,
-      "runtime_s": 0.28902920900145546,
-      "diff_pct_tool_vs_this": -1.8896072783686215
+      "runtime_s": 1.0105765420012176,
+      "diff_pct_tool_vs_this": -1.8897318493606965
      },
      {
       "method": "Ruehli/Grover rectangular trace loop without a return plane (tier 0)",
@@ -437,7 +449,7 @@
       "note": "a return plane 0.2 mm below changes L completely; no closed form applies"
      }
     ],
-    "R_ohm": 0.02955640519196694,
+    "R_ohm": 0.029556409822675975,
     "grid": {
      "h_min_m": 0.0001,
      "h_max_m": 0.001,
@@ -445,10 +457,170 @@
      "ny": 54
     },
     "levels_R_ohm": [
-     0.029321415537345602,
-     0.029392243763533017,
-     0.02955640519196694
-    ]
+     0.029321408977860557,
+     0.02939224266668174,
+     0.029556409822675975
+    ],
+    "cross_check_spread": {
+     "methods": [
+      "tool (tier-1 PEEC)",
+      "PyPEEC 5.8.0 voxel PEEC"
+     ],
+     "values": [
+      6.518300456910171e-09,
+      6.643851433472712e-09
+     ],
+     "spread_pct": 1.9077576008566905,
+     "note": "spread (max - min) / mean of the tool and the available PEEC cross-checks: an uncertainty indicator until a COMSOL/Maxwell reference exists"
+    }
+   }
+  },
+  {
+   "benchmark": "V5b",
+   "quantity": "L_dc_tier2",
+   "tool_value": 2.1584842868267647e-08,
+   "reference_value": 2.220215509162712e-08,
+   "unit": "H",
+   "error_pct": -2.7804157786118426,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.01785893557506975,
+   "reference_source": "SELF-REF across tiers: the tool's own tier-1 PEEC value of the same loop (not validated against COMSOL/Maxwell)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 2,
+    "method": "tier-2 3D FEM on a graded tensor grid split into tetrahedra (DOLFINx): P1 DC conduction (CG + BoomerAMG) for R, IR drop and the 3D current density of 1 A; L = 2W/I^2 with W the exact magnetic energy of that current (cell-wise J as rectangular bars, Hoer-Love/Ruehli partial inductances); full profile: N1curl magnetostatic field solve (CG + hypre AMS) on the coarse level as a cross-check",
+    "solver": "DOLFINx (FEniCSx) N1curl + PETSc CG/hypre AMS",
+    "solver_version": "DOLFINx 0.11.0 + PETSc 3.25.6 + gmsh 4.15.2",
+    "mesh": "tensor grid 40 x 36 x 17 hexahedra -> 146880 tetrahedra (Kuhn split), 0.5 mm at the forward-path copper edges graded to 2.5 mm in the copper and 20 mm in the air",
+    "dofs": 1464,
+    "dofs_magnetostatic": null,
+    "cells": 146880,
+    "frequency_hz": 0.0,
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.3,
+       "value": 2.158869769144947e-08,
+       "dofs": 1348
+      },
+      {
+       "scale": 1.0,
+       "value": 2.1584842868267647e-08,
+       "dofs": 1464
+      }
+     ],
+     "extrapolated": 2.1584842868267647e-08,
+     "observed_order": null,
+     "error_estimate_pct": 0.01785893557506975,
+     "last_change_pct": -0.01785893557506975,
+     "monotone": null,
+     "extrapolation_band_pct": null,
+     "note": "two mesh levels: error estimate = last change (no extrapolation)"
+    },
+    "convergence_per_quantity": {
+     "L_dc": {
+      "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+      "levels": [
+       {
+        "scale": 1.3,
+        "value": 2.158869769144947e-08,
+        "dofs": 1348
+       },
+       {
+        "scale": 1.0,
+        "value": 2.1584842868267647e-08,
+        "dofs": 1464
+       }
+      ],
+      "extrapolated": 2.1584842868267647e-08,
+      "observed_order": null,
+      "error_estimate_pct": 0.01785893557506975,
+      "last_change_pct": -0.01785893557506975,
+      "monotone": null,
+      "extrapolation_band_pct": null,
+      "note": "two mesh levels: error estimate = last change (no extrapolation)"
+     },
+     "R_dc": {
+      "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+      "levels": [
+       {
+        "scale": 1.3,
+        "value": 0.01961276119364206,
+        "dofs": 1348
+       },
+       {
+        "scale": 1.0,
+        "value": 0.019632310299036976,
+        "dofs": 1464
+       }
+      ],
+      "extrapolated": 0.019632310299036976,
+      "observed_order": null,
+      "error_estimate_pct": 0.09957618383749063,
+      "last_change_pct": 0.09957618383749063,
+      "monotone": null,
+      "extrapolation_band_pct": null,
+      "note": "two mesh levels: error estimate = last change (no extrapolation)"
+     }
+    },
+    "levels": [
+     {
+      "h_min_m": 0.0006500000000000001,
+      "cells": 109890,
+      "dofs_conduction": 1348,
+      "bars": 1699,
+      "runtime_s": 2.512158166966401,
+      "L_dc_integral": 2.158869769144947e-08,
+      "R_dc": 0.01961276119364206
+     },
+     {
+      "h_min_m": 0.0005,
+      "cells": 146880,
+      "dofs_conduction": 1464,
+      "bars": 1869,
+      "runtime_s": 2.739965124987066,
+      "L_dc_integral": 2.1584842868267647e-08,
+      "R_dc": 0.019632310299036976
+     }
+    ],
+    "boundary_conditions": "conduction: 1 V / 0 V on the port terminal faces, insulated elsewhere; magnetic energy: open space (exact integral); field cross-check: n x A = 0 on the air box one region size beyond the cut, eps A gauge 1e-6/(mu0 (10 mm)^2); electrostatics: given net potentials, eps_r in the laminate, natural boundary",
+    "solver_detail": {
+     "conduction": "CG + BoomerAMG, rtol 1e-12",
+     "magnetostatics": "not run in the smoke profile (energy from the exact integral)",
+     "electrostatics": "not requested"
+    },
+    "cross_checks": [
+     {
+      "method": "tier-1 sheet-grid PEEC (V5b L_dc row, finest grid)",
+      "value": 2.220215509162712e-08,
+      "diff_pct_tool_vs_this": -2.7804157786118426
+     }
+    ],
+    "runtime_s": 5.85089479200542,
+    "separation": {
+     "net_separation_cells": 0,
+     "antipad_cells": 0,
+     "corner_separation_cells": 0
+    },
+    "notes": [
+     "V5b U-loop: port column between the trace end and the plane",
+     "copper follows the grid (Manhattan edges exact, others as a staircase within one edge cell)",
+     "vias and through-hole barrels: cell columns carrying each barrel's conductance (25 um plating)",
+     "peak |E| is at sharp staircase corners and grows under refinement: screening value only"
+    ],
+    "entities": [
+     {
+      "benchmark": "V5b"
+     }
+    ],
+    "quantity_note": "tier-2 L_dc of the U-loop over its return plane"
    }
   },
   {
@@ -507,7 +679,7 @@
       "benchmark": "V8a"
      }
     ],
-    "runtime_s": 0.2689949999912642,
+    "runtime_s": 0.3170918339747004,
     "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
     "cross_checks": [
      {
@@ -566,7 +738,7 @@
       "benchmark": "V8b"
      }
     ],
-    "runtime_s": 0.05817462503910065,
+    "runtime_s": 0.06731516600120813,
     "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
     "probe_m": [
      0.0,
@@ -625,7 +797,7 @@
       "benchmark": "V8b"
      }
     ],
-    "runtime_s": 0.05817462503910065,
+    "runtime_s": 0.06731516600120813,
     "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
     "h_peak_m": 0.00025,
     "cross_checks": [],
@@ -636,10 +808,10 @@
   {
    "benchmark": "V8b",
    "quantity": "map_L2",
-   "tool_value": 0.0001343475630057427,
+   "tool_value": 0.00013434756300574795,
    "reference_value": 0.0,
    "unit": "1",
-   "error_pct": 0.01343475630057427,
+   "error_pct": 0.013434756300574795,
    "tolerance_pct": 10.0,
    "tolerance_source": "brief",
    "status": "PASS",
@@ -672,7 +844,7 @@
       "benchmark": "V8b"
      }
     ],
-    "runtime_s": 0.05817462503910065,
+    "runtime_s": 0.06731516600120813,
     "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
     "cross_checks": [],
     "grid": "41 x 41 points, z = 5 mm, 1681 used (excluded within 0.2 mm of copper)"
@@ -682,7 +854,7 @@
  "summary": {
   "passed": 7,
   "failed": 0,
-  "self_ref": 2,
-  "self_ref_converged": 2
+  "self_ref": 3,
+  "self_ref_converged": 3
  }
 }

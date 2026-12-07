@@ -29,6 +29,9 @@ FAR_RATIO = 5.0
 #: below this ratio the exact 64-term formula is used; between NEAR_RATIO and FAR_RATIO each bar is replaced by
 #: 2-point Gauss sub-filaments across its cross-section (relative error < 6e-4 at 2, < 1e-4 from 3 on)
 NEAR_RATIO = 2.0
+#: beyond this ratio of centre distance to the longer bar length a pair is two point currents (l1 l2 / r):
+#: relative error < (l / r)^2 / 12 = 0.13 % per pair, far pairs only (0.01 % on the MPPT loop L)
+POINT_RATIO = 8.0
 _SIGNS = np.array([1.0, -1.0, -1.0, 1.0])
 
 
@@ -143,7 +146,7 @@ def mutual_skew_filaments(p0: np.ndarray, p1: np.ndarray, q0: np.ndarray, q1: np
 
 def partial_inductance_matrix(p0: np.ndarray, p1: np.ndarray, width: np.ndarray, thick: np.ndarray,
                               wdir: np.ndarray, *, far_ratio: float = FAR_RATIO, near_ratio: float = NEAR_RATIO,
-                              chunk: int = 2_000_000) -> np.ndarray:
+                              point_ratio: float | None = POINT_RATIO, chunk: int = 2_000_000) -> np.ndarray:
     """Dense partial inductance matrix of straight rectangular filaments.
 
     ``p0, p1`` (N, 3) centre-line end points; ``width`` along ``wdir`` (N, 3, unit, perpendicular to the axis);
@@ -205,6 +208,13 @@ def partial_inductance_matrix(p0: np.ndarray, p1: np.ndarray, width: np.ndarray,
             far = dist > far_ratio * smp
             mid = ~far & (dist > near_ratio * smp)
             blk = np.zeros((len(ra), len(cols)))
+            pt = None
+            if point_ratio:
+                # point currents: mu0/(4 pi) l1 l2 / r beyond point_ratio x the longer bar (error < (l/r)^2/12)
+                pt = far & (dist > point_ratio * np.maximum(ln[ra, None], ln[None, cols]))
+                if pt.any():
+                    blk[pt] = K * (ln[ra, None] * ln[None, cols])[pt] / dist[pt]
+                    far &= ~pt
             if far.any():
                 ii, jj = np.nonzero(far)
                 blk[ii, jj] = mutual_parallel_filaments(np.zeros((len(ii), 3)), dv[ii, jj], ln[ra][ii], ln[cols][jj])
@@ -212,7 +222,7 @@ def partial_inductance_matrix(p0: np.ndarray, p1: np.ndarray, width: np.ndarray,
                 ii, jj = np.nonzero(mid)
                 blk[ii, jj] = mutual_parallel_gauss2(dv[ii, jj], ln[ra][ii], ln[cols][jj], we1[ra][ii], we1[cols][jj],
                                                      we2[ra][ii], we2[cols][jj])
-            near = ~far & ~mid
+            near = ~far & ~mid if pt is None else ~far & ~mid & ~pt
             if near.any():
                 ii, jj = np.nonzero(near)
                 blk[ii, jj] = mutual_parallel_bars(np.zeros((len(ii), 3)), dv[ii, jj], ln[ra][ii], ln[cols][jj],

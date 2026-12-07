@@ -23,7 +23,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
-from matplotlib.collections import LineCollection  # noqa: E402
 from matplotlib.colors import LogNorm  # noqa: E402
 
 from pcb_em_sim import __version__  # noqa: E402
@@ -101,36 +100,40 @@ def board_loop() -> dict:
     m, res = out["model"], out["result"]
     a = m.arrays()
     window = out["provenance"]["window_m"]
-    # current distribution per layer at DC and 1 MHz (|I| / width = sheet current density, A/m)
+    # current distribution per layer at DC and 1 MHz: sheet current density |K| (A/m) rasterised from the cell bars
     zs = np.round((a["p0"][:, 2] + a["p1"][:, 2]) / 2, 7)
     flat = np.abs(a["p0"][:, 2] - a["p1"][:, 2]) < 1e-9
     levels = sorted(set(zs[flat & (a["t"] < 0.2e-3)]), reverse=True)
     k1 = FREQS.index(1e6)
     lays = list(b.copper_layer_names)
     names = dict(zip(levels, lays)) if len(lays) == len(levels) else {}     # levels are top to bottom
-    fig, axs = plt.subplots(2, len(levels), figsize=(4.1 * len(levels), 7.4), squeeze=False)
-    fig.subplots_adjust(left=0.04, right=0.9, top=0.9, bottom=0.05, wspace=0.18, hspace=0.22)
+    refs = [(loop.port[0], loop.port[1:])] + [(s_[0], s_[1:]) for s_ in loop.shorts]
+    fig, axs = plt.subplots(2, len(levels), figsize=(4.0 * len(levels) + 1.2, 8.0), squeeze=False)
+    fig.subplots_adjust(left=0.05, right=0.9, top=0.9, bottom=0.06, wspace=0.22, hspace=0.25)
     for row, fi in enumerate((0, k1)):
-        K = np.abs(res.currents[fi]) / np.maximum(a["w"], 1e-9)
-        sel_all = flat & (K > 0)
-        vmax = np.quantile(K[sel_all], 0.995)
+        rasters = {z: _sheet_raster(a, res.currents[fi], zs, flat, z, window) for z in levels}
+        vals = np.concatenate([r_[2][np.isfinite(r_[2])] for r_ in rasters.values()])
+        vmax = float(np.quantile(vals, 0.995))
         for col, z in enumerate(levels):
             ax = axs[row][col]
-            sel = sel_all & (zs == z)
-            segs = np.stack([a["p0"][sel, :2], a["p1"][sel, :2]], axis=1) * 1e3
-            lc = LineCollection(segs, array=K[sel], cmap="inferno", norm=LogNorm(vmax / 1e3, vmax), linewidths=2.2)
-            ax.add_collection(lc)
+            X, Y, Km = rasters[z]
+            ax.set_facecolor("#e9ecef")
+            im = ax.pcolormesh(X * 1e3, Y * 1e3, np.ma.masked_invalid(Km), cmap="cividis",
+                               norm=LogNorm(vmax / 1e3, vmax), shading="auto", rasterized=True)
+            _overlay(ax, b, refs, window, labels=(col == 0))
             ax.set_xlim(window[0] * 1e3, window[2] * 1e3)
             ax.set_ylim(window[3] * 1e3, window[1] * 1e3)      # KiCad frame, y down
             ax.set_aspect("equal")
-            ax.set_facecolor("#20242a")
             nm = names.get(z) or f"z = {z * 1e3:+.3f} mm"
             ax.set_title(f"{nm}, {'DC' if FREQS[fi] == 0 else '1 MHz'}", fontsize=10)
             ax.tick_params(labelsize=8)
-        cax = fig.add_axes([0.92, 0.53 - 0.45 * row, 0.012, 0.33])
-        fig.colorbar(lc, cax=cax, label="|I| / w (A/m) per 1 A")
-    fig.suptitle("MPPT buck hot loop (C4 port, Q1/Q2 drain-source closed): filament current per unit width, per "
-                 "copper layer", fontsize=11)
+            ax.set_xlabel("x (mm)", fontsize=8)
+            if col == 0:
+                ax.set_ylabel("y (mm)", fontsize=8)
+        cax = fig.add_axes([0.92, 0.55 - 0.47 * row, 0.012, 0.33])
+        fig.colorbar(im, cax=cax, label="sheet current |K| (A/m) per 1 A")
+    fig.suptitle("MPPT buck hot loop (port C4 pads 1-2, Q1/Q2 drain-source closed): sheet current density per copper "
+                 "layer, tier-1 PEEC (white: pads of C4, Q1, Q2; grey: no copper of the loop's nets)", fontsize=11)
     fig.savefig(FIG / "loop_currents.png", dpi=100)
     plt.close(fig)
     # |H| map
@@ -141,10 +144,12 @@ def board_loop() -> dict:
     mag = np.linalg.norm(np.abs(Hc), axis=1).reshape(n, n)
     X, Y = data["x"].reshape(n, n) * 1e3, data["y"].reshape(n, n) * 1e3
     fig, ax = plt.subplots(1, 2, figsize=(12.5, 4.9))
-    im = ax[0].pcolormesh(X, Y, mag, shading="auto", cmap="magma", norm=LogNorm(mag.max() / 300, mag.max()))
+    im = ax[0].pcolormesh(X, Y, mag, shading="auto", cmap="viridis", norm=LogNorm(mag.max() / 300, mag.max()))
+    _overlay(ax[0], b, refs, window)
+    ax[0].set_xlim(window[0] * 1e3, window[2] * 1e3)
     pk = out["map"]["peak_location_m"]
-    ax[0].plot(pk[0] * 1e3, pk[1] * 1e3, "c+", ms=12, mew=2, label=f"peak {out['map']['max']:.0f} A/m")
-    ax[0].set_ylim(Y.max(), Y.min())
+    ax[0].plot(pk[0] * 1e3, pk[1] * 1e3, "r+", ms=12, mew=2, label=f"peak {out['map']['max']:.1f} A/m")
+    ax[0].set_ylim(window[3] * 1e3, window[1] * 1e3)
     ax[0].set_aspect("equal")
     ax[0].legend(fontsize=8, loc="lower right")
     ax[0].set_xlabel("x (mm)")
@@ -170,9 +175,119 @@ def board_loop() -> dict:
     fig.savefig(FIG / "loop_hmap.png", dpi=110)
     plt.close(fig)
     prov = out["provenance"]
-    return {"freqs": FREQS, "L": out["L_h"], "R": out["R_ohm"], "runtime_s": rt, "prov": prov,
+    t2 = _tier2(b, loop, res, refs)
+    return {"tier2": t2, "freqs": FREQS, "L": out["L_h"], "R": out["R_ohm"], "runtime_s": rt, "prov": prov,
             "assumptions": out["assumptions"], "map": out["map"], "n_fil": m.n_filaments,
             "smoke": {"L": smoke["L_h"], "R": smoke["R_ohm"], "runtime_s": smoke["provenance"].get("runtime_s")}}
+
+
+def _sheet_raster(a: dict, I: np.ndarray, zs: np.ndarray, flat: np.ndarray, z: float, window, res: float = 0.2e-3):
+    """|K| = |(Kx, Ky)| on a raster of the window from the cell bars of one copper level (Manhattan sheet grid:
+    an x bar covers the span between its two cell centres times its width, likewise y bars)."""
+    I = np.abs(I) * np.sign(np.real(I)) if not np.iscomplexobj(I) else I
+    nx = int(round((window[2] - window[0]) / res))
+    ny = int(round((window[3] - window[1]) / res))
+    Kx = np.zeros((ny, nx), complex)
+    Ky = np.zeros((ny, nx), complex)
+    hit = np.zeros((ny, nx), bool)
+    sel = np.flatnonzero(flat & (zs == z))
+    for k in sel:
+        p0, p1, w = a["p0"][k], a["p1"][k], a["w"][k]
+        d = p1 - p0
+        if abs(d[0]) >= abs(d[1]):
+            x0, x1 = sorted([p0[0], p1[0]])
+            y0, y1 = p0[1] - w / 2, p0[1] + w / 2
+            tgt, val = Kx, I[k] * np.sign(d[0]) / w
+        else:
+            y0, y1 = sorted([p0[1], p1[1]])
+            x0, x1 = p0[0] - w / 2, p0[0] + w / 2
+            tgt, val = Ky, I[k] * np.sign(d[1]) / w
+        i0 = max(0, int(np.floor((x0 - window[0]) / res)))
+        i1 = min(nx, int(np.ceil((x1 - window[0]) / res)))
+        j0 = max(0, int(np.floor((y0 - window[1]) / res)))
+        j1 = min(ny, int(np.ceil((y1 - window[1]) / res)))
+        if i1 > i0 and j1 > j0:
+            tgt[j0:j1, i0:i1] = val
+            hit[j0:j1, i0:i1] = True
+    K = np.sqrt(np.abs(Kx) ** 2 + np.abs(Ky) ** 2)
+    K[~hit | (K <= 0)] = np.nan
+    xs = window[0] + res * (np.arange(nx) + 0.5)
+    ys = window[1] + res * (np.arange(ny) + 0.5)
+    X, Y = np.meshgrid(xs, ys)
+    return X, Y, K
+
+
+def _overlay(ax, board, refs, window, labels: bool = True):
+    """Board outline, the pads of the loop's components and their reference designators (mm, KiCad frame)."""
+    from shapely.geometry import box as sbox
+    from pcb_em_sim.solvers.peec_board import _pad_poly
+    win = sbox(*window)
+    ol = board.outline_polygon()
+    if ol is not None and not ol.is_empty:
+        g = ol.boundary.intersection(win)
+        for ln in getattr(g, "geoms", [g]):
+            if hasattr(ln, "xy") and not ln.is_empty:
+                x, y = ln.xy
+                ax.plot(np.array(x) * 1e3, np.array(y) * 1e3, color="#495057", lw=1.0, ls="--")
+    for ref, nums in refs:
+        fp = board.footprint(ref)
+        if fp is None:
+            continue
+        for p in fp.pads:
+            poly = _pad_poly(p)
+            if not win.contains(poly):
+                continue
+            x, y = poly.exterior.xy
+            ax.plot(np.array(x) * 1e3, np.array(y) * 1e3, color="white", lw=0.9)
+            ax.plot(np.array(x) * 1e3, np.array(y) * 1e3, color="black", lw=0.3)
+        if labels:
+            loop_pads = [p for p in fp.pads if str(p.number) in nums]
+            xs = [p.at[0] for p in loop_pads]
+            ys = [p.at[1] for p in loop_pads]
+            ax.text(max(xs) * 1e3 + 1.0, sum(ys) / len(ys) * 1e3, ref, fontsize=8, color="black", va="center",
+                    bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85))
+
+
+def _tier2(board, loop, res, refs) -> dict:
+    """Tier-2 region refinement of the same loop (full profile) and its DC |H| map against tier 1's."""
+    from pcb_em_sim.solvers import fem3d
+    t0 = time.perf_counter()
+    t2 = fem3d.refine_loop(board, loop, profile="full", maps_dir=OUT / "maps")
+    rt = time.perf_counter() - t0
+    data = np.genfromtxt(t2["map"]["file"], delimiter=",", names=True)
+    pts = np.c_[data["x"], data["y"], data["z"]]
+    H2 = np.c_[data["Hx"], data["Hy"], data["Hz"]]
+    H1 = np.real(res.field(pts, 0))
+    n = t2["map"]["n"][0]
+    m1, m2 = np.linalg.norm(H1, axis=1), np.linalg.norm(H2, axis=1)
+    l2 = float(np.linalg.norm(H2 - H1) / np.linalg.norm(H1))
+    pp = [board.pad(loop.port[0], n).at for n in loop.port[1:]]
+    far = np.all([np.hypot(pts[:, 0] - x, pts[:, 1] - y) > 2e-3 for x, y in pp], axis=0)
+    l2_far = float(np.linalg.norm((H2 - H1)[far]) / np.linalg.norm(H1[far]))
+    X, Y = pts[:, 0].reshape(n, n) * 1e3, pts[:, 1].reshape(n, n) * 1e3
+    reg = t2["region_m"]
+    fig, ax = plt.subplots(1, 3, figsize=(15.5, 4.8))
+    vmax = max(m1.max(), m2.max())
+    for k, (mm, ttl) in enumerate(((m1, "tier 1 (PEEC)"), (m2, "tier 2 (3D FEM current)"))):
+        im = ax[k].pcolormesh(X, Y, mm.reshape(n, n), shading="auto", cmap="viridis",
+                              norm=LogNorm(vmax / 300, vmax))
+        _overlay(ax[k], board, refs, reg, labels=(k == 0))
+        ax[k].set_title(f"{ttl}: |H| at DC, 1 mm above the copper", fontsize=9)
+    fig.colorbar(im, ax=ax[:2], label="|H| (A/m) per 1 A", shrink=0.9)
+    rel = (m2 - m1) / vmax * 100
+    im2 = ax[2].pcolormesh(X, Y, rel.reshape(n, n), shading="auto", cmap="RdBu_r", vmin=-10, vmax=10)
+    _overlay(ax[2], board, refs, reg, labels=False)
+    fig.colorbar(im2, ax=ax[2], label="(tier 2 - tier 1) / max |H| (%)")
+    ax[2].set_title(f"difference; relative L2 {100 * l2:.1f} %", fontsize=9)
+    for a_ in ax:
+        a_.set_xlim(reg[0] * 1e3, reg[2] * 1e3)
+        a_.set_ylim(reg[3] * 1e3, reg[1] * 1e3)
+        a_.set_aspect("equal")
+        a_.set_xlabel("x (mm)")
+    ax[0].set_ylabel("y (mm, KiCad frame)")
+    fig.savefig(FIG / "loop_tier2_hmap.png", dpi=105, bbox_inches="tight")
+    plt.close(fig)
+    return {"out": t2, "runtime_s": rt, "map_l2_pct": 100 * l2, "map_l2_far_pct": 100 * l2_far}
 
 
 def _assumption_text(a) -> str:
@@ -180,6 +295,52 @@ def _assumption_text(a) -> str:
         v = a.get("value")
         return f"{a.get('field', '')} = {v} {a.get('unit', '')}".strip() + (f" ({a['note']})" if a.get("note") else "")
     return str(a)
+
+
+def _tier2_section(loop: dict, fig) -> list[str]:
+    t2 = loop["tier2"]
+    o, pv = t2["out"], t2["out"]["provenance"]
+    cv = pv.get("convergence_per_quantity", {})
+    est = lambda q: "" if q not in cv or cv[q].get("error_estimate_pct") is None else f"{cv[q]['error_estimate_pct']:.2g}"  # noqa: E731
+    L1, R1 = loop["L"][0], loop["R"][0]
+    xc = (pv.get("cross_checks") or [{}])[0]
+    rows = (f"<tr><td class=l>L_dc (nH)</td><td>{L1 * 1e9:.3f}</td><td>{o['L_dc'] * 1e9:.3f}</td>"
+            f"<td>{100 * (o['L_dc'] / L1 - 1):+.1f}</td><td>{est('L_dc')}</td></tr>"
+            f"<tr><td class=l>R_dc (mΩ)</td><td>{R1 * 1e3:.3f}</td><td>{o['R_dc'] * 1e3:.3f}</td>"
+            f"<td>{100 * (o['R_dc'] / R1 - 1):+.1f}</td><td>{est('R_dc')}</td></tr>")
+    if xc.get("value"):
+        rows += (f"<tr><td class=l>L_dc, N1curl field energy (nH)</td><td></td><td>{xc['value'] * 1e9:.3f}</td>"
+                 f"<td>{100 * (xc['value'] / L1 - 1):+.1f}</td><td>lower bound, {xc['dofs']:,} DOFs</td></tr>")
+    term = "".join(f"<tr><td class=l>{t['terminal']}</td><td>{t['V_per_A'] * 1e3:.3f}</td></tr>"
+                   for t in o["terminals"] if t["V_per_A"] is not None)
+    jl = "".join(f"<tr><td class=l>{k}</td><td>{v['J_max_A_per_m2_per_A'] / 1e6:.2f}</td>"
+                 f"<td>{v['J_mean_A_per_m2_per_A'] / 1e6:.2f}</td></tr>" for k, v in o["J_per_layer"].items())
+    sep = pv.get("separation", {})
+    return ["<h2>Tier 2: 3D region refinement of the same loop (<code>refine_loop</code>, full profile)</h2>",
+            "<p class=note>Region: the loop's pads plus 3 x the board thickness; copper of the loop's nets on all "
+            "layers with real thickness, via and through-hole barrels, the same port/switch bodies as tier 1, graded "
+            f"air. {pv['mesh']}; {o['dofs']:,} conduction DOFs. DC conduction gives R, the IR drop and the 3D current "
+            "density for 1 A; L is twice the exact magnetic energy of that current. Run time "
+            f"{t2['runtime_s']:.0f} s (two mesh levels). Copper outside the region is ignored, so tier 2 sees a "
+            "smaller board than tier 1's window. Cells of different nets that the grid cannot separate are cleared "
+            f"({sep.get('corner_separation_cells', 0)} corner/edge contacts, {sep.get('antipad_cells', 0)} antipad "
+            "cells).</p>",
+            "<div class=tw><table><tr><th>quantity</th><th>tier 1 (PEEC, 30 mm window)</th><th>tier 2 (3D FEM region)"
+            "</th><th>difference %</th><th>tier-2 two-level change %</th></tr>" + rows + "</table></div>",
+            fig("loop_tier2_hmap.png", f"|H| at DC 1 mm above the top copper over the tier-2 region: tier 1 (left), "
+                f"tier 2 (middle) and their difference (right). Relative L2 {t2['map_l2_pct']:.1f} % over the whole "
+                f"map, {t2['map_l2_far_pct']:.1f} % more than 2 mm from the port pads: the difference sits above C4, "
+                "whose lumped body (an assumed current path, the component's internal geometry is not in the board "
+                "files) is a square bar on the pad-centre line in tier 1 and a 0.1 mm strip of the pad width in "
+                "tier 2; 0.7 mm above it the field is very sensitive to that choice."),
+            "<div class=grid><div><h3>IR drop along the loop (tier 2, V per A, C4.2 = 0)</h3><table><tr><th>terminal"
+            "</th><th>mV per A</th></tr>" + term + "</table></div><div><h3>Current density per layer (tier 2, per A)"
+            "</h3><table><tr><th>layer</th><th>max |J| (A/mm²)</th><th>mean |J| (A/mm²)</th></tr>" + jl
+            + "</table></div></div>",
+            f"<p class=note>Electrostatic screening (per volt, {html.escape(str(o.get('E_voltages')))}): peak |E| "
+            f"{(o.get('E_peak_v_per_m') or 0) / 1e3:.0f} kV/m per V at a staircase copper corner; it changes "
+            f"{est('E_peak_v_per_m')} % between the two meshes (sharp corners), so it is a screening value only. "
+            "The validated peak-field path is the 2D cross-section FEM with rounded edges (J4).</p>"]
 
 
 def page(doc: dict, v8: dict, loop: dict) -> str:
@@ -226,9 +387,9 @@ def page(doc: dict, v8: dict, loop: dict) -> str:
            "partial inductances and a mesh-current solve) reproduces the closed-form wire-loop inductance V5a to "
            "better than 0.01 % at DC and 0.2 % at 1 MHz. For PCB loops the stated accuracy is about 1-2 % at DC and "
            "about 3-5 % at 1 MHz <b>until V5b is run against COMSOL/Maxwell</b>: V5b is self-referenced (Richardson "
-           "over the filament grid) and the board grid follows copper as a staircase. Tier 2 (DOLFINx N1curl "
-           "magnetostatics) is validated on the V5a wire loop (row L_dc_tier2); board region refinement is "
-           "experimental and not shown here as a design value.</p>",
+           "over the filament grid) and the board grid follows copper as a staircase. Tier 2 (DOLFINx) is validated on "
+           "the V5a wire loop (N1curl magnetostatics, row L_dc_tier2) and checked against tier 1 on the V5b U-loop "
+           "(board-region solver, row V5b L_dc_tier2) and on the buck loop below.</p>",
            "<h2>Benchmarks V5 and V8, quick profile (<code>pcb-em-sim benchmarks --quick --only V5,V8</code>)</h2>",
            VO.bench_table(doc), "<h3>Run time per case</h3>", VO.case_runtimes(doc),
            "<h3>Cross-checks (extras, never the primary value)</h3>"
@@ -248,9 +409,10 @@ def page(doc: dict, v8: dict, loop: dict) -> str:
            f"{(loop['prov']['window_m'][2] - loop['prov']['window_m'][0]) * 1e3:.0f} x "
            f"{(loop['prov']['window_m'][3] - loop['prov']['window_m'][1]) * 1e3:.0f} mm window. "
            f"{loop['n_fil']:,} filaments (full profile), two grid levels for the convergence estimate.</p>",
-           fig("loop_currents.png", "Filament current per unit width on each copper layer (log scale; 1 A at the "
-               "port). At 1 MHz the return current concentrates under the forward path, which lowers the loop "
-               "inductance relative to DC. KiCad frame (y down)."),
+           fig("loop_currents.png", "Sheet current density |K| on each copper layer (log scale, 1 A at the port), "
+               "rasterised from the PEEC cell bars; white outlines: pads of C4, Q1 and Q2; dashed: board edge. At "
+               "1 MHz the return current concentrates under the forward path, which lowers the loop inductance "
+               "relative to DC. KiCad frame (y down)."),
            fig("loop_hmap.png", "Left: |H| 1 mm above the top copper at 1 MHz (peak phasor per 1 A; CSV linked above, "
                "with <code>_im</code> columns for the imaginary parts). Right: L(f) and R(f) of the loop."),
            "<div class=tw><table><tr><th>frequency (Hz)</th><th>L (nH)</th><th>R (mΩ)</th>"
@@ -258,7 +420,7 @@ def page(doc: dict, v8: dict, loop: dict) -> str:
            f"<p class=note>Smoke profile (used by <code>analyse --profile smoke</code>): L = "
            f"{sm['L'][0] * 1e9:.2f} nH at DC, {sm['L'][1] * 1e9:.2f} nH at 1 MHz in {sm['runtime_s']:.1f} s. "
            "Assumptions: " + "; ".join(html.escape(_assumption_text(a)) for a in loop["assumptions"]) + ".</p>",
-           "</body></html>"]
+           ] + _tier2_section(loop, fig) + ["</body></html>"]
     return "\n".join(out)
 
 

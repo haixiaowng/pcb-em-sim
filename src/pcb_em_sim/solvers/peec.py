@@ -386,8 +386,11 @@ class PeecResult:
                 if len(points) < 5000 else 0.0
             wmax = float(np.max(a["w"])) if len(a["w"]) else 0.0
             if wmax > 0 and zmin < 2.5 * wmax:
+                # only filaments wider than 0.4 x the closest point distance are split across their width
                 nsub = int(min(5, max(2, math.ceil(2.5 * wmax / max(zmin, 1e-9)))))
-                p0, p1, I = bs.split_across_width(p0, p1, a["w"], a["wdir"], I, nsub)
+                wide = a["w"] > 0.4 * zmin
+                q0, q1, qi = bs.split_across_width(p0[wide], p1[wide], a["w"][wide], a["wdir"][wide], I[wide], nsub)
+                p0, p1, I = np.r_[q0, p0[~wide]], np.r_[q1, p1[~wide]], np.r_[qi, I[~wide]]
         return bs.field_of_segments(points, p0, p1, I)
 
     def conductor_distance(self, points: np.ndarray) -> np.ndarray:

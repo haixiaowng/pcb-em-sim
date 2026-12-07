@@ -19,15 +19,15 @@ import numpy as np
 
 def segment_kernel(points: np.ndarray, p0: np.ndarray, p1: np.ndarray) -> np.ndarray:
     """(P, S, 3) field per unit current of S segments at P points."""
-    r1 = points[:, None, :] - p0[None, :, :]
-    r2 = points[:, None, :] - p1[None, :, :]
-    n1 = np.linalg.norm(r1, axis=-1)
-    n2 = np.linalg.norm(r2, axis=-1)
-    cr = np.cross(r1, r2)
-    den = n1 * n2 * (n1 * n2 + np.sum(r1 * r2, axis=-1))
+    ax, ay, az = (points[:, None, k] - p0[None, :, k] for k in range(3))
+    bx, by, bz = (points[:, None, k] - p1[None, :, k] for k in range(3))
+    n1 = np.sqrt(ax * ax + ay * ay + az * az)
+    n2 = np.sqrt(bx * bx + by * by + bz * bz)
+    nn = n1 * n2
+    den = nn * (nn + ax * bx + ay * by + az * bz)
     with np.errstate(divide="ignore", invalid="ignore"):
-        fac = np.where(den > 1e-30 * np.maximum(n1 * n2, 1e-300) ** 2, (n1 + n2) / den, 0.0) / (4 * np.pi)
-    return cr * fac[..., None]
+        fac = np.where(den > 1e-30 * np.maximum(nn, 1e-300) ** 2, (n1 + n2) / den, 0.0) / (4 * np.pi)
+    return np.stack([(ay * bz - az * by) * fac, (az * bx - ax * bz) * fac, (ax * by - ay * bx) * fac], axis=-1)
 
 
 def field_of_segments(points: np.ndarray, p0: np.ndarray, p1: np.ndarray, current: np.ndarray,

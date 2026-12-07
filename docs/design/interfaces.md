@@ -323,12 +323,31 @@ Tier-1 PEEC and tier-2 3D APIs (J5) used by `analyse --analyses loops` and `anal
 - `pcb_em_sim.solvers.fem3d` (tier 2, DOLFINx; `FeatureUnavailable` when DOLFINx is missing):
   `magnetostatic(msh, J, dirichlet_facets, eps_gauge, rtol)` (N1curl + CG/hypre AMS, returns `two_W`, `dofs`,
   `iterations`), `ball_average_curl`, `wire_loop_inductance(a, b, r, scale)` (octant model, validated by V5a
-  `L_dc_tier2`), and `refine_loop(board, loop, bbox=None, profile="smoke"|"full")` -> `{"L_dc", "R_dc", "cells",
-  "dofs", "dofs_conduction", "iterations", "grid", "h_min_m", "region_m", "margin_m" (3 x stack height),
-  "t_solve_s", "runtime_s", "tier": 2, "solver", "method", "status": "experimental", "note", ...}`.
-  `refine_loop` builds a hex tensor grid over the cut box, solves DC conduction (P1, BoomerAMG) for the loop current
-  and then magnetostatics. **Experimental:** on the MPPT loop it disagrees with tier 1 (L_dc 1.14 nH vs about
-  6.5 nH) and the smoke grid takes about 5 min; callers must show tier-1 values and label tier-2 numbers as such.
+  `L_dc_tier2`) and `refine_loop(...)`, a thin wrapper of `fem3d_region.refine_loop`.
+- `pcb_em_sim.solvers.fem3d_region` (tier-2 board regions, used by `analyse --refine` and the V5b `L_dc_tier2`
+  row): `refine_loop(board, loop, bbox=None, profile="smoke"|"full", body_height=None, voltages=None,
+  map_height=1e-3, maps_dir=None)` -> `{"L_dc" (H), "R_dc" (ohm), "ir_drop_V_per_A", "terminals": [{"terminal":
+  "REF.PAD", "V_per_A"}] (potential of every port/switch terminal for 1 A, port minus = 0), "J_per_layer":
+  {layer: {"J_max_A_per_m2_per_A", "location_m", "J_mean_A_per_m2_per_A"}}, "E_peak_v_per_m",
+  "E_peak_location_m", "E_voltages", "L_dc_field" (full profile only), "map": {"file" (`<loop>_tier2_H.csv`,
+  DC, same columns as above), "min", "max", "peak_location_m", ...}, "region_m", "margin_m", "nets", "vias",
+  "dofs", "cells", "runtime_s", "tier": 2, "solver", "method", "status": "ok", "provenance", "levels"}`.
+  `provenance`: `tier` 2, `solver` (DOLFINx ...), `solver_version`, `mesh`, `dofs` (conduction), `dofs_magnetostatic`,
+  `cells`, `convergence` (L_dc over two mesh levels, coarse = 1.3 x the cell sizes) and `convergence_per_quantity`
+  (`L_dc`, `R_dc`, `E_peak_v_per_m`), `cross_checks` (N1curl field energy), `separation` (cells cleared so that
+  different nets never touch), `boundary_conditions`, `solver_detail`, `notes`, `entities`.
+  Method: the cut region (loop pads bbox + 3 x the board thickness) as a graded tensor grid split into Kuhn
+  tetrahedra; DC conduction (P1, CG + BoomerAMG) with 1 V / 0 V on the port terminals gives R, the IR drop and the
+  3D current density of 1 A; the port body carries the current back (own Laplace solve); `L_dc` = 2 W / I^2 with W
+  the exact magnetic energy of that current (cell-wise J as rectangular bars, Hoer-Love/Ruehli integrals); the
+  full profile adds the N1curl field solve on the coarse level as a cross-check (a lower bound); electrostatics
+  (P1) for `voltages` = {net: V} (default: the port's plus net at 1 V, the other nets at 0 V) gives the peak |E|
+  in dielectric/air, a screening value (staircase corners are sharp). Profiles: smoke h_min 0.5 mm (MPPT buck
+  loop 23 x 23 mm: 35-50 s), full 0.35 mm (about 120 s). Measured: V5b 21.58 nH vs 22.20 nH tier 1 (-2.8 %); MPPT
+  buck loop L_dc 6.38 (smoke) / 6.30 nH (full) vs 6.23 / 6.25 nH tier 1, field energy 6.25 nH; R_dc 1.42-1.49
+  vs 1.80 mOhm tier 1 (through-hole barrels: lumped bars in tier 1, resolved 3D spreading in tier 2; open).
+  `solve_region(RegionGeometry, profile, voltages=None, map_height, maps_dir)` and `u_loop_geometry(params)` /
+  `board_region_geometry(board, loop)` are the building blocks.
 - `pcb_em_sim.verification.peec_validators`: `cross_checks_wire_loop(a, b, r, profile)` and
   `cross_checks_v5b(profile)` -> `{quantity: [{"method", "value" | None, "runtime_s", "note"}]}`. PyPEEC
   (optional, MPL-2.0) and FastHenry (only if `fasthenry` is on PATH; never bundled) appear in
