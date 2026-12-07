@@ -108,6 +108,14 @@ def _dc_solve(board, net, src, sink, current, h, extra_vias=(), extra_copper=Non
                 # on which gmsh's 2D front can stall
                 g = L.geometry.union(extra_copper[L.name]).simplify(h / 20, preserve_topology=True)
                 L.geometry = S.clean_geometry(g, h)
+        have = {L.name for L in model.layers}
+        zt = layer_z(board)
+        for name, g in extra_copper.items():      # copper on a layer the net did not use (a parallel path)
+            if name not in have and name in zt:
+                z, t = zt[name]
+                model.layers.append(S.SheetLayer(name, S.clean_geometry(g.simplify(h / 20, preserve_topology=True),
+                                                                        h), t, z))
+        model.layers.sort(key=lambda L: L.z)
     for v in extra_vias:
         model.vias.append(v)
     model.terminals = [S.pad_terminal(board, model, *src, voltage=0.0),
@@ -245,6 +253,23 @@ def step_dc(ctx: Context) -> None:
                 resim_left -= 1
                 try:
                     sug = _dc_suggestion(ctx, path, model, jl, drop, rid, jid, zt)
+                    pp_rejected = None
+                    if not sug.get("after") or (sug.get("improvement_pct") or 0) <= 0:
+                        # the local fix does not help (or has no room): a parallel path on the adjacent layer
+                        pp = None
+                        try:
+                            pp = _dc_parallel_path(ctx, path, model, jl, drop, rid, jid)
+                        except Exception as e:  # noqa: BLE001
+                            ctx.run.log(f"dc {path.net}: parallel-path re-simulation failed: {type(e).__name__}: {e}")
+                        pp_rejected = pp if pp is not None and (pp.get("improvement_pct") or 0) <= 0 else None
+                        if pp is not None and (pp.get("improvement_pct") or 0) > 0:
+                            if sug.get("after"):
+                                a = sug["after"]["value"]
+                                pp["text"] += (f" (Re-simulated alternative: {sug['action'].replace('_', ' ')} at the "
+                                               f"neck gives {jl[1]['J_max'] / 1e6:.0f} -> {a / 1e6:.0f} A/mm^2, not "
+                                               "recommended.)")
+                                pp["rejected_alternative"] = sug
+                            sug = pp
                     if sug.get("after") and (sug.get("improvement_pct") or 0) <= 0:
                         a = sug["after"]["value"]
                         cand["suggestion"]["text"] += (
@@ -254,6 +279,16 @@ def step_dc(ctx: Context) -> None:
                             "so it is not recommended; "
                             "the neck needs more copper cross-section on this layer.")
                         cand["suggestion"]["rejected_alternative"] = sug
+                        if pp_rejected is not None:
+                            m_ = pp_rejected["modification"]["parallel_path"]
+                            cand["suggestion"]["text"] += (
+                                f" A parallel path was re-simulated too ({m_['area_m2'] * 1e6:.1f} mm^2 of "
+                                f"{path.net} copper on {m_['layer']} over the neck, {len(m_['vias'])} stitching vias "
+                                f"{m_['span_m'] * 1e3:.1f} mm apart): |J| {jl[1]['J_max'] / 1e6:.0f} -> "
+                                f"{pp_rejected['after']['value'] / 1e6:.0f} A/mm^2, so the crowding is where the current "
+                                f"enters {jl[0]} at the neck itself; widen the neck on {jl[0]} (more copper "
+                                "cross-section there) or move the connection so the current does not pass it.")
+                            cand["suggestion"]["rejected_alternatives"] = [sug, pp_rejected]
                         resim_left += 1
                     else:
                         cand["suggestion"] = sug
@@ -282,6 +317,134 @@ def step_dc(ctx: Context) -> None:
                                        f"{g.step * 1e3:g} mm grid", "solver": "pcb-em-sim sheet_dc",
                                        "solver_version": __version__,
                                        "result_ids": [r["result_id"] for r in ctx.tables["ir_drop"]]}})
+
+
+def _dc_parallel_path(ctx: Context, path, model, jl, drop0, rid, jid) -> dict | None:
+    """A parallel path for a current-density neck: the net's copper around the hot spot (within 4 mm) copied onto
+    the adjacent layer where that layer is free (other nets keep the net-class clearance), stitched to the original
+    layer with 2 vias at each end of the strip (along its long axis), and the net re-solved. None if the adjacent
+    layers have no room (less than 1 mm^2 of strip or no via spots at both ends)."""
+    from shapely.geometry import Point
+    from shapely.ops import unary_union
+
+    from ..solvers.sheet_dc import DEFAULT_PLATING_M, ViaLink
+    board = ctx.board
+    names = board.copper_layer_names
+    layer, (x, y), jmax = jl[0], jl[1]["J_loc"], jl[1]["J_max"]
+    i = names.index(layer)
+    own = board.net_geometry(layer).get(path.net)
+    if own is None:
+        return None
+    clr = max([nc.get("clearance_m") or 0.0 for nc in board.net_classes.values()] + [0.2e-3])
+    drill = 0.3e-3
+    for nc in board.net_classes.values():
+        if path.net in nc.get("nets", []) and nc.get("via_drill_m"):
+            drill = nc["via_drill_m"]
+    disc = Point(x, y).buffer(4e-3)
+    src = own.intersection(disc)
+    outline = board.outline_polygon().buffer(-0.3e-3)
+    holes = unary_union([Point(*hh.at).buffer(hh.diameter / 2 + clr) for hh in getattr(board, "holes", [])
+                         if math.dist(hh.at, (x, y)) < 6e-3]) if getattr(board, "holes", None) else None
+    best = None
+    # the adjacent layers first, then the others (the stitching vias pass the layers between with antipads)
+    for j in sorted((k for k in range(len(names)) if k != i), key=lambda k: (abs(k - i), k)):
+        A = names[j]
+        geoA = board.net_geometry(A)
+        others = unary_union([g for n, g in geoA.items() if n != path.net and g is not None and not g.is_empty])
+        strip = src.difference(others.buffer(clr)) if not others.is_empty else src
+        strip = strip.intersection(outline)
+        if holes is not None and not holes.is_empty:
+            strip = strip.difference(holes)
+        strip = strip.buffer(-0.1e-3, quad_segs=4).buffer(0.1e-3, quad_segs=4)    # no slivers
+        parts = [q for q in getattr(strip, "geoms", [strip]) if not q.is_empty]
+        if not parts:
+            continue
+        hot = Point(x, y)
+        part = min(parts, key=lambda q: q.distance(hot))
+        if part.distance(hot) > 0.5e-3 or part.area < 1e-6:
+            continue
+        # vias: 2 at each end of the strip's long axis, inside both the strip and the original copper
+        inner = part.intersection(own).buffer(-(drill / 2 + 0.15e-3))
+        if inner.is_empty:
+            continue
+        pts = np.array(part.exterior.coords) if hasattr(part, "exterior") else np.array(part.convex_hull.exterior.coords)
+        c = pts.mean(axis=0)
+        u = np.linalg.svd(pts - c, full_matrices=False)[2][0]
+        cand = []
+        b = inner.bounds
+        for xx in np.arange(b[0], b[2], 0.25e-3):
+            for yy in np.arange(b[1], b[3], 0.25e-3):
+                if inner.contains(Point(xx, yy)):
+                    cand.append((float((np.array([xx, yy]) - c) @ u), xx, yy))
+        existing = [(v.x, v.y) for v in model.vias]
+        cand = [q for q in cand if all(math.dist(q[1:], e) > 0.7e-3 for e in existing)]
+        if len(cand) < 4:
+            continue
+        cand.sort()
+        vias = []
+        for end in (cand, cand[::-1]):
+            for q in end:
+                if all(math.dist(q[1:], v) >= 0.8e-3 for v in vias) and len([v for v in vias]) < (2 if end is cand
+                                                                                                  else 4):
+                    vias.append(q[1:])
+        if len(vias) < 4:
+            continue
+        span = abs(cand[-1][0] - cand[0][0])
+        if span < 1.5e-3:
+            continue
+        own_A = geoA.get(path.net)
+        added = part.difference(own_A).area if own_A is not None else part.area
+        sc = (-abs(j - i), part.area)
+        if best is None or sc > best[0]:
+            best = (sc, A, part, vias, span, added)
+    if best is None:
+        return None
+    _, A, part, vias, span, added = best
+    extra_vias = [ViaLink(vx, vy, drill, [layer, A], DEFAULT_PLATING_M, name=f"pp_via{k}")
+                  for k, (vx, vy) in enumerate(vias)]
+    t0 = time.perf_counter()
+    model2, res2, _ = _dc_solve(board, path.net, path.source, path.sink, path.current_a, ctx.P["dc_h"],
+                                extra_vias=extra_vias, extra_copper={A: part})
+    src_name, sink_name = f"{path.source[0]}.{path.source[1]}", f"{path.sink[0]}.{path.sink[1]}"
+    drop2 = res2.ir_drop(src_name)[sink_name]
+    samp2 = _dc_sample(ctx, model2, res2, path.net)
+    near = []
+    if layer in samp2:
+        pts2 = ctx.grid.pts[samp2[layer]["idx"]]
+        dd = np.hypot(pts2[:, 0] - x, pts2[:, 1] - y)
+        near = list(np.flatnonzero((dd < 1.0e-3) & samp2[layer]["ok"]))
+    j_after = float(np.nanmax(samp2[layer]["J"][near])) if near else samp2.get(layer, {}).get("J_max", jmax)
+    jl2 = max(samp2.items(), key=lambda kv: kv[1]["J_max"])
+    rt = time.perf_counter() - t0
+    desc = {"parallel_path": {"layer": A, "from_layer": layer, "area_m2": part.area, "added_m2": added, "span_m": span,
+                              "vias": [{"x": vx, "y": vy, "drill_m": drill, "layers": [layer, A]} for vx, vy in vias],
+                              "polygon_bounds_m": list(part.bounds)}}
+    prov = res2.provenance(entities=[{"net": path.net, "modification": desc, "of_result": jid}], runtime_s=rt,
+                           convergence={"method": "single mesh (as the before value)", "h_m": ctx.P["dc_h"]},
+                           modified_geometry=desc)
+    aid = ctx.results.add(f"J_max:{path.net}:after_parallel_path", "J_max", j_after, "A/m^2",
+                          dict(prov, method=prov["method"] + "; re-simulated with a parallel copper path on " + A
+                               + "; max |J| within 1 mm of the original hot spot"), nets=[path.net],
+                          location=loc(x, y, layer), overall_max_after=jl2[1]["J_max"],
+                          overall_max_layer_after=jl2[0], scenario="after")
+    did = ctx.results.add(f"ir_drop:{path.net}:after_parallel_path", "ir_drop", drop2, "V", prov, nets=[path.net],
+                          location=loc(*board.pad(*path.sink).at, model2.terminals[1].layer), scenario="after")
+    imp = 100 * (jmax - j_after) / jmax
+    b = part.bounds
+    text = (f"Add a parallel {path.net} path on {A} over the {jmax / 1e6:.0f} A/mm^2 neck at {_xy((x, y))} on "
+            f"{layer}: {part.area * 1e6:.1f} mm^2 of {path.net} copper on {A} ({added * 1e6:.1f} mm^2 of it new) over ({b[0] * 1e3:.1f}..{b[2] * 1e3:.1f}, "
+            f"{b[1] * 1e3:.1f}..{b[3] * 1e3:.1f}) mm where {A} is free ({clr * 1e3:.2f} mm clearance to the other "
+            f"nets), stitched with {len(vias)} vias ({drill * 1e3:.2f} mm drill) at both ends "
+            f"{span * 1e3:.1f} mm apart: " + ", ".join(_xy(v) for v in vias) + ". Re-simulated: |J| within 1 mm "
+            f"of the hot spot {jmax / 1e6:.0f} -> {j_after / 1e6:.0f} A/mm^2 "
+            + (f"({imp:.0f} % lower)" if imp > 0 else f"({-imp:.0f} % higher)")
+            + f", IR drop {drop0 * 1e3:.2f} -> {drop2 * 1e3:.2f} mV.")
+    ctx.run.log(f"dc {path.net}: parallel path on {A}: J {jmax / 1e6:.0f} -> {j_after / 1e6:.0f} A/mm^2 [{rt:.1f} s]")
+    return {"text": text, "action": "parallel_path", "before": {"value": jmax, "unit": "A/m^2", "result_id": jid},
+            "after": {"value": j_after, "unit": "A/m^2", "result_id": aid}, "improvement_pct": imp,
+            "also": {"ir_drop_before": {"value": drop0, "unit": "V", "result_id": rid},
+                     "ir_drop_after": {"value": drop2, "unit": "V", "result_id": did}},
+            "modification": desc}
 
 
 def _dc_suggestion(ctx: Context, path, model, jl, drop0, rid, jid, zt) -> dict:
@@ -861,6 +1024,159 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> bool:
                        + (f"; the move alone does not get there: {dominant}." if small else "."))
         os_.update(after={"value": ov2, "unit": "V", "result_id": oid}, action="move_component",
                    improvement_pct=100 * (oc["value"] - ov2) / oc["value"], modification=s["modification"])
+    return True
+
+
+#: capacitor land patterns for the extra-capacitor re-simulation, smallest (lowest ESL) first (IPC nominal pad
+#: width x height and pad pitch); 1206 is the usual 100 nF / 100 V body
+CAP_LANDS = (("0603", 0.9e-3, 0.95e-3, 1.6e-3), ("0805", 1.0e-3, 1.45e-3, 1.9e-3),
+             ("1206", 1.15e-3, 1.8e-3, 3.0e-3))
+
+
+def resim_loop_extra_cap(ctx: Context, lp: LoopSpec, cand: dict) -> bool:
+    """Re-run the PEEC with an extra 100 nF capacitor (0603, else 0805 or 1206) across the switches: at the closest approach of the input
+    rail and ground copper on the switch layer near the switch pads (free of other parts' pads), the new pads
+    re-poured into their nets. The new capacitor is the port: the result is the loop L through it, an upper
+    bound for the combined loop (the original capacitor in parallel only lowers it)."""
+    import copy
+
+    from shapely.geometry import Point, Polygon
+    from shapely.ops import nearest_points
+    from shapely.strtree import STRtree
+
+    from ..board.model import Footprint, Pad
+    from ..solvers.peec_board import HotLoop, analyse_loop
+    from ..solvers.sheet_dc import _board_layer_names
+    board = ctx.board
+    ref, a, b = lp.port
+    pa, pb = board.pad(ref, a), board.pad(ref, b)
+    s0 = board.pad(*lp.shorts[0][:2])
+    sl = board.pad(lp.shorts[-1][0], lp.shorts[-1][2])
+    fsw = board.footprint(s0.footprint)
+    names = board.copper_layer_names
+    s = cand["suggestion"]
+    tht = s0.kind == "thru_hole" and sl.kind == "thru_hole"
+    side_layer = names[-1] if fsw.side == "bottom" else names[0]
+    layers = [side_layer] + ([L for L in (names[0], names[-1]) if L != side_layer] if tht else [])
+    tgt = ((s0.at[0] + sl.at[0]) / 2, (s0.at[1] + sl.at[1]) / 2)
+    R = max(3e-3, 0.6 * math.dist(s0.at, sl.at) + 2e-3)
+    zone = Point(tgt).buffer(R)
+    clr = 0.2e-3
+    for nc in board.net_classes.values():
+        clr = max(clr, nc.get("clearance_m") or 0.0)
+    best = None                                  # (land rank, loop distance, ...)
+    for layer in layers:
+        geo = board.net_geometry(layer)
+        V, G = geo.get(pa.net), geo.get(pb.net)
+        if V is None or G is None or V.is_empty or G.is_empty:
+            continue
+        Vz, Gz = V.intersection(zone), G.intersection(zone)
+        if Vz.is_empty or Gz.is_empty:
+            continue
+        pads_l = [Polygon(p.outline) for f in board.footprints for p in f.pads
+                  if len(p.outline) >= 3 and layer in _board_layer_names(board, p.layers)]
+        tree = STRtree(pads_l) if pads_l else None
+        bnd = Vz.boundary
+        n = max(8, int(bnd.length / 0.25e-3))
+        samples = []
+        for k in range(n):
+            pv = bnd.interpolate(k / n, normalized=True)
+            pg = nearest_points(pv, Gz)[1]
+            samples.append((pv, pg, pv.distance(pg)))
+        for rank, (land, pw, ph, pitch) in enumerate(CAP_LANDS):
+            if best is not None and best[0] < rank:
+                break                            # a smaller body already fits
+            for pv, pg, gap in samples:
+                if not (1e-6 < gap <= pitch - 0.3e-3):
+                    continue
+                ux, uy = (pg.x - pv.x) / gap, (pg.y - pv.y) / gap
+                mx, my = (pv.x + pg.x) / 2, (pv.y + pg.y) / 2
+                cv, cg = (mx - ux * pitch / 2, my - uy * pitch / 2), (mx + ux * pitch / 2, my + uy * pitch / 2)
+                if not (V.contains(Point(cv)) and G.contains(Point(cg))):
+                    continue
+
+                def rect(c, ux=ux, uy=uy, pw=pw, ph=ph):
+                    hx, hy = pw / 2, ph / 2      # pad width along the gap direction
+                    return Polygon([(c[0] + ux * sx * hx - uy * sy * hy, c[1] + uy * sx * hx + ux * sy * hy)
+                                    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+                qv, qg = rect(cv), rect(cg)
+                if tree is not None and any(len(tree.query(q.buffer(0.1e-3), predicate="intersects"))
+                                            for q in (qv, qg)):
+                    continue                     # lands on another part's pad (the switches' own pads included)
+                key = (rank, math.dist((mx, my), tgt))
+                if best is None or key < best[:2]:
+                    best = (rank, key[1], layer, land, pw, ph, (mx, my), cv, cg, qv, qg,
+                            math.degrees(math.atan2(uy, ux)), geo)
+    if best is None:
+        s["text"] += (" (An extra capacitor across the switches was not re-simulated: on "
+                      f"{' / '.join(layers)} no spot where the {pa.net} and {pb.net} copper come within a "
+                      f"{CAP_LANDS[-1][0]} pad pitch of each other within {R * 1e3:.0f} mm of the switches is free of "
+                      "other pads.)")
+        ctx.run.log(f"loop {lp.name}: extra capacitor: no free spot on {', '.join(layers)}")
+        return False
+    _, _, layer, land, pw, ph, (mx, my), cv, cg, qv, qg, ang, geo = best
+    side = "bottom" if layer == names[-1] and layer != names[0] else "top"
+    new = "C_extra"
+    fp = Footprint(new, f"100nF {land} (proposed)", (mx, my), ang, side, pads=[
+        Pad(new, "1", "smd", "rect", cv, (pw, ph), ang, [layer], net=pa.net, outline=list(qv.exterior.coords)[:-1]),
+        Pad(new, "2", "smd", "rect", cg, (pw, ph), ang, [layer], net=pb.net, outline=list(qg.exterior.coords)[:-1])])
+    b2 = copy.copy(board)
+    b2.footprints = list(board.footprints) + [fp]
+    b2._cache = dict(board._cache)
+    geo2 = dict(geo)
+    for net, q in ((pa.net, qv), (pb.net, qg)):      # re-pour around the new pads
+        geo2[net] = geo2[net].union(q)
+        for m_, g_ in list(geo2.items()):
+            if m_ != net and g_ is not None and g_.intersects(q.buffer(clr)):
+                geo2[m_] = g_.difference(q.buffer(clr))
+    b2._cache[f"nets:{layer}"] = geo2
+    b2._cache.pop(f"layer:{layer}", None)
+    t0 = time.perf_counter()
+    out = analyse_loop(b2, HotLoop(lp.name + "_extra_cap", (new, "1", "2"), [tuple(s_) for s_ in lp.shorts]),
+                       [0.0, 1e6], profile=ctx.P["loop_profile"], map_height=None)
+    L1c = out["L_h"][1]
+    before = cand["value"]
+    prov = dict(out["provenance"], frequency_hz=1e6, modified_geometry={
+        "added_component": new, "value": f"100 nF {land}", "at_m": [mx, my], "rotation_deg": ang, "layer": layer,
+        "nets": [pa.net, pb.net], "note": f"new {land} pads re-poured into their nets (other nets cleared by the "
+        "net-class clearance); the new capacitor is the PEEC port (loop L through it: an upper bound for the "
+        f"combined loop with {ref} in parallel)"})
+    aid = ctx.results.add(f"loop_L:{lp.name}:after_extra_cap", "loop_L", L1c, "H", prov, nets=lp.nets,
+                          location=cand["location"], frequency_hz=1e6, scenario="after",
+                          runtime_s=time.perf_counter() - t0)
+    imp = 100 * (before - L1c) / before
+    prev = s.get("after")
+    sw = s0.footprint if s0.footprint == sl.footprint else f"{s0.footprint}/{sl.footprint}"
+    txt = (f" Re-simulated (tier-1 PEEC): an extra 100 nF {land} across {sw} at {_xy((mx, my))} on {layer}, bridging "
+           f"the {pa.net} and {pb.net} copper where they meet next to the switches, gives {L1c * 1e9:.2f} nH at "
+           f"1 MHz for the loop through it ({imp:+.0f} % vs {before * 1e9:.2f} nH; an upper bound, {ref} in "
+           "parallel lowers it further).")
+    s["text"] += txt
+    s["extra_cap"] = {"value": L1c, "unit": "H", "result_id": aid, "at_m": [mx, my], "layer": layer}
+    better = L1c < (prev["value"] if prev else before)
+    if better:
+        s.update(after={"value": L1c, "unit": "H", "result_id": aid}, improvement_pct=imp, action="add_capacitor",
+                 modification={"add": f"100 nF {land}", "at_m": [mx, my], "layer": layer, "nets": [pa.net, pb.net]})
+        for row in ctx.tables.get("loop_inductance", []):
+            if row.get("loop") == lp.name:
+                row.update(L_1MHz_after_h=L1c, result_id_after=aid,
+                           after_change=f"extra 100 nF {land} at {_xy((mx, my))}")
+    oc = cand.get("_peer")
+    if oc is not None:
+        o = oc["overshoot"]
+        ov2 = L1c * o["current_a"] / o["t_rise_s"]
+        oid = ctx.results.add(f"V_overshoot:{lp.name}:after_extra_cap", "V_overshoot", ov2, "V", provenance(
+            0, "closed form L di/dt with L = the re-simulated tier-1 loop L (extra capacitor) at 1 MHz",
+            boundary_conditions="n/a", entities=[{"loop": lp.name, "L_result": aid, "current_a": o["current_a"],
+                                                  "t_rise_s": o["t_rise_s"]}]),
+            nets=lp.nets, location=cand["location"], scenario="after")
+        os_ = oc["suggestion"]
+        os_["text"] += (f" With an extra 100 nF {land} across {sw} (re-simulated): L {L1c * 1e9:.2f} nH, overshoot "
+                        f"{oc['value']:.2f} -> {ov2:.2f} V ({100 * ov2 / o['rail_v']:.1f} % of {o['rail_v']:g} V).")
+        if better or not os_.get("after"):
+            os_.update(after={"value": ov2, "unit": "V", "result_id": oid}, action="add_capacitor",
+                       improvement_pct=100 * (oc["value"] - ov2) / oc["value"])
+    ctx.run.log(f"loop {lp.name}: extra 100 nF {land} on {layer} at {_xy((mx, my))}: {before * 1e9:.2f} -> {L1c * 1e9:.2f} nH")
     return True
 
 

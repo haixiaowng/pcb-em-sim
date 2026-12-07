@@ -88,8 +88,12 @@ What it does (run folder layout and JSON fields: `docs/design/interfaces.md` sec
    **re-simulated**: widen the hot-spot track, fill free copper or add stitching vias (sheet DC re-solve; a change
    that does not help is reported as a rejected alternative), widen a gap (2D FEM), change a trace width or pair gap
    (2D FEM), move the loop capacitor towards the switches (PEEC with the copper re-poured, small signal parts in
-   the way named; the overshoot finding follows); in the full profile the commutation loops are re-simulated even
-   below their threshold.
+   the way named; the overshoot finding follows); when the move is blocked or gains < 3 %, an extra 100 nF
+   (0603, else 0805/1206) placed where the input rail and ground copper meet next to the switches, re-simulated
+   as the PEEC port (an upper bound: the original capacitor in parallel lowers it further); when a DC neck's
+   local fix (widen / fill / vias) does not help, a parallel path on the nearest layer with room (the net's copper
+   over the neck, 4 stitching vias at its ends) is re-simulated and reported, adopted only if it helps. In the
+   full profile the commutation loops are re-simulated even below their threshold.
 4. **Refinement** (`--refine x0,y0,x1,y1` in mm or `finding:<id>`; automatic for the top commutation-loop finding
    in the full profile): DOLFINx tier 2 on the hot loop inside the region, `refinements[]` with tier-1 / tier-2
    values, `difference_pct` and both provenances. Gate-drive loops are not sent to tier 2 (its 0.4 mm hex grid

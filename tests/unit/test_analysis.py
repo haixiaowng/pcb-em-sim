@@ -230,6 +230,44 @@ def test_clearance_e_maps(tmp_path):
     assert 'id="xs-maps"' in page and f'id="map-{xs[0]["id"]}"' in page and f'id="map-{top["id"]}"' in page
 
 
+def test_extra_capacitor_resim(mppt_rec):
+    """The extra 100 nF across the switches: placed where the input rail and ground copper meet next to Q1/Q2,
+    clear of other pads, re-simulated with the PEEC; the after value replaces the weaker move."""
+    from types import SimpleNamespace
+    from pcb_em_sim.analysis import physics as PH
+    from pcb_em_sim.analysis.results import Results
+    board, rec = mppt_rec
+    lp = next(l for l in rec.loops if l.kind == "commutation" and "Q1" in l.name)
+    logs = []
+    ctx = SimpleNamespace(board=board, rec=rec, P=PH.PROFILES["smoke"], results=Results(), tables={},
+                          run=SimpleNamespace(log=logs.append))
+    cand = {"value": 2.68e-9, "location": None, "suggestion": {"text": "T", "after": None}}
+    assert PH.resim_loop_extra_cap(ctx, lp, cand)
+    s = cand["suggestion"]
+    assert s["action"] == "add_capacitor" and 1e-9 < s["after"]["value"] < 2.68e-9
+    assert "upper bound" in s["text"] and s["modification"]["nets"] == ["/DCDC_HV+", "GND"]
+    r = ctx.results.get(s["after"]["result_id"])
+    assert r["scenario"] == "after" and r["provenance"]["modified_geometry"]["added_component"] == "C_extra"
+
+
+def test_dc_parallel_path_reported(tmp_path):
+    """A DC neck whose local fixes do not help gets the parallel path re-simulated and named, not a generic text."""
+    from pcb_em_sim.analysis.orchestrator import analyse
+    os.environ["PCBEM_QUIET"] = "1"
+    code, run = analyse(MPPT, datasheets=DS, profile="smoke", analyses="dc", out=tmp_path / "d", workers=0)
+    assert code == 0
+    res = json.loads((run / "results.json").read_text())
+    f = next(f for f in res["findings"] if "/DCDC_HV+" in f["nets"] and f["unit"] == "A/m^2")
+    s = f["suggestion"]
+    alts = s.get("rejected_alternatives") or []
+    assert any(a["action"] == "parallel_path" for a in alts) or s["action"] == "parallel_path"
+    pp = next(a for a in alts + [s] if a["action"] == "parallel_path")
+    m = pp["modification"]["parallel_path"]
+    assert len(m["vias"]) == 4 and m["layer"] != m["from_layer"] and m["area_m2"] > 1e-6
+    assert any(r["id"] == pp["after"]["result_id"] and r["scenario"] == "after" for r in res["results"])
+    assert "parallel path" in s["text"]
+
+
 # ---- review round: topology voltages, stage current, interfaces, finding texts -------------------
 def test_gate_drive_voltages_and_stage_current(mppt_rec):
     from pcb_em_sim.analysis.recognize import gap_voltage

@@ -262,11 +262,20 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
                 for c in sorted(sel, key=lambda c: -urgency(c))[: 1 if profile == "smoke" else 2]:
                     c["min_severity"] = "info"
                     lp = next(l for l in rec.loops if l.name == c["loop"])
+                    ok = False
                     try:
-                        if PH.resim_loop_move(ctx, lp, c):
+                        ok = PH.resim_loop_move(ctx, lp, c)
+                        if ok:
                             done += 1
                     except Exception as e:  # noqa: BLE001
                         run.log(f"re-simulate loop {lp.name}: {type(e).__name__}: {e}")
+                    # the move blocked or worth < 3 %: re-simulate the extra capacitor across the switches
+                    if not ok or (c["suggestion"].get("improvement_pct") or 0.0) < 3.0:
+                        try:
+                            if PH.resim_loop_extra_cap(ctx, lp, c):
+                                done += 0 if ok else 1
+                        except Exception as e:  # noqa: BLE001
+                            run.log(f"re-simulate loop {lp.name} (extra capacitor): {type(e).__name__}: {e}")
             st["message"] = f"{done} loop change(s) re-simulated (DC, clearance and impedance changes run in their steps)"
         with run.step("findings") as st:
             findings = build_findings(ctx)
@@ -290,8 +299,11 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
                                             "status": "not_resolvable", "quantity": "loop_L", "tier1": None,
                                             "tier2": None, "difference_pct": None,
                                             "message": "gate-drive loop: its 0.25-0.3 mm traces are below the tier-2 "
-                                                       "hex grid (0.4 mm smoke cells) and open the loop there; the "
-                                                       "tier-1 value uses a 0.25 mm cut-cell PEEC grid instead"})
+                                                       "hex grid (0.4 mm smoke cells) and open the loop there, and a "
+                                                       "0.12 mm tier-2 grid in the gate window did not finish within "
+                                                       "30 min (Apple M3); the tier-1 value uses a 0.25 mm cut-cell "
+                                                       "PEEC grid instead - export the region (export-reference) for "
+                                                       "a COMSOL/Maxwell check"})
                             continue
                         specs.append(f"finding:{f['id']}")
                         break

@@ -486,6 +486,11 @@ entry point the UI calls; option `--workers N` = processes for the 2D cross-sect
     with rounded edges), `regions` [{name, rect_m: [x0, y0, x1, y1], er}], `plane_y_m`, `result_id`, `nets`,
     `gap_m`, `voltage_v`, `board_location_m`, `applies_to` (gaps sharing the geometry), `axes`. A viewer must
     not draw these on the board.
+- Suggestion actions add `add_capacitor` (`modification` {add, at_m, layer, nets}; `extra_cap` {value, result_id,
+  at_m, layer} is kept even when the move stays the after value; result id `loop_L:<loop>:after_extra_cap`) and
+  `parallel_path` (`modification.parallel_path` {layer, from_layer, area_m2, added_m2, span_m, vias [{x, y,
+  drill_m, layers}], polygon_bounds_m}; result ids `J_max|ir_drop:<net>:after_parallel_path`). Re-simulated
+  alternatives that do not help are listed in `suggestion.rejected_alternatives` (and `rejected_alternative`).
 - `results[]` extras: optional `scenario: "after"` (re-simulated suggestion), `frequency_hz`, `loop` {name, kind,
   port, shorts}, `per_layer`, `source_pad`/`sink_pad`/`current_a`. Extra quantities: `loop_R` (ohm),
   `V_overshoot` (V, tier 0: L(1 MHz) I / t_rise), `E_gap_screen` (V/m, tier-0 V/gap screen, never a peak field).

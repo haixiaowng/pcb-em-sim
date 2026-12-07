@@ -21,9 +21,50 @@ TIMING = ROOT / "docs" / "timing" / "first_pass_mppt-2420-hc.json"
 SEV_COL = {"high": "#b42318", "medium": "#b54708", "low": "#475467"}
 
 
+CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+
+
+def _chrome_shot(url: str, png: Path, width: int, height: int) -> bool:
+    """Headless Chrome screenshot (the virtual-time budget lets the multi-MB report finish loading)."""
+    import subprocess
+    exe = shutil.which("google-chrome") or shutil.which("chromium") or (str(CHROME) if CHROME.exists() else None)
+    if exe is None:
+        return False
+    r = subprocess.run([exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--virtual-time-budget=15000",
+                        f"--window-size={width},{height}", f"--screenshot={png}", url],
+                       capture_output=True, timeout=180)
+    return r.returncode == 0 and png.exists() and png.stat().st_size > 20000
+
+
+def screenshots(dst: Path) -> list[str]:
+    """report_top.png (summary + findings) and report_maps.png (the field-map section on its own page, with the
+    report's styles) of ``dst/report.html``; returns the written file names."""
+    page = (dst / "report.html").read_text(encoding="utf-8")
+    out = []
+    if _chrome_shot((dst / "report.html").resolve().as_uri(), dst / "report_top.png", 1280, 2400):
+        out.append("report_top.png")
+    i, j = page.find('<section id="maps"'), -1
+    if i >= 0:
+        j = page.find("</section>", i)
+    if i >= 0 and j > i:
+        head = page[: page.find("<body")] if "<body" in page else "<html><head><meta charset=utf-8></head>"
+        n_fig = page.count('<figure class="map', i, j)
+        tmp = dst / "_maps_only.html"
+        tmp.write_text(head + "<body><main>" + page[i: j + len("</section>")] + "</main></body></html>",
+                       encoding="utf-8")
+        try:
+            if _chrome_shot(tmp.resolve().as_uri(), dst / "report_maps.png", 1280, max(1600, 560 * (n_fig + 1) // 2)):
+                out.append("report_maps.png")
+        finally:
+            tmp.unlink(missing_ok=True)
+    return out
+
+
 def main(argv: list[str]) -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     runs, sections = [], []
+    shots = "--no-screenshots" not in argv
+    argv = [a for a in argv if not a.startswith("--")]
     for arg in argv:
         label, _, d = arg.partition("=")
         run = Path(d)
@@ -35,6 +76,7 @@ def main(argv: list[str]) -> int:
         dst = OUT / label
         dst.mkdir(exist_ok=True)
         shutil.copyfile(run / "report.html", dst / "report.html")
+        pngs = screenshots(dst) if shots else [p.name for p in sorted(dst.glob("report_*.png"))]
         fs = res["findings"]
         n_after = sum(1 for f in fs if (f.get("suggestion") or {}).get("after"))
         board = res["board"].get("name") or label
@@ -61,6 +103,8 @@ def main(argv: list[str]) -> int:
             f"{' &middot; ' + html.escape(' + '.join(st['analyses'])) + ' only' if len(st['analyses']) < 5 else ''}"
             f"{' &middot; refine ' + html.escape(', '.join(st['refine'])) if st.get('refine') else ''}</h2>"
             f"<p><a href='{label}/report.html'><b>open the full report</b></a> (single self-contained file) &middot; "
+            + "".join(f"<a href='{label}/{p}'>screenshot: {'summary + findings' if 'top' in p else 'field maps'}"
+                      f"</a> &middot; " for p in pngs) +
             f"{man['wall_time_s']:.0f} s on {html.escape(str(man['machine'].get('cpu')))} &middot; "
             f"{len(res['results'])} results, {len(fs)} findings ({n_after} with a re-simulated after value), "
             f"{len(res['field_maps'])} field maps</p>"
