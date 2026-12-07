@@ -1,0 +1,109 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V2",
+ "description": "Symmetric stripline w 0.5 mm between planes 1 mm apart, t = 0, er 4.4",
+ "dimension": "2d",
+ "physics": "electrostatics",
+ "frequency_hz": null,
+ "geometry": [
+  {
+   "type": "rectangle",
+   "name": "dielectric",
+   "x": -0.015,
+   "y": 0.0,
+   "width": 0.03,
+   "height": 0.001,
+   "material": "FR4",
+   "role": "domain"
+  },
+  {
+   "type": "segment",
+   "name": "bottom_plane",
+   "x0": -0.015,
+   "y0": 0.0,
+   "x1": 0.015,
+   "y1": 0.0,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "segment",
+   "name": "top_plane",
+   "x0": -0.015,
+   "y0": 0.001,
+   "x1": 0.015,
+   "y1": 0.001,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "segment",
+   "name": "strip",
+   "x0": -0.00025,
+   "y0": 0.0005,
+   "x1": 0.00025,
+   "y1": 0.0005,
+   "material": "copper",
+   "role": "conductor"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "FR4",
+   "sigma": 0.0,
+   "er": 4.4,
+   "mur": 1.0,
+   "loss_tangent": 0.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "voltage",
+   "target": "strip",
+   "value": 1.0
+  },
+  {
+   "type": "ground",
+   "target": "bottom_plane"
+  },
+  {
+   "type": "ground",
+   "target": "top_plane"
+  },
+  {
+   "type": "open_boundary",
+   "target": "dielectric",
+   "value": 0.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "global",
+   "quantity": "C"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "Z0",
+   "unit": "ohm",
+   "how": "sqrt(er) / (c0 C) (homogeneous dielectric)"
+  }
+ ],
+ "parameters": {
+  "w": 0.0005,
+  "b": 0.001,
+  "er": 4.4,
+  "box_half_width": 0.015
+ },
+ "notes": [],
+ "reference": {
+  "kind": "exact"
+ }
+}

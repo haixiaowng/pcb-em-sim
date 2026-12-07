@@ -1,0 +1,131 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V8b",
+ "description": "20 x 10 mm rectangular loop, 1 A: H at the centre and the 41 x 41 |H| map at z = 5 mm",
+ "dimension": "3d",
+ "physics": "magnetostatics",
+ "frequency_hz": 0.0,
+ "geometry": [
+  {
+   "type": "segment",
+   "name": "side1",
+   "x0": -0.01,
+   "y0": -0.005,
+   "z0": 0.0,
+   "x1": 0.01,
+   "y1": -0.005,
+   "z1": 0.0,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "segment",
+   "name": "side2",
+   "x0": 0.01,
+   "y0": -0.005,
+   "z0": 0.0,
+   "x1": 0.01,
+   "y1": 0.005,
+   "z1": 0.0,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "segment",
+   "name": "side3",
+   "x0": 0.01,
+   "y0": 0.005,
+   "z0": 0.0,
+   "x1": -0.01,
+   "y1": 0.005,
+   "z1": 0.0,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "segment",
+   "name": "side4",
+   "x0": -0.01,
+   "y0": 0.005,
+   "z0": 0.0,
+   "x1": -0.01,
+   "y1": -0.005,
+   "z1": 0.0,
+   "material": "copper",
+   "role": "conductor"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "current",
+   "target": "side1",
+   "value": 1.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "point",
+   "name": "H_center",
+   "x": 0.0,
+   "y": 0.0,
+   "z": 0.005,
+   "quantity": "H"
+  },
+  {
+   "type": "grid",
+   "name": "H_map",
+   "quantity": "H",
+   "x0": -0.01,
+   "x1": 0.01,
+   "y0": -0.01,
+   "y1": 0.01,
+   "z": 0.005,
+   "nx": 41,
+   "ny": 41,
+   "exclude_within_m": 0.0002
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "H_center",
+   "unit": "A/m"
+  },
+  {
+   "quantity": "H_peak",
+   "unit": "A/m"
+  },
+  {
+   "quantity": "H_map",
+   "unit": "A/m",
+   "file": "V8b_H.csv",
+   "format": "x,y,z,Hx,Hy,Hz"
+  }
+ ],
+ "parameters": {
+  "a": 0.02,
+  "b": 0.01,
+  "z": 0.005,
+  "I": 1.0
+ },
+ "notes": [
+  "the tool computes the map from the tier-1 PEEC currents of the V5a wire loop (r 0.25 mm) by Biot-Savart; outside a round wire the field equals the centre-line filament's"
+ ],
+ "reference": {
+  "kind": "exact"
+ }
+}

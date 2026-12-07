@@ -15,6 +15,10 @@ The committed full-profile run on this machine is [`benchmarks_full.json`](bench
 
 ## The workflow: run the scripts, then verify
 
+The exported scripts for all 15 benchmarks are committed in [`reference_scripts/`](reference_scripts/)
+(regenerate with `pcb-em-sim export-reference --all --out docs/verification/reference_scripts`), so a COMSOL or
+Ansys machine needs only the scripts, not pcb-em-sim.
+
 ```bash
 # 1. on this machine: the tool's own numbers (full profile, ~8 min on an Apple M3; --quick ~3 min)
 pcb-em-sim benchmarks --json bench/benchmarks.json          # maps go to bench/maps/

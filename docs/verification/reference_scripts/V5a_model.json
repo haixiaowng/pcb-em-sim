@@ -1,0 +1,136 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V5a",
+ "description": "20 x 10 mm rectangular loop (centre line) of round copper wire r 0.25 mm: loop L at DC and 1 MHz",
+ "dimension": "3d",
+ "physics": "magnetoquasistatic",
+ "frequency_hz": 1000000.0,
+ "geometry": [
+  {
+   "type": "wire",
+   "name": "side1",
+   "x0": -0.01,
+   "y0": -0.005,
+   "z0": 0.0,
+   "x1": 0.01,
+   "y1": -0.005,
+   "z1": 0.0,
+   "radius": 0.00025,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "wire",
+   "name": "side2",
+   "x0": 0.01,
+   "y0": -0.005,
+   "z0": 0.0,
+   "x1": 0.01,
+   "y1": 0.005,
+   "z1": 0.0,
+   "radius": 0.00025,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "wire",
+   "name": "side3",
+   "x0": 0.01,
+   "y0": 0.005,
+   "z0": 0.0,
+   "x1": -0.01,
+   "y1": 0.005,
+   "z1": 0.0,
+   "radius": 0.00025,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "wire",
+   "name": "side4",
+   "x0": -0.01,
+   "y0": 0.005,
+   "z0": 0.0,
+   "x1": -0.01,
+   "y1": -0.005,
+   "z1": 0.0,
+   "radius": 0.00025,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "box",
+   "name": "air",
+   "x": -0.1,
+   "y": -0.1,
+   "z": -0.1,
+   "width": 0.2,
+   "height": 0.2,
+   "depth": 0.2,
+   "material": "air",
+   "role": "domain"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "current",
+   "target": "side1",
+   "value": 1.0
+  },
+  {
+   "type": "open_boundary",
+   "target": "air",
+   "value": 0.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "global",
+   "quantity": "L_dc"
+  },
+  {
+   "type": "global",
+   "quantity": "L_1MHz"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "L_dc",
+   "unit": "H"
+  },
+  {
+   "quantity": "L_1MHz",
+   "unit": "H"
+  }
+ ],
+ "parameters": {
+  "a": 0.02,
+  "b": 0.01,
+  "r": 0.00025,
+  "rho": 1.72e-08,
+  "f": 1000000.0
+ },
+ "notes": [
+  "closed loop; a coil-domain current of 1 A circulates counter-clockwise (+x along side1)",
+  "the tool's tier-2 run meshes one octant (two mirror planes and the loop plane are symmetry planes)",
+  "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part)."
+ ],
+ "reference": {
+  "kind": "exact"
+ }
+}

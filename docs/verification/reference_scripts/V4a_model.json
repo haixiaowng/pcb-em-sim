@@ -1,0 +1,73 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V4a",
+ "description": "Via r 0.15 mm in a 35 um Cu disc, rim r 10 mm at 0 V",
+ "dimension": "2.5d",
+ "physics": "dc_conduction",
+ "frequency_hz": 0.0,
+ "geometry": [
+  {
+   "type": "circle",
+   "name": "disc",
+   "x": 0.0,
+   "y": 0.0,
+   "radius": 0.01,
+   "z": 0.0,
+   "thickness": 3.5e-05,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "circle",
+   "name": "via_hole",
+   "x": 0.0,
+   "y": 0.0,
+   "radius": 0.00015,
+   "role": "hole"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "current",
+   "target": "via_hole",
+   "value": 1.0
+  },
+  {
+   "type": "ground",
+   "target": "disc_rim"
+  }
+ ],
+ "probes": [
+  {
+   "type": "global",
+   "quantity": "V_via"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "R_dc",
+   "unit": "ohm",
+   "how": "V_via / I"
+  }
+ ],
+ "parameters": {
+  "a": 0.00015,
+  "b": 0.01,
+  "t": 3.5e-05,
+  "rho": 1.72e-08,
+  "I": 1.0
+ },
+ "notes": [],
+ "reference": {
+  "kind": "exact"
+ }
+}

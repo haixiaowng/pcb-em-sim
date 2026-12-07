@@ -1,0 +1,98 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V7a",
+ "description": "Two parallel cylinders r 0.5 mm, centres 3 mm apart, 1000 V",
+ "dimension": "2d",
+ "physics": "electrostatics",
+ "frequency_hz": null,
+ "geometry": [
+  {
+   "type": "circle",
+   "name": "air",
+   "x": 0.0,
+   "y": 0.0,
+   "radius": 0.06,
+   "material": "air",
+   "role": "domain"
+  },
+  {
+   "type": "circle",
+   "name": "cyl_pos",
+   "x": 0.0015,
+   "y": 0.0,
+   "radius": 0.0005,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "circle",
+   "name": "cyl_neg",
+   "x": -0.0015,
+   "y": 0.0,
+   "radius": 0.0005,
+   "material": "copper",
+   "role": "conductor"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "voltage",
+   "target": "cyl_pos",
+   "value": 500.0
+  },
+  {
+   "type": "voltage",
+   "target": "cyl_neg",
+   "value": -500.0
+  },
+  {
+   "type": "open_boundary",
+   "target": "air",
+   "value": 0.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "boundary_max",
+   "target": "cyl_pos",
+   "quantity": "normE"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "E_peak",
+   "unit": "V/m"
+  },
+  {
+   "quantity": "E_peak_location",
+   "unit": "m"
+  }
+ ],
+ "parameters": {
+  "a": 0.0005,
+  "D": 0.003,
+  "V": 1000.0,
+  "box_radius": 0.06
+ },
+ "notes": [
+  "solved as the half x >= 0 with V = 0 on x = 0 (exact by antisymmetry)"
+ ],
+ "reference": {
+  "kind": "exact"
+ }
+}

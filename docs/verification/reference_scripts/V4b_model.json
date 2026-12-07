@@ -1,0 +1,302 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V4b",
+ "description": "50 x 50 mm 1 oz Cu plane, 2 A injected at one 0.3 mm via, extracted at four 0.3 mm vias held at 0 V; 9 probe voltages and the |J| map",
+ "dimension": "2.5d",
+ "physics": "dc_conduction",
+ "frequency_hz": 0.0,
+ "geometry": [
+  {
+   "type": "rectangle",
+   "name": "plane",
+   "x": -0.025,
+   "y": -0.025,
+   "width": 0.05,
+   "height": 0.05,
+   "z": 0.0,
+   "thickness": 3.5e-05,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "circle",
+   "name": "via_in",
+   "x": -0.015,
+   "y": -0.015,
+   "radius": 0.00015,
+   "role": "hole"
+  },
+  {
+   "type": "circle",
+   "name": "via_out1",
+   "x": 0.015,
+   "y": 0.015,
+   "radius": 0.00015,
+   "role": "hole"
+  },
+  {
+   "type": "circle",
+   "name": "via_out2",
+   "x": 0.015,
+   "y": -0.005,
+   "radius": 0.00015,
+   "role": "hole"
+  },
+  {
+   "type": "circle",
+   "name": "via_out3",
+   "x": -0.005,
+   "y": 0.015,
+   "radius": 0.00015,
+   "role": "hole"
+  },
+  {
+   "type": "circle",
+   "name": "via_out4",
+   "x": 0.005,
+   "y": 0.005,
+   "radius": 0.00015,
+   "role": "hole"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "current",
+   "target": "via_in",
+   "value": 2.0
+  },
+  {
+   "type": "ground",
+   "target": "via_out1"
+  },
+  {
+   "type": "ground",
+   "target": "via_out2"
+  },
+  {
+   "type": "ground",
+   "target": "via_out3"
+  },
+  {
+   "type": "ground",
+   "target": "via_out4"
+  }
+ ],
+ "probes": [
+  {
+   "type": "point",
+   "name": "V_probe1",
+   "x": -0.0125,
+   "y": -0.0125,
+   "z": 0.0,
+   "quantity": "V"
+  },
+  {
+   "type": "point",
+   "name": "V_probe2",
+   "x": 0.0,
+   "y": -0.0125,
+   "z": 0.0,
+   "quantity": "V"
+  },
+  {
+   "type": "point",
+   "name": "V_probe3",
+   "x": 0.0125,
+   "y": -0.0125,
+   "z": 0.0,
+   "quantity": "V"
+  },
+  {
+   "type": "point",
+   "name": "V_probe4",
+   "x": -0.0125,
+   "y": 0.0,
+   "z": 0.0,
+   "quantity": "V"
+  },
+  {
+   "type": "point",
+   "name": "V_probe5",
+   "x": 0.0,
+   "y": 0.0,
+   "z": 0.0,
+   "quantity": "V"
+  },
+  {
+   "type": "point",
+   "name": "V_probe6",
+   "x": 0.0125,
+   "y": 0.0,
+   "z": 0.0,
+   "quantity": "V"
+  },
+  {
+   "type": "point",
+   "name": "V_probe7",
+   "x": -0.0125,
+   "y": 0.0125,
+   "z": 0.0,
+   "quantity": "V"
+  },
+  {
+   "type": "point",
+   "name": "V_probe8",
+   "x": 0.0,
+   "y": 0.0125,
+   "z": 0.0,
+   "quantity": "V"
+  },
+  {
+   "type": "point",
+   "name": "V_probe9",
+   "x": 0.0125,
+   "y": 0.0125,
+   "z": 0.0,
+   "quantity": "V"
+  },
+  {
+   "type": "grid",
+   "name": "J_map",
+   "quantity": "J",
+   "x0": -0.025,
+   "x1": 0.025,
+   "y0": -0.025,
+   "y1": 0.025,
+   "z": 0.0,
+   "nx": 41,
+   "ny": 41,
+   "exclude_within_m": 0.0002
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "V_probe1",
+   "unit": "V"
+  },
+  {
+   "quantity": "V_probe2",
+   "unit": "V"
+  },
+  {
+   "quantity": "V_probe3",
+   "unit": "V"
+  },
+  {
+   "quantity": "V_probe4",
+   "unit": "V"
+  },
+  {
+   "quantity": "V_probe5",
+   "unit": "V"
+  },
+  {
+   "quantity": "V_probe6",
+   "unit": "V"
+  },
+  {
+   "quantity": "V_probe7",
+   "unit": "V"
+  },
+  {
+   "quantity": "V_probe8",
+   "unit": "V"
+  },
+  {
+   "quantity": "V_probe9",
+   "unit": "V"
+  },
+  {
+   "quantity": "J_map",
+   "unit": "A/m^2",
+   "file": "V4b_J.csv",
+   "format": "x,y,z,Jx,Jy,Jz"
+  }
+ ],
+ "parameters": {
+  "L": 0.05,
+  "t": 3.5e-05,
+  "rho": 1.72e-08,
+  "drill": 0.0003,
+  "I": 2.0,
+  "source": [
+   -0.015,
+   -0.015
+  ],
+  "sinks": [
+   [
+    0.015,
+    0.015
+   ],
+   [
+    0.015,
+    -0.005
+   ],
+   [
+    -0.005,
+    0.015
+   ],
+   [
+    0.005,
+    0.005
+   ]
+  ],
+  "probes": [
+   [
+    -0.0125,
+    -0.0125
+   ],
+   [
+    0.0,
+    -0.0125
+   ],
+   [
+    0.0125,
+    -0.0125
+   ],
+   [
+    -0.0125,
+    0.0
+   ],
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.0125,
+    0.0
+   ],
+   [
+    -0.0125,
+    0.0125
+   ],
+   [
+    0.0,
+    0.0125
+   ],
+   [
+    0.0125,
+    0.0125
+   ]
+  ],
+  "grid_n": 41,
+  "exclude": 0.0002
+ },
+ "notes": [
+  "the four extraction vias are held at 0 V (common ideal return); the injection via carries +2 A",
+  "J is the volume current density (sheet current / t) at the plane's mid-plane z = 0",
+  "map L2 excludes grid points within 0.2 mm of via holes and of the plane edge"
+ ],
+ "reference": {
+  "kind": "self-ref"
+ }
+}

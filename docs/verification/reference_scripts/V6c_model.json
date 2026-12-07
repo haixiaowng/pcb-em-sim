@@ -1,0 +1,118 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V6c",
+ "description": "1 oz trace 1 mm wide, 0.2 mm above a 20 mm wide 1 oz return plane, 10 MHz",
+ "dimension": "2d",
+ "physics": "magnetoquasistatic",
+ "frequency_hz": 10000000.0,
+ "geometry": [
+  {
+   "type": "circle",
+   "name": "air",
+   "x": 0.0,
+   "y": 0.0,
+   "radius": 0.04,
+   "material": "air",
+   "role": "domain"
+  },
+  {
+   "type": "rectangle",
+   "name": "dielectric",
+   "x": -0.01,
+   "y": 0.0,
+   "width": 0.02,
+   "height": 0.0002,
+   "material": "FR4",
+   "role": "dielectric"
+  },
+  {
+   "type": "rectangle",
+   "name": "trace",
+   "x": -0.0005,
+   "y": 0.0002,
+   "width": 0.001,
+   "height": 3.5e-05,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "rectangle",
+   "name": "plane",
+   "x": -0.01,
+   "y": -3.5e-05,
+   "width": 0.02,
+   "height": 3.5e-05,
+   "material": "copper",
+   "role": "conductor"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "FR4",
+   "sigma": 0.0,
+   "er": 4.4,
+   "mur": 1.0,
+   "loss_tangent": 0.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "current",
+   "target": "trace",
+   "value": 1.0
+  },
+  {
+   "type": "current",
+   "target": "plane",
+   "value": -1.0
+  },
+  {
+   "type": "open_boundary",
+   "target": "air",
+   "value": 0.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "global",
+   "quantity": "R_ac_trace"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "Rac_Rdc",
+   "unit": "1",
+   "how": "trace loss / (I^2 trace R_dc) (trace class ratio)"
+  }
+ ],
+ "parameters": {
+  "w": 0.001,
+  "t": 3.5e-05,
+  "h": 0.0002,
+  "plane_width": 0.02,
+  "plane_t": 3.5e-05,
+  "f": 10000000.0,
+  "rho": 1.72e-08,
+  "er": 4.4,
+  "box_radius": 0.04
+ },
+ "notes": [
+  "Rac_Rdc is the trace's own ratio (loss in the trace); the loop and plane ratios are in provenance"
+ ],
+ "reference": {
+  "kind": "self-ref"
+ }
+}

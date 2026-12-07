@@ -1,0 +1,79 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V6a",
+ "description": "Isolated round Cu wire d 1 mm at 1 MHz (coaxial return at r = d)",
+ "dimension": "2d",
+ "physics": "magnetoquasistatic",
+ "frequency_hz": 1000000.0,
+ "geometry": [
+  {
+   "type": "circle",
+   "name": "air",
+   "x": 0.0,
+   "y": 0.0,
+   "radius": 0.001,
+   "material": "air",
+   "role": "domain"
+  },
+  {
+   "type": "circle",
+   "name": "wire",
+   "x": 0.0,
+   "y": 0.0,
+   "radius": 0.0005,
+   "material": "copper",
+   "role": "conductor"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "current",
+   "target": "wire",
+   "value": 1.0
+  },
+  {
+   "type": "open_boundary",
+   "target": "air",
+   "value": 0.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "global",
+   "quantity": "R_ac"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "Rac_Rdc",
+   "unit": "1",
+   "how": "loss / (I^2 R_dc), R_dc = 1 / (sigma area)"
+  }
+ ],
+ "parameters": {
+  "d": 0.001,
+  "f": 1000000.0,
+  "rho": 1.72e-08
+ },
+ "notes": [
+  "A_z = 0 at r = d: a coaxial return leaves the axisymmetric current distribution unchanged"
+ ],
+ "reference": {
+  "kind": "exact"
+ }
+}

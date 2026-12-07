@@ -1,0 +1,69 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V8a",
+ "description": "Circular filament loop R 10 mm, 1 A: H on the axis at z = 5 mm",
+ "dimension": "3d",
+ "physics": "magnetostatics",
+ "frequency_hz": 0.0,
+ "geometry": [
+  {
+   "type": "circle_filament",
+   "name": "loop",
+   "x": 0.0,
+   "y": 0.0,
+   "z": 0.0,
+   "radius": 0.01,
+   "material": "copper",
+   "role": "conductor"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "current",
+   "target": "loop",
+   "value": 1.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "point",
+   "name": "H",
+   "x": 0.0,
+   "y": 0.0,
+   "z": 0.005,
+   "quantity": "H"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "H",
+   "unit": "A/m"
+  }
+ ],
+ "parameters": {
+  "R": 0.01,
+  "z": 0.005,
+  "I": 1.0
+ },
+ "notes": [
+  "the tool uses a polygonal filament (32/64/128 segments, Richardson in 1/N)"
+ ],
+ "reference": {
+  "kind": "exact"
+ }
+}

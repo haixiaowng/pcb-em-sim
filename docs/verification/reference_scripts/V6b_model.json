@@ -1,0 +1,93 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V6b",
+ "description": "Go-return pair of 1 mm Cu wires, 1.5 mm centre spacing, 1 MHz (skin + proximity)",
+ "dimension": "2d",
+ "physics": "magnetoquasistatic",
+ "frequency_hz": 1000000.0,
+ "geometry": [
+  {
+   "type": "circle",
+   "name": "air",
+   "x": 0.0,
+   "y": 0.0,
+   "radius": 0.03,
+   "material": "air",
+   "role": "domain"
+  },
+  {
+   "type": "circle",
+   "name": "go",
+   "x": -0.00075,
+   "y": 0.0,
+   "radius": 0.0005,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "circle",
+   "name": "return",
+   "x": 0.00075,
+   "y": 0.0,
+   "radius": 0.0005,
+   "material": "copper",
+   "role": "conductor"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "current",
+   "target": "go",
+   "value": 1.0
+  },
+  {
+   "type": "current",
+   "target": "return",
+   "value": -1.0
+  },
+  {
+   "type": "open_boundary",
+   "target": "air",
+   "value": 0.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "global",
+   "quantity": "R_ac"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "Rac_Rdc",
+   "unit": "1",
+   "how": "loop loss / (I^2 loop R_dc)"
+  }
+ ],
+ "parameters": {
+  "d": 0.001,
+  "spacing": 0.0015,
+  "f": 1000000.0,
+  "rho": 1.72e-08,
+  "box_radius": 0.03
+ },
+ "notes": [],
+ "reference": {
+  "kind": "self-ref"
+ }
+}

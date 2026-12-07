@@ -1,0 +1,162 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V3",
+ "description": "Coupled microstrips w 3 mm, gap 0.2 mm, h 1.6 mm, t = 0, er 4.4",
+ "dimension": "2d",
+ "physics": "electrostatics",
+ "frequency_hz": null,
+ "geometry": [
+  {
+   "type": "rectangle",
+   "name": "air_box",
+   "x": -0.2,
+   "y": 0.0,
+   "width": 0.4,
+   "height": 0.2,
+   "material": "air",
+   "role": "domain"
+  },
+  {
+   "type": "rectangle",
+   "name": "substrate",
+   "x": -0.2,
+   "y": 0.0,
+   "width": 0.4,
+   "height": 0.0016,
+   "material": "FR4",
+   "role": "dielectric"
+  },
+  {
+   "type": "segment",
+   "name": "ground_plane",
+   "x0": -0.2,
+   "y0": 0.0,
+   "x1": 0.2,
+   "y1": 0.0,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "segment",
+   "name": "line1",
+   "x0": -0.0031,
+   "y0": 0.0016,
+   "x1": -0.0001,
+   "y1": 0.0016,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "segment",
+   "name": "line2",
+   "x0": 0.0001,
+   "y0": 0.0016,
+   "x1": 0.0031,
+   "y1": 0.0016,
+   "material": "copper",
+   "role": "conductor"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "FR4",
+   "sigma": 0.0,
+   "er": 4.4,
+   "mur": 1.0,
+   "loss_tangent": 0.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "terminal",
+   "target": "line1",
+   "value": 1.0
+  },
+  {
+   "type": "terminal",
+   "target": "line2",
+   "value": 1.0
+  },
+  {
+   "type": "ground",
+   "target": "ground_plane"
+  },
+  {
+   "type": "open_boundary",
+   "target": "air_box",
+   "value": 0.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "global",
+   "quantity": "C_matrix"
+  },
+  {
+   "type": "global",
+   "quantity": "C0_matrix"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "Z0_even",
+   "unit": "ohm"
+  },
+  {
+   "quantity": "Z0_odd",
+   "unit": "ohm"
+  },
+  {
+   "quantity": "C11",
+   "unit": "F/m"
+  },
+  {
+   "quantity": "C12",
+   "unit": "F/m"
+  },
+  {
+   "quantity": "L11",
+   "unit": "H/m"
+  },
+  {
+   "quantity": "L12",
+   "unit": "H/m"
+  },
+  {
+   "quantity": "NEXT",
+   "unit": "1"
+  },
+  {
+   "quantity": "FEXT",
+   "unit": "1"
+  }
+ ],
+ "parameters": {
+  "w": 0.003,
+  "s": 0.0002,
+  "h": 0.0016,
+  "er": 4.4,
+  "box": 0.2
+ },
+ "notes": [
+  "C: Maxwell capacitance matrix per metre (C12 < 0); L = mu0 eps0 inv(C0)",
+  "NEXT = (L12/L11 - C12/C11)/4 (saturated backward coefficient); FEXT = -(L12/L11 + C12/C11)/2 (multiply by flight time / rise time for the far-end amplitude)"
+ ],
+ "reference": {
+  "kind": "self-ref",
+  "cross_check": "Kirschning-Jansen 1984 (0.6 %)"
+ }
+}

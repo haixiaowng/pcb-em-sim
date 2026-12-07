@@ -1,0 +1,121 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V1b",
+ "description": "Microstrip w 3 mm, h 1.6 mm, t 35 um, er 4.4; 2 x 200 mm open box",
+ "dimension": "2d",
+ "physics": "electrostatics",
+ "frequency_hz": null,
+ "geometry": [
+  {
+   "type": "rectangle",
+   "name": "air_box",
+   "x": -0.2,
+   "y": 0.0,
+   "width": 0.4,
+   "height": 0.2,
+   "material": "air",
+   "role": "domain"
+  },
+  {
+   "type": "rectangle",
+   "name": "substrate",
+   "x": -0.2,
+   "y": 0.0,
+   "width": 0.4,
+   "height": 0.0016,
+   "material": "FR4",
+   "role": "dielectric"
+  },
+  {
+   "type": "segment",
+   "name": "ground_plane",
+   "x0": -0.2,
+   "y0": 0.0,
+   "x1": 0.2,
+   "y1": 0.0,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "rectangle",
+   "name": "strip",
+   "x": -0.0015,
+   "y": 0.0016,
+   "width": 0.003,
+   "height": 3.5e-05,
+   "material": "copper",
+   "role": "conductor"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "FR4",
+   "sigma": 0.0,
+   "er": 4.4,
+   "mur": 1.0,
+   "loss_tangent": 0.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "voltage",
+   "target": "strip",
+   "value": 1.0
+  },
+  {
+   "type": "ground",
+   "target": "ground_plane"
+  },
+  {
+   "type": "open_boundary",
+   "target": "air_box",
+   "value": 0.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "global",
+   "quantity": "C"
+  },
+  {
+   "type": "global",
+   "quantity": "C0"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "Z0",
+   "unit": "ohm",
+   "how": "1 / (c0 sqrt(C C0)), C0 = capacitance with er = 1"
+  },
+  {
+   "quantity": "eeff",
+   "unit": "1",
+   "how": "C / C0"
+  }
+ ],
+ "parameters": {
+  "w": 0.003,
+  "h": 0.0016,
+  "er": 4.4,
+  "box": 0.2,
+  "t": 3.5e-05
+ },
+ "notes": [],
+ "reference": {
+  "kind": "self-ref"
+ }
+}

@@ -1,0 +1,160 @@
+{
+ "schema": "pcbem.reference_model/1",
+ "units": "SI",
+ "id": "V5b",
+ "description": "PCB U-loop: 1 mm x 35 um trace (20 x 10 mm) over a 30 x 20 mm 35 um return plane 0.2 mm below, closed by a 0.3 mm via; lumped port across the gap at the open end (1 x 1 mm trace-end footprint)",
+ "dimension": "3d",
+ "physics": "magnetoquasistatic",
+ "frequency_hz": 1000000.0,
+ "geometry": [
+  {
+   "type": "box",
+   "name": "trace_left",
+   "x": -0.0105,
+   "y": -0.0055,
+   "z": -1.75e-05,
+   "width": 0.001,
+   "height": 0.011,
+   "depth": 3.5e-05,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "box",
+   "name": "trace_top",
+   "x": -0.0105,
+   "y": 0.0045000000000000005,
+   "z": -1.75e-05,
+   "width": 0.021,
+   "height": 0.001,
+   "depth": 3.5e-05,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "box",
+   "name": "trace_right",
+   "x": 0.0095,
+   "y": -0.0055,
+   "z": -1.75e-05,
+   "width": 0.001,
+   "height": 0.011,
+   "depth": 3.5e-05,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "box",
+   "name": "plane",
+   "x": -0.015,
+   "y": -0.01,
+   "z": -0.0002175,
+   "width": 0.03,
+   "height": 0.02,
+   "depth": 3.5e-05,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "cylinder",
+   "name": "via",
+   "x": 0.01,
+   "y": -0.005,
+   "z": -0.00018250000000000002,
+   "radius": 0.00015,
+   "height": 0.000165,
+   "material": "copper",
+   "role": "conductor"
+  },
+  {
+   "type": "box",
+   "name": "port",
+   "x": -0.0105,
+   "y": -0.0055,
+   "z": -0.00018250000000000002,
+   "width": 0.001,
+   "height": 0.001,
+   "depth": 0.000165,
+   "role": "port"
+  },
+  {
+   "type": "box",
+   "name": "air",
+   "x": -0.06,
+   "y": -0.06,
+   "z": -0.06,
+   "width": 0.12,
+   "height": 0.12,
+   "depth": 0.12,
+   "material": "air",
+   "role": "domain"
+  }
+ ],
+ "materials": [
+  {
+   "name": "copper",
+   "sigma": 58139534.883720934,
+   "er": 1.0,
+   "mur": 1.0
+  },
+  {
+   "name": "air",
+   "sigma": 0.0,
+   "er": 1.0,
+   "mur": 1.0
+  }
+ ],
+ "excitations": [
+  {
+   "type": "current",
+   "target": "port",
+   "value": 1.0
+  },
+  {
+   "type": "open_boundary",
+   "target": "air",
+   "value": 0.0
+  }
+ ],
+ "probes": [
+  {
+   "type": "global",
+   "quantity": "L_dc"
+  },
+  {
+   "type": "global",
+   "quantity": "L_1MHz"
+  }
+ ],
+ "outputs": [
+  {
+   "quantity": "L_dc",
+   "unit": "H"
+  },
+  {
+   "quantity": "L_1MHz",
+   "unit": "H"
+  }
+ ],
+ "parameters": {
+  "loop_w": 0.02,
+  "loop_h": 0.01,
+  "trace_w": 0.001,
+  "t": 3.5e-05,
+  "gap": 0.0002,
+  "plane_x": 0.03,
+  "plane_y": 0.02,
+  "via_drill": 0.0003,
+  "port_size": 0.001,
+  "rho": 1.72e-08,
+  "f": 1000000.0
+ },
+ "notes": [
+  "z = 0 is the trace's mid-plane; the plane's mid-plane is at z = -0.2 mm",
+  "port convention (approaches report decision): the port spans the gap between the trace end and the plane, sized to the 1 x 1 mm trace-end footprint; the faces over/under the port are equipotential and the port column carries a uniform 1 A",
+  "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part)."
+ ],
+ "reference": {
+  "kind": "self-ref"
+ }
+}
