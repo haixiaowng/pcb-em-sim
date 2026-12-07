@@ -25,7 +25,7 @@ from typing import Iterable, Sequence
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import spsolve
-from shapely import contains_xy
+from shapely import contains_xy, intersects_xy
 from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
@@ -151,7 +151,7 @@ class SheetDCResult:
         outside the copper get NaN."""
         i, lm = self._lm(layer)
         pts = np.asarray(points, float).reshape(-1, 2)
-        inside = contains_xy(lm.layer.geometry, pts[:, 0], pts[:, 1])
+        inside = intersects_xy(lm.layer.geometry, pts[:, 0], pts[:, 1])       # copper edges count as inside
         out = {k: np.full(len(pts), np.nan) for k in ("V", "Jx", "Jy", "J")}
         if not inside.any():
             return out

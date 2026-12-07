@@ -71,3 +71,20 @@ def test_clean_geometry_drops_specks_and_duplicates():
     g = box(0, 0, 1e-3, 1e-3).union(box(5e-3, 0, 5.00001e-3, 1e-5))
     c = clean_geometry(g, 0.1e-3)
     assert c.area == pytest.approx(1e-6, rel=1e-6)
+
+
+def test_sampling_large_grid_with_holes_is_bounded():
+    """Grid sampling over copper with holes: points in the holes are NaN and the locator never falls back to
+    an all-elements search (skfem's finder did, needing GBs for 1e5 points)."""
+    plane = box(0, 0, 20e-3, 20e-3).difference(Point(10e-3, 10e-3).buffer(3e-3))
+    m = SheetDCModel([SheetLayer("P", plane, 35e-6, 0.0)], [],
+                     [Terminal("src", layer="P", shape=box(0, 0, 1e-3, 20e-3), current=1.0),
+                      Terminal("snk", layer="P", shape=box(19e-3, 0, 20e-3, 20e-3), voltage=0.0)], h=1e-3)
+    r = solve_sheet_dc(m)
+    xs = np.linspace(0, 20e-3, 300)
+    pts = np.array([(x, y) for x in xs for y in xs])
+    s = r.sample("P", pts)
+    hole = np.hypot(pts[:, 0] - 10e-3, pts[:, 1] - 10e-3) < 2.9e-3
+    meshed = (np.hypot(pts[:, 0] - 10e-3, pts[:, 1] - 10e-3) > 3.05e-3) & (pts[:, 0] > 1.05e-3) & (pts[:, 0] < 18.95e-3)
+    assert np.isnan(s["J"][hole]).all()             # terminal pads are cut out too (equipotential rims): NaN there
+    assert np.isfinite(s["J"][meshed]).all()

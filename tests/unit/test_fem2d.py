@@ -78,3 +78,14 @@ def test_xsection_microstrip_with_mask_lowers_z0():
     b = X.microstrip(0.3e-3, 0.2e-3, 35e-6, 4.2, mask=(20e-6, 3.5), scales=(2.0,))
     assert b["Z0"]["value"] < a["Z0"]["value"] and b["eeff"]["value"] > a["eeff"]["value"]
     assert a["Z0"]["provenance"]["tier"] == 1 and a["Z0"]["provenance"]["dofs"] > 0
+
+
+def test_clearance_wide_traces_wide_gap_converges_and_bound_holds():
+    """Regression: 5 mm traces 3 mm apart once gave 7e7 V/m on the coarse level (slivers from a too steep size
+    grading in the large box) and 3e6 V/m on the fine one (sparse distance sampling along long edges)."""
+    r = X.clearance_gap(100.0, 3e-3, t=35e-6, w1=5e-3)["E_peak"]
+    lv = [L["value"] for L in r["provenance"]["convergence"]["levels"]]
+    assert abs(lv[0] / lv[1] - 1) < 0.05 and 2.0e5 < r["value"] < 3.2e5
+    assert abs(r["provenance"]["location_local_m"][0]) == pytest.approx(1.5e-3, abs=50e-6)   # gap-facing edge
+    bound = [c for c in r["provenance"]["cross_checks"] if "bound" in c["method"]][0]["value"]
+    assert bound > r["value"]

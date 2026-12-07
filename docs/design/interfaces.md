@@ -272,10 +272,15 @@ Field-map CSV (tool output and reference input), the report's documented format:
 Tier-1 Python APIs (J4) used by `analyse`:
 - `pcb_em_sim.tier0.closed_forms`: every model returns `Value(value, unit, provenance)` with `provenance.validity`
   `{range, inputs, in_range, violations, note}`; out-of-range use is flagged, never silent.
+  `clearance_screen(V, gap, e_limit, enhancement=3, copper_t=None, plane_distance=None)`: value = naive V/gap
+  (`screen_only: true`, never a peak field); `flag` = `E_bound_v_per_m > e_limit` with
+  `E_bound = max(enhancement V/gap, 1.25 E_edge_two_cylinder, 1.25 E_edge_to_plane)` (rounded edges r = t/2;
+  `copper_t_assumed: true` when t defaulted to 35 um). Bound checked at 1.36-3.1x the 2D FEM peak (J4 sweeps).
 - `pcb_em_sim.solvers.xsection`: `microstrip(w, h, t, er, mask=(t_m, er_m))`, `stripline(w, b, t, er, offset)`,
   `coupled_microstrip(w, s, h, t, er, mask)`, `clearance_gap(V, gap, t, w1, w2, h, er, edge_radius=t/2, mask,
   plane_depth)`, `trace_ac_resistance(w, t, f, h=plane distance or None)`; each returns
-  `{quantity: {"value", "unit", "provenance"}}` (clearance: `provenance.location_local_m` across the gap, `h_peak_m`).
+  `{quantity: {"value", "unit", "provenance"}}` (clearance: `provenance.location_local_m` across the gap, `h_peak_m`,
+  `peak_conductor`; `cross_checks` carry V/gap and the tier-0 flag bound).
 - `pcb_em_sim.solvers.sheet_dc`: `model_from_board(board, net, h=0.4e-3)` -> (`SheetDCModel`, assumptions);
   `pad_terminal(board, model, ref, number, current=... | voltage=...)`; `solve_sheet_dc(model)` -> `SheetDCResult`
   with `terminal_voltage`, `terminal_current`, `ir_drop(reference)`, `via_current`, `sample(layer, points)` (V, Jx,

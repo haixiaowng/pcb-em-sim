@@ -278,7 +278,8 @@ img{max-width:min(100%,1150px);border:1px solid #d9dde1;background:#fff} figure{
 .note{color:#3d444b;max-width:1150px} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(560px,100%),1fr));gap:14px}
 .kpi{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0} .kpi div{background:#fff;border:1px solid #d9dde1;border-radius:6px;padding:8px 14px}
 .kpi b{font-size:20px;display:block} .tw{overflow-x:auto;max-width:100%}
-@media (max-width:700px){body{margin:14px 12px} .grid{grid-template-columns:1fr}}"""
+@media (max-width:700px){body{margin:14px 12px} .grid{grid-template-columns:1fr}}
+@media print{body{margin:0;background:#fff;font-size:11px} nav{display:none} .grid{display:block} figure,tr,.kpi div{break-inside:avoid} h2{break-after:avoid} .tw{overflow:visible} table{font-size:9px} th,td{padding:1px 3px} td.r{min-width:0} img{max-width:100%}}"""
 
 
 def sweep_note(sw: dict) -> str:
