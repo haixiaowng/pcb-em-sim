@@ -1,18 +1,19 @@
 {
  "chromium_headless": {
-  "board_open_s": 0.39,
+  "board_open_s": 2.12,
   "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
+  "raf_idle_fps": 21.6,
   "zoom": {
    "frames": 175,
-   "mean_ms": 41.52,
-   "p95_ms": 66.7,
-   "fps_mean": 24.1
+   "mean_ms": 45.14,
+   "p95_ms": 66.8,
+   "fps_mean": 22.2
   },
   "pan": {
    "frames": 175,
-   "mean_ms": 36.67,
-   "p95_ms": 66.6,
-   "fps_mean": 27.3
+   "mean_ms": 56.76,
+   "p95_ms": 66.8,
+   "fps_mean": 17.6
   },
   "browser": "chromium",
   "headless": true,
@@ -29,18 +30,19 @@
   "note": "frame times measured with requestAnimationFrame while wheel-zooming / drag-panning the 4-layer 100 x 100 mm MPPT board (83k copper triangles, 172 reference labels); 'renderer' is the WebGL backend (SwiftShader = CPU software rendering, as in a headless CI browser)"
  },
  "webkit_headless": {
-  "board_open_s": 0.42,
+  "board_open_s": 2.17,
   "renderer": "Apple GPU",
+  "raf_idle_fps": 56.7,
   "zoom": {
    "frames": 175,
-   "mean_ms": 16.66,
-   "p95_ms": 17,
-   "fps_mean": 60.0
+   "mean_ms": 18.08,
+   "p95_ms": 35,
+   "fps_mean": 55.3
   },
   "pan": {
    "frames": 175,
    "mean_ms": 16.67,
-   "p95_ms": 17,
+   "p95_ms": 18,
    "fps_mean": 60.0
   },
   "browser": "webkit",

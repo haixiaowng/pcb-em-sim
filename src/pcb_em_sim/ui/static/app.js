@@ -458,7 +458,7 @@ function renderUpload() {
       <div class="stat"><div class="v">${mm(s.thickness_m, 3)}</div><div class="k">thickness (mm) · ${esc(s.thickness_source || "")}</div></div>
     </div>
     <div class="small">Stackup confidence: <b>${esc(s.stackup_confidence || "—")}</b>${defaults.length ? ` · <span class="flag-default">${defaults.length} default value(s) not read from the input</span>` : ""}${cad.length ? ` · <span class="flag-default">${cad.length} value(s) equal the CAD tool's built-in default</span>` : ""}</div>
-    ${assum.length ? `<ul class="assum">${assum.map((a) => `<li><span class="mono">${esc(a.field)}</span> = ${esc(typeof a.value === "number" ? sig(a.value, 4) : a.value)} ${esc(a.unit || "")}${a.category === "cad_default" ? " [CAD default]" : " [default]"}: ${esc(a.reason)}</li>`).join("")}</ul>` : ""}
+    ${assum.length ? `<ul class="assum">${assum.map((a) => `<li><span class="mono">${esc(a.field)}</span> = ${esc(typeof a.value === "number" ? fmt(a.value, a.unit || "", 4) : `${a.value} ${a.unit || ""}`)}${a.category === "cad_default" ? " [CAD default]" : " [default]"}: ${esc(a.reason)}</li>`).join("")}</ul>` : ""}
     ${(s.warnings || []).length ? `<ul class="warn">${s.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}`;
   $("#summary-card").hidden = false;
   renderStackup(s);
@@ -517,7 +517,7 @@ function renderDatasheets(ds, pdfBase, editable = true) {
     const link = v.page ? `<a href="${pdfBase}${encodeURIComponent(v.file)}#page=${v.page}" target="_blank" title="${esc(v.text || "")}">${esc(v.file)} p.${v.page}</a>` : `<span class="muted">${esc(v.method)}</span>`;
     return `<tr data-i="${i}" class="${low ? "" : ""}"><td>${esc(v.part)}</td><td class="mono">${esc(v.parameter)}</td>
       <td class="num" title="${esc(String(v.value))} ${esc(v.unit)} (SI)">${esc(fmt(v.value, v.unit, 4))}</td>
-      ${editable ? `<td class="ovr"><input data-i="${i}" placeholder="override, e.g. ${esc(fmt(v.value, v.unit, 3))}" title="type a value with its unit (e.g. 650 kHz, 12 ns) or an SI number"></td>` : ""}
+      ${editable ? `<td class="ovr"><input data-i="${i}" placeholder="e.g. ${esc(fmt(v.value, v.unit, 3))}" title="type a value with its unit (e.g. 650 kHz, 12 ns) or an SI number"></td>` : ""}
       <td class="num ${low ? "flag-default" : ""}">${sig(v.confidence, 2)}</td><td class="${v.status === "needs_review" ? "flag-default" : ""}">${esc(v.status)}${v.original_value !== null && v.original_value !== undefined ? ` <span class="muted">(was ${sig(v.original_value, 4)})</span>` : ""}</td>
       <td>${link}</td><td>${editable ? `<label class="small"><input type="checkbox" data-c="${i}" ${v.status === "confirmed" ? "checked" : ""}> confirm</label>` : ""}</td></tr>`;
   });

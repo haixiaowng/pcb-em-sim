@@ -91,6 +91,10 @@ def main() -> int:
                 return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : (gl ? gl.getParameter(gl.RENDERER) : 'none'); }""")
             pg.keyboard.press("f")
             pg.wait_for_timeout(600)
+            # the browser's own frame pacing with nothing to draw (headless Chromium throttles this)
+            perf["raf_idle_fps"] = round(1000 / pg.evaluate("""() => new Promise(res => { const t = []; let l = performance.now(), i = 0;
+                function f(n) { t.push(n - l); l = n; if (++i < 90) requestAnimationFrame(f); else res(t.slice(5).reduce((a, b) => a + b) / 85); }
+                requestAnimationFrame(f); })"""), 1)
             perf["zoom"] = stats(pg.evaluate(PERF_JS, ["zoom", 180]))
             perf["pan"] = stats(pg.evaluate(PERF_JS, ["pan", 180]))
             pg.keyboard.press("f")
