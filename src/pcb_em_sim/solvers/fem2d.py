@@ -118,13 +118,15 @@ class MeshSpec:
     lc_inside: float | None = None
     region_lc: dict[str, float] = field(default_factory=dict)
     balls: list[tuple[float, float, float, float]] = field(default_factory=list)   # (x, y, radius, lc)
+    algorithm: int = 5   # gmsh 2D Delaunay: Frontal-Delaunay (6) silently produces needle triangles in long thin
+                         # regions with 1e4 size ratios (laminate under rounded copper edges)
 
     def scaled(self, s: float) -> "MeshSpec":
         """The same grading with every element size multiplied by ``s`` (distances unchanged)."""
         return MeshSpec(self.lc_min * s, self.lc_max * s, self.d_min, self.d_max,
                         None if self.lc_inside is None else self.lc_inside * s,
                         {k: v * s for k, v in self.region_lc.items()},
-                        [(x, y, r, lc * s) for x, y, r, lc in self.balls])
+                        [(x, y, r, lc * s) for x, y, r, lc in self.balls], self.algorithm)
 
     def to_dict(self) -> dict:
         return {"lc_min_m": self.lc_min, "lc_max_m": self.lc_max, "d_min_m": self.d_min, "d_max_m": self.d_max,
@@ -168,17 +170,9 @@ def build_mesh(xs: CrossSection, spec: MeshSpec, *, mesh_conductors: bool = Fals
             if c.shape == "rect":
                 if c.r >= 0.4999 * min(c.w, c.t):
                     # fully rounded edges (stadium): OCC's roundedRadius fails at r = t/2
-                    r = 0.5 * min(c.w, c.t)
-                    if c.w >= c.t:
-                        parts = [(2, occ.addRectangle(c.x + r, c.y, 0, c.w - 2 * r, c.t)),
-                                 (2, occ.addDisk(c.x + r, c.y + r, 0, r, r)),
-                                 (2, occ.addDisk(c.x + c.w - r, c.y + r, 0, r, r))]
-                    else:
-                        parts = [(2, occ.addRectangle(c.x, c.y + r, 0, c.w, c.t - 2 * r)),
-                                 (2, occ.addDisk(c.x + r, c.y + r, 0, r, r)),
-                                 (2, occ.addDisk(c.x + r, c.y + c.t - r, 0, r, r))]
-                    fused, _ = occ.fuse(parts[:1], parts[1:])
-                    tag = fused[0][1]
+                    # one closed loop of 2 lines + 4 quarter arcs (a boolean fuse of rectangle and disks leaves
+                    # tiny edges at the tangent points that wreck the surface field)
+                    tag = _stadium(occ, c.x, c.y, c.w, c.t)
                 elif c.r > 0:
                     tag = occ.addRectangle(c.x, c.y, 0, c.w, c.t, roundedRadius=c.r)
                 else:
@@ -261,7 +255,30 @@ def build_mesh(xs: CrossSection, spec: MeshSpec, *, mesh_conductors: bool = Fals
             fields.append(SizeField(lc, spec.lc_max, 0.0, spec.d_max, curves=[abs(t) for d, t in cur if d == 1]))
         return fields
 
-    return mesh_from_gmsh(build, size_max=spec.lc_max)
+    return mesh_from_gmsh(build, size_max=spec.lc_max, algorithm=spec.algorithm)
+
+
+def _stadium(occ, x: float, y: float, w: float, t: float) -> int:
+    """OCC surface of a w x t rectangle with fully rounded ends (radius min(w, t) / 2), built from lines and
+    quarter arcs with vertices at the tangent points and the extreme points of each end."""
+    if w >= t:
+        r = t / 2
+        xl, xr, yc = x + r, x + w - r, y + r
+        P = [occ.addPoint(xl, y, 0), occ.addPoint(xr, y, 0), occ.addPoint(x + w, yc, 0), occ.addPoint(xr, y + t, 0),
+             occ.addPoint(xl, y + t, 0), occ.addPoint(x, yc, 0)]
+        cl, cr = occ.addPoint(xl, yc, 0), occ.addPoint(xr, yc, 0)
+        curves = [occ.addLine(P[0], P[1]), occ.addCircleArc(P[1], cr, P[2]), occ.addCircleArc(P[2], cr, P[3]),
+                  occ.addLine(P[3], P[4]), occ.addCircleArc(P[4], cl, P[5]), occ.addCircleArc(P[5], cl, P[0])]
+    else:
+        r = w / 2
+        yb, yt, xc = y + r, y + t - r, x + r
+        P = [occ.addPoint(x + w, yb, 0), occ.addPoint(x + w, yt, 0), occ.addPoint(xc, y + t, 0), occ.addPoint(x, yt, 0),
+             occ.addPoint(x, yb, 0), occ.addPoint(xc, y, 0)]
+        cb, ct = occ.addPoint(xc, yb, 0), occ.addPoint(xc, yt, 0)
+        curves = [occ.addLine(P[0], P[1]), occ.addCircleArc(P[1], ct, P[2]), occ.addCircleArc(P[2], ct, P[3]),
+                  occ.addLine(P[3], P[4]), occ.addCircleArc(P[4], cb, P[5]), occ.addCircleArc(P[5], cb, P[0])]
+    loop = occ.addCurveLoop(curves)
+    return occ.addPlaneSurface([loop])
 
 
 def _dofs(basis: Basis, fm: FemMesh, names: Sequence[str]) -> np.ndarray:

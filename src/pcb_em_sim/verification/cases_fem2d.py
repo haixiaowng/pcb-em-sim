@@ -74,7 +74,7 @@ def _run_microstrip(t: float, profile: str) -> list[dict]:
     model, xs = _microstrip(t)
     p = model.parameters
     base = F.MeshSpec(p["w"] / 150, p["box"] / 20, p["w"] / 20, p["box"] / 2)
-    scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5, 0.25))
+    scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5 ** 0.5, 0.5))
     res, t0 = [], time.perf_counter()
     for s in scales:
         r = F.capacitance_matrix(xs, base.scaled(s))
@@ -132,7 +132,7 @@ def _run_stripline(profile: str) -> list[dict]:
     model, xs = _stripline()
     p = model.parameters
     base = F.MeshSpec(p["w"] / 200, p["b"] / 8, p["w"] / 20, 2 * p["w"])
-    scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5, 0.25))
+    scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5 ** 0.5, 0.5))
     res, t0 = [], time.perf_counter()
     for s in scales:
         r = F.capacitance_matrix(xs, base.scaled(s))
@@ -306,7 +306,7 @@ def _run_v6(cid: str, profile: str) -> list[dict]:
     if cid == "V6a":
         a = p["d"] / 2
         base = F.MeshSpec(dl / 6, a / 8, 2 * dl, 0.6 * a, lc_inside=a / 8)
-        scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5, 0.25))
+        scales = _levels(profile, (4.0, 2.0, 1.0), (2.0, 1.0, 0.5))
     elif cid == "V6b":
         a = p["d"] / 2
         base = F.MeshSpec(dl / 6, p["box_radius"] / 15, 2 * dl, 10e-3, lc_inside=a / 8)
@@ -408,11 +408,11 @@ def _run_v7(cid: str, profile: str) -> list[dict]:
     if cid == "V7a":
         a, Rb = p["a"], p["box_radius"]
         base = F.MeshSpec(a / 100, Rb / 15, a / 10, Rb / 2)
-        scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5, 0.25))
+        scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5 ** 0.5, 0.5))
     else:
         r, g = p["r"], p["gap"]
         base = F.MeshSpec(r / 4, p["box_radius"] / 15, r, 3e-3, balls=[(g / 2 + r, r, 1.3 * r, r / 40)])
-        scales = _levels(profile, (1.0, 0.5, 0.25), (0.5, 0.25, 0.125))
+        scales = _levels(profile, (1.0, 0.5, 0.25), (0.5, 0.25 * 2 ** 0.5, 0.25))
     res, t0 = [], time.perf_counter()
     for s in scales:
         res.append(F.peak_surface_field(xs, base.scaled(s), volts))
