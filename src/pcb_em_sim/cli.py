@@ -369,8 +369,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--refine", action="append", default=[], metavar="REGION",
                    help="tier-2 region x0,y0,x1,y1 in mm (board frame) or finding:<id> (repeatable)")
     s.add_argument("--out", type=Path, help="run folder (default runs/<board>_<date-time>)")
-    s.add_argument("--workers", type=int, help="worker processes for the 2D cross-section solves (default: half "
-                                               "the cores, at most 4; 0 = none)")
+    s.add_argument("--workers", type=int, help="worker processes for the commutation-loop PEEC and 2D "
+                                               "cross-section solves (default: half the cores, at most 4; 0 = none)")
     s.set_defaults(func=cmd_analyse)
 
     s = sub.add_parser("benchmarks", help="run the verification benchmark suite V1-V8",

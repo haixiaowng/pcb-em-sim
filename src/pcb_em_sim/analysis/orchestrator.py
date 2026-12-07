@@ -104,6 +104,8 @@ def analyse(board_path: str | Path, *, datasheets: str | Path | None = None, sta
         try:
             _run(run, board_path, datasheets, stackup, overrides, thresholds, an, profile, refine, workers,
                         load_thresholds)
+            while _POOLS:                       # idle workers exit cleanly (no SIGTERM noise from PETSc)
+                _shutdown(_POOLS.pop(), graceful=True)
             run.finish("done")
             return 0, run.path
         except Cancelled as e:
@@ -126,12 +128,35 @@ def _make_pool(workers: int | None):
     n = workers if workers is not None else max(1, min(4, (os.cpu_count() or 2) // 2))
     if n <= 0:
         return None
+    # BLAS/OpenMP threads per worker: the spawned workers inherit the environment and read it when they import
+    # numpy; without a cap each worker starts one OpenBLAS thread per core and the busy-waiting threads of 4-5
+    # processes multiply the run time instead of dividing it. Values set by the user are kept.
+    per = str(max(2, (os.cpu_count() or 2) // (n + 1)))
+    for k in THREAD_VARS:
+        if k not in os.environ:
+            os.environ[k] = per
+            _ENV_SET.append(k)
     return ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn"))
 
 
-def _shutdown(pool) -> None:
+THREAD_VARS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+_ENV_SET: list = []
+
+
+def _shutdown(pool, graceful: bool = False) -> None:
+    while _ENV_SET:
+        os.environ.pop(_ENV_SET.pop(), None)
     if pool is None:
         return
+    if graceful:        # idle workers exit on their own; bounded, then terminated like on cancellation
+        try:
+            procs = list(getattr(pool, "_processes", {}).values())
+            pool.shutdown(wait=False)
+            deadline = time.monotonic() + 10.0
+            for p in procs:
+                p.join(max(0.0, deadline - time.monotonic()))
+        except Exception:  # noqa: BLE001
+            pass
     try:
         procs = list(getattr(pool, "_processes", {}).values())
         pool.shutdown(wait=False, cancel_futures=True)
@@ -193,11 +218,14 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
     bb = board.bbox()
     ctx = PH.Context(board=board, rec=rec, profile=profile, thresholds=th, defaults=de, results=results, run=run)
     ctx.grid = MapGrid(bb, PH.PROFILES[profile]["map_step"])
-    needs_pool = any(a in an for a in ("clearance", "impedance", "acr"))
+    ctx.board_src = (str(board_path), str(stackup) if stackup else None)
+    needs_pool = any(a in an for a in ("clearance", "impedance", "acr", "loops"))
     if needs_pool:
         ctx.pool = _make_pool(workers)
         _POOLS.append(ctx.pool)
     try:
+        if "loops" in an:
+            PH.start_loops(ctx)     # commutation-loop PEEC in workers, alongside the DC step
         # 2D jobs first (they run in the workers while DC and PEEC run here)
         for name in ("clearance", "impedance", "acr", "dc", "loops"):
             if name not in an:
@@ -275,8 +303,11 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
                     f"{r.get('loop')}: {r['difference_pct']:+.2f} %" if r.get("difference_pct") is not None else
                     f"{r.get('loop') or r.get('spec')}: {r.get('status', '')}" for r in refinements)) \
                     if refinements else "no loop finding over its threshold needs tier 2"
-    finally:
+    except BaseException:
         _shutdown(ctx.pool)
+        raise
+    else:
+        _shutdown(ctx.pool, graceful=True)
     # ---- results.json -----------------------------------------------------------------------------
     assumptions = _assumptions(summ, ds_doc, rec, ctx)
     doc = {"schema": "pcbem.results/1", "run_id": run.path.name, "created": run.manifest["created"],

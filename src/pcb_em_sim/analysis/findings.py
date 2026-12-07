@@ -174,6 +174,11 @@ def loops_in(ctx: Context, bb: list[float], finding: dict | None):
     return out
 
 
+def pick_loop(lps):
+    """The loop a region refines: commutation first, then the smallest."""
+    return max(lps, key=lambda l: (l.kind == "commutation", -(l.bbox_m[2] - l.bbox_m[0])))
+
+
 def refine_region(ctx: Context, spec: str, findings: list[dict], *, auto: bool = False) -> dict:
     """Run the tier-2 DOLFINx solver on the hot loop(s) inside the region; returns the refinement record."""
     from ..solvers.fem3d_region import refine_loop
@@ -189,7 +194,7 @@ def refine_region(ctx: Context, spec: str, findings: list[dict], *, auto: bool =
                    difference_pct=None)
         ctx.run.log(f"refine {spec}: {rec['message']}")
         return rec
-    lp = max(lps, key=lambda l: (l.kind == "commutation", -(l.bbox_m[2] - l.bbox_m[0])))
+    lp = pick_loop(lps)
     if lp.name not in ctx.loop_out:
         ctx.run.log(f"refine: tier-1 PEEC of loop {lp.name} first")
         run_loop(ctx, lp)
@@ -204,6 +209,7 @@ def refine_region(ctx: Context, spec: str, findings: list[dict], *, auto: bool =
     t0 = time.perf_counter()
     loop = HotLoop(lp.name, tuple(lp.port), [tuple(s) for s in lp.shorts])
     region_bb = bb if not auto else None
+    # tier 2 runs in the main process: DOLFINx/MPI in a pool worker hangs in MPI_Finalize when the worker exits
     out2 = refine_loop(ctx.board, loop, bbox=region_bb, profile=ctx.P["tier2_profile"],
                        maps_dir=ctx.run.path / "maps")
     rt = time.perf_counter() - t0

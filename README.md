@@ -75,8 +75,9 @@ What it does (run folder layout and JSON fields: `docs/design/interfaces.md` sec
    classes with fast nets; Kirschning-Jansen + 2D FEM coupled microstrip (Zdiff = 2 Z0_odd) for the differential
    pairs; 2.5D sheet DC on the power nets (all layers, via barrels), PEEC + Biot-Savart |H| per hot loop (gate-drive
    loops on a 0.25 mm cut-cell grid in a tight window: their traces open in the default grid); 2D eddy-current AC R
-   per power trace class at the switching harmonics. The 2D solves run in worker processes in parallel with the
-   sheet DC and PEEC.
+   per power trace class at the switching harmonics. The commutation-loop PEEC solves and the 2D solves run in
+   worker processes in parallel with the sheet DC (gate-drive loops, about 4 GB dense each, stay in the main
+   process); `--workers 0` runs everything in one process.
 3. **Findings** against `src/pcb_em_sim/config/thresholds.yaml` (`--thresholds FILE` overrides any entry): IR drop %
    of rail, current density (outer / inner), commutation and gate loop L, overshoot L di/dt, peak E (outer / inner),
    impedance deviation against the interface target, Rac/Rdc. Severity high (>= 2x the threshold), medium (>= 1x),

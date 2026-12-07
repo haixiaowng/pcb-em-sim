@@ -14,6 +14,7 @@ import re
 import time
 from concurrent.futures import Future
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
@@ -53,6 +54,8 @@ class Context:
     pending: list = field(default_factory=list)        # (Future, callback) of pool jobs
     grid: MapGrid | None = None
     n_submitted: int = 0
+    board_src: tuple | None = None                     # (board path, stackup) for worker processes
+    loop_futures: dict = field(default_factory=dict)   # loop name -> Future of loop_job
 
     @property
     def P(self) -> dict:
@@ -486,13 +489,53 @@ def run_loop(ctx: Context, lp: LoopSpec) -> dict:
     return out
 
 
+_WORKER_BOARDS: dict = {}
+
+
+def _worker_board(board_path: str, stackup):
+    from ..board import load_board
+    key = (str(board_path), str(stackup) if stackup else None)
+    if key not in _WORKER_BOARDS:
+        _WORKER_BOARDS[key] = load_board(board_path, stackup=stackup)
+    return _WORKER_BOARDS[key]
+
+
+def loop_job(board_path: str, stackup, profile: str, run_path: str, lp: LoopSpec) -> dict:
+    """Worker-process tier-1 PEEC of one hot loop (the board is loaded once per worker). Returns the
+    :func:`run_loop` output without the PEEC model/result objects (``n_filaments`` instead)."""
+    from types import SimpleNamespace
+    wctx = SimpleNamespace(board=_worker_board(board_path, stackup), P=PROFILES[profile],
+                           run=SimpleNamespace(path=Path(run_path)), loop_out={})
+    out = run_loop(wctx, lp)
+    out["n_filaments"] = out["model"].n_filaments
+    out.pop("model", None)
+    out.pop("result", None)
+    return out
+
+
+def start_loops(ctx: Context) -> None:
+    """Submit the commutation-loop PEEC solves to the worker pool (before the 2D jobs, so they start at once and
+    run alongside the DC step). Gate-drive loops (16k filaments, about 4 GB dense) stay in the main process."""
+    if ctx.pool is None or ctx.board_src is None:
+        return
+    for lp in selected_loops(ctx):
+        if lp.kind == "commutation":
+            ctx.loop_futures[lp.name] = ctx.pool.submit(loop_job, str(ctx.board_src[0]), ctx.board_src[1],
+                                                        ctx.profile, str(ctx.run.path), lp)
+
+
 def step_loops(ctx: Context) -> None:
     board = ctx.board
     top = board.copper_layer_names[0]
     for lp in selected_loops(ctx):
         t0 = time.perf_counter()
         try:
-            out = run_loop(ctx, lp)
+            fut = ctx.loop_futures.pop(lp.name, None)
+            if fut is not None:
+                out = fut.result()
+                ctx.loop_out[lp.name] = out
+            else:
+                out = run_loop(ctx, lp)
         except Exception as e:  # noqa: BLE001
             ctx.run.log(f"loop {lp.name}: PEEC failed: {type(e).__name__}: {e}")
             why = str(e)
@@ -507,7 +550,7 @@ def step_loops(ctx: Context) -> None:
             ctx.assumptions.append({"field": f"loop[{lp.name}]", "value": "not analysed", "unit": "",
                                     "reason": why, "category": "solver"})
             continue
-        rt = time.perf_counter() - t0
+        rt = out["provenance"].get("runtime_s") if fut is not None else time.perf_counter() - t0
         for a in out["assumptions"]:
             if not any(x["field"] == a["field"] for x in ctx.assumptions):
                 ctx.assumptions.append(dict(a, category=a.get("category", "solver")))
@@ -553,7 +596,8 @@ def step_loops(ctx: Context) -> None:
                "current_a": lp.current_a, "t_rise_s": lp.t_rise_s, "V_overshoot_v": ov, "rail_v": lp.rail_v,
                "location": location, "result_id": id_hf, "result_id_dc": id_dc, "result_id_R": id_r,
                "result_id_H": h_id, "result_id_overshoot": ov_id, "error_estimate_pct": conv.get(
-                   "error_estimate_pct"), "filaments": out["model"].n_filaments, "runtime_s": rt}
+                   "error_estimate_pct"), "filaments": out["n_filaments"] if "n_filaments" in out else out["model"].n_filaments,
+               "runtime_s": rt}
         ctx.tables["loop_inductance"].append(row)
         ctx.run.log(f"loop {lp.name}: L {L0 * 1e9:.2f} nH (DC) / {L1 * 1e9:.2f} nH (1 MHz), R {R0 * 1e3:.2f} mOhm"
                     + (f", |H| peak {Hpk:.0f} A/m at {lp.current_a:g} A" if Hpk else "") + f" [{rt:.1f} s]")
