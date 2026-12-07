@@ -234,10 +234,12 @@ def cmd_verify(a: argparse.Namespace) -> int:
     from .verification.verify import print_report, run_verify
 
     doc = run_verify(a.refs, a.results, workers=a.workers, progress=None if a.quiet else sys.stderr,
-                     json_out=a.json)
+                     json_out=a.json, html_out=a.html)
     print_report(doc)
     if a.json:
         print(f"JSON written to {a.json}")
+    if a.html:
+        print(f"HTML written to {a.html}")
     s = doc["summary"]
     return EXIT_ERROR if s["failed"] or s.get("nothing_compared") else EXIT_OK
 
@@ -251,6 +253,9 @@ def cmd_export_reference(a: argparse.Namespace) -> int:
         print(f"{mid}: " + ", ".join(Path(f).name for f in files))
     print(f"{len(written)} model(s) exported to {a.out}. Run a script in your COMSOL/Ansys environment (see its "
           f"header), then: pcb-em-sim verify --refs {Path(a.out) / 'refs'} --results BENCHMARKS_JSON")
+    if (Path(a.out) / "run_all_comsol.sh").exists() and not (a.run or a.board):
+        print(f"All at once: {Path(a.out) / 'run_all_comsol.sh'} [mph|java]  or  python "
+              f"{Path(a.out) / 'run_all_maxwell.py'}  (run every script, collect refs_comsol/ or refs_pyaedt/, verify)")
     return EXIT_OK
 
 
@@ -344,6 +349,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--results", type=Path, help="pcbem.benchmarks/1 JSON (default: run benchmarks --quick for the "
                                                 "benchmarks the reference files name)")
     s.add_argument("--json", type=Path, help="also write the comparison as JSON (pcbem.verify/1)")
+    s.add_argument("--html", type=Path, help="also write the table as a styled page (source links, map difference "
+                                             "figure); figures go next to it")
     s.add_argument("--workers", type=int, help="worker processes when benchmarks are run")
     s.add_argument("--quiet", "-q", action="store_true", help="no progress lines")
     s.set_defaults(func=cmd_verify)

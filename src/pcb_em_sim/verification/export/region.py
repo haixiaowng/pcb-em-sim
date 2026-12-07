@@ -549,10 +549,11 @@ def render_region_pyaedt(m: ReferenceModel) -> str:
     body = f'''import argparse
 import csv
 import math
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "refs"
+OUT = Path(os.environ.get("PCBEM_REFS_DIR") or HERE / "refs")   # run_all_* set it per solver
 BENCHMARK_ID = {q(m.id)}
 CSV_HEADER = "{CSV_HEADER}"
 MU0 = 4e-7 * math.pi

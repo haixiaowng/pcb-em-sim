@@ -191,13 +191,14 @@ class ComsolScript:
         return f'''import argparse
 import csv
 import math
+import os
 from pathlib import Path
 
 import mph
 from jpype import JArray, JDouble, JInt, JString
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "refs"
+OUT = Path(os.environ.get("PCBEM_REFS_DIR") or HERE / "refs")   # run_all_* set it per solver
 BENCHMARK_ID = {q(self.m.id)}
 CSV_HEADER = "{CSV_HEADER}"
 PI = math.pi
@@ -358,7 +359,7 @@ import java.util.*;
     static final double MU0 = 4e-7 * Math.PI;
     static final double EPS0 = 8.8541878128e-12;
     static final double C_LIGHT = 299792458.0;
-    static final File OUT = new File("refs");
+    static final File OUT = new File(System.getenv("PCBEM_REFS_DIR") != null ? System.getenv("PCBEM_REFS_DIR") : "refs");
     static final List<String> ROWS = new ArrayList<String>();
 
     static double sqrt(double x) {{ return Math.sqrt(x); }}

@@ -33,7 +33,7 @@ public class V8a_comsol {
     static final double MU0 = 4e-7 * Math.PI;
     static final double EPS0 = 8.8541878128e-12;
     static final double C_LIGHT = 299792458.0;
-    static final File OUT = new File("refs");
+    static final File OUT = new File(System.getenv("PCBEM_REFS_DIR") != null ? System.getenv("PCBEM_REFS_DIR") : "refs");
     static final List<String> ROWS = new ArrayList<String>();
 
     static double sqrt(double x) { return Math.sqrt(x); }

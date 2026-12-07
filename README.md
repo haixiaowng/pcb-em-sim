@@ -96,8 +96,9 @@ and 1 MHz, |H| map 1 mm above the copper, L(f) and R(f)). Rebuild it with
 ```bash
 pcb-em-sim export-reference --all --out refmodels/       # <id>_model.json + <id>_mph.py / _comsol.java / _pyaedt.py
 pcb-em-sim export-reference --run runs/mppt --region 118,77,132,91 --port C4:1:2 --out refmodels/   # a board region
-# run any of the scripts on the COMSOL / Ansys machine; they write refmodels/refs/<id>.csv (+ maps)
-pcb-em-sim verify --refs refmodels/refs --results bench/benchmarks.json      # exit 1 on any FAIL
+# on the COMSOL / Ansys machine: refmodels/run_all_comsol.sh [mph|java] or python refmodels/run_all_maxwell.py
+# runs every script, collects refs_comsol/ or refs_pyaedt/ and verifies (verify.txt / .json / .html)
+pcb-em-sim verify --refs refmodels/refs --results bench/benchmarks.json --html verify.html   # exit 1 on any FAIL
 ```
 
 `verify` also reads COMSOL table (`.txt`) and data exports, converts prefixed units, interpolates maps and turns

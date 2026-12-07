@@ -55,6 +55,26 @@ created before it is referenced, the all-domains background material comes first
 lower material overrides the ones above it, materials go on domains, not edges), and check that every model number is in the scripts' code. If a COMSOL feature tag
 differs in your version, build that feature once in the GUI, save the model as Java and compare the call.
 
+### All benchmarks with one command
+
+Every benchmark export also writes two runners into the folder (committed in
+[`reference_scripts/`](reference_scripts/)):
+
+```bash
+cd docs/verification/reference_scripts
+./run_all_comsol.sh                  # MPh: every <id>_mph.py -> refs_comsol/, then verify -> refs_comsol/verify.html
+./run_all_comsol.sh java             # same with `comsol compile` + `comsol batch` (env COMSOL=/path/to/comsol)
+./run_all_comsol.sh mph V5b V6c      # a subset
+MESH_SCALE=0.5 ./run_all_comsol.sh   # the mesh check -> refs_comsol_mesh0.5/
+python run_all_maxwell.py            # PyAEDT: every <id>_pyaedt.py (non-graphical) -> refs_pyaedt/, then verify
+```
+
+Each solve's output goes to `refs_comsol/` or `refs_pyaedt/` (the scripts honour `PCBEM_REFS_DIR`; without it they
+write `refs/` next to themselves), its log to `logs/<id>.log`; a failed solve is reported and the others continue.
+At the end the runner calls `pcb-em-sim verify` (or `python -m pcb_em_sim` when the command is not on PATH) against
+`../benchmarks_full.json` (override with `RESULTS=...` / `--results`) and writes `verify.txt`, `verify.json` and
+`verify.html`. Exit status 0 only if every solve ran and every compared row passed.
+
 ## Model JSON (`<id>_model.json`, `schema: "pcbem.reference_model/1"`)
 
 The single source the tool's solver and all three scripts are built from (interfaces.md section 6). SI units
@@ -177,6 +197,9 @@ then one line per map, the notes and `N passed, M failed`.
 * malformed files are listed as `error: file:line: what is wrong (what to do)` and count as failures;
   reference values that match no tool row are listed as notes; `--json OUT` writes the comparison
   (`schema: "pcbem.verify/1"`);
+* `--html OUT` writes the same table as a page: status colours, each row linked to its reference file (with the
+  line), the notes, and per map a figure of tool |F|, reference |F| on the tool grid and
+  |F_tool - F_ref| / max |F_ref| (in `<OUT stem>_figures/`). Example: [`example_verify.html`](example_verify.html);
 * if **no** reference value matches a tool row (an empty folder, wrong file names, the tool's quantity names not
   used) `verify` prints `error: no reference value matched any tool row ...` and exits with status 1, never
   `0 passed, 0 failed` with status 0.
@@ -206,7 +229,7 @@ python refmodels/V5b_mph.py --mesh-scale 0.5   # mesh check (header): rewrites r
 pcb-em-sim verify --refs refmodels/refs --results docs/verification/benchmarks_full.json
 ```
 
-and on the example folder:
+and on the example folder (the same run as a page: [`example_verify.html`](example_verify.html)):
 
 ```
 $ pcb-em-sim verify --refs docs/verification/example_refs --results docs/verification/benchmarks_full.json

@@ -290,3 +290,48 @@ def test_no_user_mu0_and_coil_inductance_rows(exported):
     for bid in ("V5a", "V5b"):
         assert 'add_coil_inductance(model, "L_dc"' in (out / f"{bid}_mph.py").read_text()
         assert 'addCoilInductance(model, "L_1MHz"' in (out / f"{bid}_comsol.java").read_text()
+
+
+FULL = ROOT / "docs" / "verification" / "benchmarks_full.json"
+
+
+def _runner_env():
+    pp = os.pathsep.join([str(FIX / "fake_solvers"), str(ROOT / "src"), os.environ.get("PYTHONPATH", "")])
+    return dict(os.environ, PYTHONPATH=pp, PYTHON=sys.executable, PCBEM="no-such-pcbem-binary",
+                RESULTS=str(FULL))
+
+
+def test_run_all_comsol_runner(exported, tmp_path):
+    """run_all_comsol.sh runs every MPh script (fake), collects refs_comsol/ and calls verify (table/JSON/HTML)."""
+    bash = shutil.which("bash")
+    if bash is None or not FULL.exists():
+        pytest.skip("bash or committed full record missing")
+    out, _ = exported
+    work = tmp_path / "w"
+    shutil.copytree(out, work)
+    sh = work / "run_all_comsol.sh"
+    assert os.access(sh, os.X_OK)
+    assert subprocess.run([bash, "-n", str(sh)]).returncode == 0
+    r = subprocess.run([bash, str(sh), "mph", "V2", "V5b", "V8b"], cwd=str(tmp_path), env=_runner_env(),
+                       capture_output=True, text=True, timeout=300)
+    refs = work / "refs_comsol"
+    assert {"V2.csv", "V5b.csv", "V8b.csv", "V8b_H.csv"} <= {p.name for p in refs.iterdir()}, r.stdout + r.stderr
+    assert r.stdout.count(" ok (") == 3 and "FAILED" not in r.stdout.split("benchmark |")[0]
+    assert (refs / "verify.html").exists() and (refs / "verify.json").exists() and (refs / "verify.txt").exists()
+    assert "passed" in (refs / "verify.txt").read_text()
+    assert r.returncode == 1                     # the fake's dummy numbers fail against the real tool values
+    assert not (work / "refs").exists()          # everything went to refs_comsol/
+
+
+def test_run_all_maxwell_runner(exported, tmp_path):
+    if not FULL.exists():
+        pytest.skip("committed full record missing")
+    out, _ = exported
+    work = tmp_path / "w"
+    shutil.copytree(out, work)
+    r = subprocess.run([sys.executable, str(work / "run_all_maxwell.py"), "V2", "V6c", "--results", str(FULL)],
+                       cwd=str(tmp_path), env=_runner_env(), capture_output=True, text=True, timeout=300)
+    refs = work / "refs_pyaedt"
+    assert (refs / "V2.csv").exists() and (refs / "V6c.csv").exists(), r.stdout + r.stderr
+    assert r.stdout.count(" ok (") == 2 and (refs / "verify.html").exists()
+    assert "V6c" in (refs / "verify.txt").read_text()

@@ -388,7 +388,7 @@ region coordinates in mm, board frame. Region models have `reference.kind = "boa
 `polygon` {points, holes, z, thickness, net, layer}, `via` {x, y, drill, z0, z1, plating}, `prism` {points, z0, z1},
 `cut` {x0, y0, ux, uy, z0, z1, width} and role `port`; excitation `loop_current`; outputs `R_dc` (port body
 excluded), `L_dc` (loop closed through the port body) and an `H` grid map. Scripts may also write raw solver
-exports to `refs/raw/` (ignored by `verify`). Magnetic scripts add `<L quantity>_LCoil` rows (the solver's coil inductance), which
+exports to `refs/raw/` (ignored by `verify`). The scripts write to `$PCBEM_REFS_DIR` when set (else `refs/` next to the script); a benchmark export also writes `run_all_comsol.sh` (MPh or comsolbatch) and `run_all_maxwell.py` (PyAEDT), which run every script into `refs_comsol/` / `refs_pyaedt/` and then call `verify` (txt, JSON, HTML). Magnetic scripts add `<L quantity>_LCoil` rows (the solver's coil inductance), which
 `verify` reports as consistency notes, not PASS/FAIL rows. Python API: `pcb_em_sim.verification.export.export_model(model, out)`,
 `export_cli(...)`; `pcb_em_sim.verification.full_record()` returns the packaged full-profile benchmark document
 (`docs/verification/benchmarks_full.json`, maps under `full_maps/`) for the UI.
@@ -403,7 +403,7 @@ Prints `benchmark | quantity | tool value | reference value | unit | error % (si
 for maps the relative L2 error, peak value error and peak-location distance, then the summary line `N passed, M failed`. Exit code non-zero on any FAIL.
 A SELF-REF case with an external reference becomes PASS/FAIL against that reference.
 
-**J6 extensions.** Options `--json OUT` (writes `schema: "pcbem.verify/1"`: `{created, results, tool_version, benchmarks_profile,
+**J6 extensions.** Options `--html OUT` (styled table, rows linked to their reference file and line, map difference figures in `<OUT stem>_figures/`), `--json OUT` (writes `schema: "pcbem.verify/1"`: `{created, results, tool_version, benchmarks_profile,
 rows: [{benchmark, quantity, tool_value, reference_value, unit, error_pct, tolerance_pct, status, tool_status,
 peak_location_error_mm, location_tolerance_mm?, reference_source, reference_file, map?}], errors: ["file:line: message"],
 unmatched, not_compared, ignored_files, notes, summary: {passed, failed, file_errors, self_ref_now_checked,

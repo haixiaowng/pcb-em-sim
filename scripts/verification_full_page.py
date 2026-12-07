@@ -89,9 +89,11 @@ Richardson-extrapolated solution and are <i>not</i> validated until COMSOL or Ma
 <th>tol %</th><th>status</th><th>peak loc. err mm</th><th>reference source</th></tr>
 {''.join(rows)}</table>
 <h2>Turning SELF-REF into PASS/FAIL</h2>
-<pre>pcb-em-sim export-reference --all --out refmodels/          # model JSON + MPh, COMSOL Java and PyAEDT scripts
-# on the COMSOL / Ansys machine: python V5b_mph.py  |  comsolbatch ... V5b_comsol.class  |  python V5b_pyaedt.py
-pcb-em-sim verify --refs refmodels/refs --results docs/verification/benchmarks_full.json</pre>
+<pre>cd docs/verification/reference_scripts     # committed export of all 15 benchmarks
+./run_all_comsol.sh                         # COMSOL via MPh (or: ./run_all_comsol.sh java)  -> refs_comsol/verify.html
+python run_all_maxwell.py                   # Ansys Maxwell via PyAEDT                       -> refs_pyaedt/verify.html
+# or by hand: pcb-em-sim verify --refs DIR --results docs/verification/benchmarks_full.json --html verify.html</pre>
+<p class=note>What the verify page looks like (synthetic reference folder): <a href='example_verify.html'>example_verify.html</a>.</p>
 <p class=note>The scripts have been checked here for syntax, against a stub of the COMSOL API and against fake
 MPh / PyAEDT modules, and for every model number appearing in the code. They have not been run against a
 licensed COMSOL or Maxwell installation.</p>

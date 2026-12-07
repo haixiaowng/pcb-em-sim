@@ -134,7 +134,8 @@ def compare_map(tool: RefMap, ref: RefMap, bid: str) -> dict:
             "loc_tool_m": P[it].tolist(), "loc_ref_m": P[ir].tolist(), "loc_err_mm": dloc * 1e3,
             "loc_tol_mm": max(0.1, 2 * h * 1e3), "n_used": int(ok.sum()), "n_total": len(tool.points),
             "n_outside_ref": n_out, "interpolation": how, "exclusion": exnote,
-            "magnitude_only": ref.magnitude_only}
+            "magnitude_only": ref.magnitude_only,
+            "_arrays": {"points": tool.points, "tool": tv, "ref": rv, "ok": ok}}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -155,6 +156,7 @@ def compare(bench: dict, results_path: Path, refs: RefSet) -> dict:
     """The verify document: rows, summary, unmatched references and file errors."""
     tool_rows = {(r["benchmark"], r["quantity"]): r for r in bench.get("rows", [])}
     out, unmatched, notes = [], [], []
+    arrays: dict = {}                  # map arrays for the HTML figure (not serialised)
     used = set()
     by_q = {(x.benchmark, x.quantity): x for x in refs.scalars}
     for ref in refs.scalars:
@@ -189,7 +191,8 @@ def compare(bench: dict, results_path: Path, refs: RefSet) -> dict:
                     "reference_value": ref.value, "unit": r.get("unit") or ref.unit, "error_pct": err,
                     "tolerance_pct": tol, "status": st, "peak_location_error_mm": loc_err,
                     "location_tolerance_mm": loc_tol, "tool_status": r.get("status"),
-                    "reference_source": _src(ref), "reference_file": f"{Path(ref.file).name}:{ref.line}"})
+                    "reference_source": _src(ref), "reference_file": f"{Path(ref.file).name}:{ref.line}",
+                    "reference_path": str(ref.file), "reference_line": ref.line})
     map_rows = [r for r in bench.get("rows", []) if r.get("map_file") and r["quantity"].endswith("L2")]
     for ref in refs.maps:
         cand = [r for r in map_rows if r["benchmark"] == ref.benchmark]
@@ -217,8 +220,9 @@ def compare(bench: dict, results_path: Path, refs: RefSet) -> dict:
         src = ref.source + (f" ({ref.solver})" if ref.solver else "")
         fld = ref.field or tm.field
         unit = ref.unit or ("A/m" if fld.upper() == "H" else "")
+        arrays[(ref.benchmark, row["quantity"])] = {**c.pop("_arrays"), "field": fld, "unit": unit}
         base = {"benchmark": ref.benchmark, "tool_status": row.get("status"), "reference_source": src,
-                "reference_file": Path(ref.file).name, "map": c}
+                "reference_file": Path(ref.file).name, "reference_path": str(ref.file), "map": c}
         out.append({**base, "quantity": row["quantity"], "label": f"{row['quantity']} ({fld} map rel. L2)",
                     "tool_value": c["L2"], "reference_value": 0.0, "unit": "1", "error_pct": 100 * c["L2"],
                     "tolerance_pct": MAP_TOL_PCT, "status": _status(100 * c["L2"], MAP_TOL_PCT),
@@ -251,7 +255,8 @@ def compare(bench: dict, results_path: Path, refs: RefSet) -> dict:
                         "nothing_compared": nothing is not None},
             "nothing_compared_reason": nothing,
             "errors": [str(e) for e in refs.errors], "unmatched": unmatched, "not_compared": not_compared,
-            "ignored_files": [{"file": f, "reason": r} for f, r in refs.ignored], "notes": notes}
+            "ignored_files": [{"file": f, "reason": r} for f, r in refs.ignored], "notes": notes,
+            "_map_arrays": arrays}
 
 
 def _fmt(v, unit=None) -> str:
@@ -330,7 +335,8 @@ def _ids_and_units(bench: dict) -> tuple[list[str], dict, dict]:
 
 
 def run_verify(refs_dir: Path, results: Path | None = None, *, workers: int | None = None,
-               progress: TextIO | None = None, json_out: Path | None = None) -> dict:
+               progress: TextIO | None = None, json_out: Path | None = None,
+               html_out: Path | None = None) -> dict:
     """Read the references, get the tool rows (``results`` or a fresh ``benchmarks --quick`` of the referenced
     benchmarks) and compare."""
     from .registry import cases
@@ -374,5 +380,9 @@ def run_verify(refs_dir: Path, results: Path | None = None, *, workers: int | No
         doc["nothing_compared_reason"] = f"--refs {refs_dir}: {doc['nothing_compared_reason']}"
     if json_out is not None:
         Path(json_out).parent.mkdir(parents=True, exist_ok=True)
-        Path(json_out).write_text(json.dumps(doc, indent=1, default=float))
+        Path(json_out).write_text(json.dumps({k: v for k, v in doc.items() if not k.startswith("_")}, indent=1,
+                                             default=float))
+    if html_out is not None:
+        from .verify_html import write_html
+        write_html(doc, Path(html_out), refs_dir=Path(refs_dir))
     return doc

@@ -233,3 +233,18 @@ def test_coil_inductance_row_is_a_consistency_note(bench, tmp_path):
     doc = run_verify(d, p)
     assert not any(u["quantity"] == "L_dc_LCoil" for u in doc["unmatched"])
     assert any("coil inductance" in n and "+0.50 %" in n for n in doc["notes"])
+
+
+def test_html_report(bench, tmp_path):
+    p, grid = bench
+    d = tmp_path / "good"
+    _write_csv_refs(d, 1.01, 1.02, grid)
+    page = tmp_path / "report" / "verify.html"
+    rc = main(["verify", "--refs", str(d), "--results", str(p), "--html", str(page), "--json",
+               str(tmp_path / "v.json")])
+    assert rc == 0
+    txt = page.read_text()
+    assert "PASS (was SELF-REF)" in txt and "V2.csv:2" in txt and "href='../good/V2.csv'" in txt
+    png = tmp_path / "report" / "verify_figures" / "V8b_H_diff.png"
+    assert png.exists() and png.stat().st_size > 10_000 and "verify_figures/V8b_H_diff.png" in txt
+    assert "_map_arrays" not in (tmp_path / "v.json").read_text()

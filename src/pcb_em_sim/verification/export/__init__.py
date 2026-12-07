@@ -61,4 +61,7 @@ def export_cli(*, benchmark: str | None = None, all_: bool = False, run: Path | 
         raise PcbEmError("--region needs --run RUN_DIR (or --board BOARD)")
     ids = [t.strip() for t in benchmark.split(",")] if benchmark else None
     models = benchmark_models(None if all_ else ids)
-    return {m.id: export_model(m, out) for m in models}
+    written = {m.id: export_model(m, out) for m in models}
+    from .runners import write_runners
+    write_runners(out, [ident(m.id) for m in models])      # run_all_comsol.sh / run_all_maxwell.py
+    return written
