@@ -67,9 +67,11 @@ def read_overrides(path: str | Path) -> list[dict]:
         status = str(e.get("status", "")).strip()
         if status not in APPLY_STATUSES:
             continue
-        for k in ("file", "parameter"):
-            if not e.get(k):
-                raise InputFileError(path, f"{where}: missing '{k}'")
+        if not e.get("parameter"):
+            raise InputFileError(path, f"{where}: missing 'parameter'")
+        if not e.get("file") and not e.get("part"):
+            raise InputFileError(path, f"{where}: needs 'file' (the datasheet) or, for a part without a datasheet, "
+                                       "'part' (and optionally 'ref')")
         if e["parameter"] not in CANONICAL:
             raise InputFileError(path, f"{where}: unknown parameter {e['parameter']!r}",
                                  "use one of " + ", ".join(CANONICAL))
@@ -80,7 +82,8 @@ def read_overrides(path: str | Path) -> list[dict]:
         if "value" not in e and status == "overridden":
             raise InputFileError(path, f"{where}: status 'overridden' needs a 'value'")
         val = _parse_value(e["value"], unit, where, path) if "value" in e else None
-        out.append({"file": Path(str(e["file"])).name, "part": str(e.get("part") or "") or None,
+        out.append({"file": Path(str(e["file"])).name if e.get("file") else None,
+                    "part": str(e.get("part") or "") or None, "ref": e.get("ref"),
                     "parameter": e["parameter"], "value": val, "unit": unit, "status": status,
                     "note": e.get("note"), "index": i})
     return out
@@ -96,8 +99,8 @@ def apply_overrides(values: list[dict], overrides: list[dict], units: dict[str, 
     log = []
     for o in overrides:
         sel = [v for v in values if v["file"] == o["file"] and v["parameter"] == o["parameter"]
-               and v["role"] == "selected" and (o["part"] is None or v["part"] == o["part"])]
-        if not sel and o["part"]:
+               and v["role"] == "selected" and (o["part"] is None or v["part"] == o["part"])] if o["file"] else []
+        if not sel and o["part"] and o["file"]:
             sel = [v for v in values if v["file"] == o["file"] and v["parameter"] == o["parameter"]
                    and v["role"] == "selected" and (v["part"].startswith(o["part"]) or o["part"].startswith(v["part"]))]
         if sel:
@@ -129,13 +132,16 @@ def apply_overrides(values: list[dict], overrides: list[dict], units: dict[str, 
             unit = o["unit"] or units.get(o["parameter"], "")
             values.append({
                 "part": o["part"] or "", "parameter": o["parameter"], "value": o["value"], "unit": unit,
-                "file": o["file"], "page": None, "bbox": None, "text": "user override (no datasheet text)",
+                "file": o["file"], "page": None, "bbox": None, "text": "user value (no datasheet text)",
                 "confidence": 1.0, "method": "user", "status": "overridden", "original_value": None,
                 "role": "selected", "variant": None, "column": None, "section": None, "value_bbox": None,
-                "notes": ["value supplied in the overrides file; not found in the datasheet"],
+                "notes": ["value supplied in the overrides file; not found in the datasheet" if o["file"] else
+                          f"value supplied in the overrides file for {o['part']}" + (f" ({o['ref']})" if o.get("ref") else "")
+                          + "; no datasheet"],
+                "ref": o.get("ref"),
                 "override_note": o.get("note"), "override_source": "datasheet_overrides.yaml"})
-            log.append(f"{o['file']} {o['part']} {o['parameter']}: added from overrides "
-                       f"({fmt_si(o['value'], unit)}; not found in the datasheet)")
+            log.append(f"{o['file'] or 'no datasheet'} {o['part']} {o['parameter']}: added from overrides "
+                       f"({fmt_si(o['value'], unit)})")
     return log
 
 
@@ -148,6 +154,8 @@ _HEADER = """\
 #   status: confirmed    to accept the value as it is, or
 #   status: overridden   and write the correct value (SI units: Hz, s, A, V; or a string like "700 kHz").
 # Entries left at needs_review are ignored. Earlier confirmed / overridden entries are kept below.
+# Entries with status default are values the tool assumed because no datasheet states them (edges of a regulator,
+# the PWM frequency of a gate driver, parts without a datasheet); give the real value with status: overridden.
 """
 
 
@@ -165,8 +173,9 @@ def _yaml_scalar(v: Any) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
-def write_overrides(path: str | Path, values: list[dict], threshold: float) -> int:
-    """Write the overrides file: needs-review selected values plus already confirmed/overridden ones.
+def write_overrides(path: str | Path, values: list[dict], threshold: float, defaults: list[dict] | None = None) -> int:
+    """Write the overrides file: needs-review selected values, already confirmed/overridden ones, and the
+    default values the tool had to assume (``status: default``; change to ``overridden`` with the real value).
 
     Returns the number of entries that need review.
     """
@@ -191,7 +200,14 @@ def write_overrides(path: str | Path, values: list[dict], threshold: float) -> i
                      + (f"  (notes: {'; '.join(v.get('notes') or [])})" if v.get("notes") else ""))
         body = ", ".join(f"{k}: {_yaml_scalar(x)}" for k, x in {**d, **ctx}.items() if x is not None)
         lines.append(f"  - {{{body}}}")
-    if not entries:
+    if defaults:
+        lines.append("  # ---- defaults: values no datasheet states; set status: overridden and the real value ----")
+        for d in defaults:
+            e = {"file": d.get("file"), "part": d["part"], "ref": d.get("ref"), "parameter": d["parameter"],
+                 "value": d["value"], "unit": d["unit"], "status": "default"}
+            lines.append(f"  # {d['reason'][:150]}")
+            lines.append("  - {" + ", ".join(f"{k}: {_yaml_scalar(x)}" for k, x in e.items() if x is not None) + "}")
+    if not entries and not defaults:
         lines[-1] = "overrides: []"
         lines.append("# nothing to review: every selected value reached the confidence threshold")
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -14,7 +14,7 @@ from .. import __version__
 from ..errors import InputFileError
 from .extract import DEFAULT_THRESHOLD, SCHEMA, FileResult, _sha256, extract_file, file_record, section_records, select
 from .overrides import apply_overrides, read_overrides, write_overrides
-from .parts import board_parts, choose_primary, missing_datasheet_assumptions
+from .parts import board_parts, choose_primary, missing_datasheet_assumptions, missing_value_defaults
 from .vocab import CANONICAL, SPEC_BY_NAME
 
 PARAM_UNITS = {p: SPEC_BY_NAME[p.rsplit("_", 1)[0] if p.endswith(("_min", "_max")) and p.rsplit("_", 1)[0] in SPEC_BY_NAME
@@ -161,8 +161,18 @@ def extract_datasheets(inputs: Iterable[str | Path], board=None, overrides: str 
 
     assumptions: list[dict] = []
     parts_without: list[dict] = []
+    supplied = {(v["part"], v["parameter"]) for v in values if v.get("method") == "user"}
     if board_obj is not None:
-        assumptions, parts_without = missing_datasheet_assumptions(board_obj, matched_refs)
+        assumptions, parts_without = missing_datasheet_assumptions(board_obj, matched_refs, supplied)
+    defaults = [{"file": None, "part": a["part"], "ref": a["ref"], "parameter": a["parameter"], "value": a["value"],
+                 "unit": a["unit"], "kind": "no_datasheet", "part_class": "switching", "reason": a["reason"]}
+                for a in assumptions if a.get("parameter")]
+    for d in missing_value_defaults(files, values):
+        defaults.append(d)
+        assumptions.append({"field": f"{d['part']}: {d['parameter']}", "value": d["value"], "unit": d["unit"],
+                            "category": "datasheet", "ref": d["ref"], "part": d["part"], "parameter": d["parameter"],
+                            "reason": f"default {d['parameter']} used: {d['reason']}. Replace it in "
+                                      f"datasheet_overrides.yaml (status: overridden) if known."})
     for v in values:
         if v["role"] == "selected" and v["status"] == "needs_review":
             assumptions.append({
@@ -185,6 +195,7 @@ def extract_datasheets(inputs: Iterable[str | Path], board=None, overrides: str 
         "pins": pins,
         "assumptions": assumptions,
         "parts_without_datasheet": parts_without,
+        "defaults": defaults,
         "overrides": {"file": str(overrides) if overrides else None, "applied": override_log},
         "llm": {"enabled": use_llm, "model": model_name() if use_llm else None, "files": llm_logs,
                 "note": None if use_llm else "ANTHROPIC_API_KEY not set: deterministic extraction only"},
@@ -218,7 +229,7 @@ def write_outputs(doc: dict, out_dir: str | Path | None = None, json_path: str |
         d.mkdir(parents=True, exist_ok=True)
         (d / "datasheet_values.json").write_text(text, encoding="utf-8")
         written["values"] = str(d / "datasheet_values.json")
-        n = write_overrides(d / "datasheet_overrides.yaml", doc["values"], doc["threshold"])
+        n = write_overrides(d / "datasheet_overrides.yaml", doc["values"], doc["threshold"], doc.get("defaults"))
         written["overrides"] = str(d / "datasheet_overrides.yaml")
         written["needs_review"] = n
     if json_path is not None:

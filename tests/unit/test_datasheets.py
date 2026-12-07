@@ -430,7 +430,9 @@ def test_missing_datasheet_assumptions_and_board_match(tmp_path):
     tx = [a for a in doc["assumptions"] if a.get("part") == "TX4138"]
     assert {a["parameter"] for a in tx} == {"f_sw", "t_rise", "t_fall", "i_out_max"}
     assert all(a["category"] == "datasheet" and "no datasheet" in a["reason"] for a in tx)
-    assert not any(a.get("ref") == "U7" for a in doc["assumptions"])
+    u7 = [a for a in doc["assumptions"] if a.get("ref") == "U7"]
+    assert u7 and all("no datasheet" not in a["reason"] for a in u7)  # only edge-time defaults for the matched part
+    assert {a["parameter"] for a in u7} == {"t_rise", "t_fall"}
     # a supply rail through a filter inductor does not make a part a switching candidate
     esp = [p for p in doc["parts_without_datasheet"] if p["ref"] == "U6"]
     assert esp and not esp[0]["switching_candidate"]
@@ -481,3 +483,31 @@ def test_pin_table_with_symbol_column():
     page = SimpleNamespace(number=3, rows=rows)
     pins = pin_rows(page, lambda p, t: "pin_functions", "NCP81074", "x.pdf")
     assert [(p["pin"], p["name"]) for p in pins] == [("1", "IN+"), ("2", "GND"), ("3", "OUTH")]
+
+
+@needs_pdfs
+@pytest.mark.skipif(not ESP.exists(), reason="ESP32 example board not present")
+def test_defaults_are_written_and_replaceable(tmp_path):
+    doc = extract_datasheets([DS], board=ESP)
+    d = {(x["part"], x["parameter"]): x for x in doc["defaults"]}
+    assert ("TX4138", "f_sw") in d and d[("TX4138", "f_sw")]["kind"] == "no_datasheet"
+    assert ("LMR16006", "t_rise") in d and d[("LMR16006", "t_rise")]["kind"] == "missing_in_datasheet"
+    assert ("LM5107", "f_sw") in d and d[("LM5107", "f_sw")]["part_class"] == "gate_driver"
+    assert ("LM5107", "t_rise") not in d  # stated in the datasheet
+    write_outputs(doc, tmp_path)
+    text = (tmp_path / "datasheet_overrides.yaml").read_text()
+    assert "status: default" in text and read_overrides(tmp_path / "datasheet_overrides.yaml") == []
+    # the user replaces two defaults
+    edited = text.replace("{part: TX4138, ref: U5, parameter: f_sw, value: 500000.0, unit: Hz, status: default}",
+                          "{part: TX4138, ref: U5, parameter: f_sw, value: 1.2e6, unit: Hz, status: overridden}")
+    edited = edited.replace("{file: lmr16006.pdf, part: LMR16006, parameter: t_rise, value: 1e-08, unit: s, status: default}",
+                            "{file: lmr16006.pdf, part: LMR16006, parameter: t_rise, value: \"6 ns\", unit: s, status: overridden}")
+    assert edited != text
+    (tmp_path / "edited.yaml").write_text(edited)
+    doc2 = extract_datasheets([DS], board=ESP, overrides=tmp_path / "edited.yaml")
+    d2 = {(x["part"], x["parameter"]) for x in doc2["defaults"]}
+    assert ("TX4138", "f_sw") not in d2 and ("LMR16006", "t_rise") not in d2 and ("TX4138", "t_rise") in d2
+    user = {(v["part"], v["parameter"]): v for v in doc2["values"] if v["method"] == "user"}
+    assert user[("TX4138", "f_sw")]["value"] == pytest.approx(1.2e6) and user[("TX4138", "f_sw")]["file"] is None
+    assert user[("LMR16006", "t_rise")]["value"] == pytest.approx(6e-9)
+    assert not any(a.get("part") == "TX4138" and a.get("parameter") == "f_sw" for a in doc2["assumptions"])

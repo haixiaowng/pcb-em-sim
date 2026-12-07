@@ -194,7 +194,14 @@ An overridden value keeps its original provenance (`file`, `page`, `text`) and r
   board ICs without a datasheet - switching candidates get explicit defaults for f_sw, t_rise, t_fall, i_out_max -
   and selected values that need review), `parts_without_datasheet` [{ref, value, part, switching_candidate,
   evidence}], `overrides` ({file, applied: [log lines]}), `llm` ({enabled, model, files: [{file, model, proposals,
-  accepted, dropped: [{parameter, value, unit, reason, cited_text}], error}], note}) and `summary`.
+  accepted, dropped: [{parameter, value, unit, reason, cited_text}], error}], note}), `summary` and `defaults`
+  [{file (null for a part without datasheet), part, ref, parameter, value, unit, kind:
+  `no_datasheet|missing_in_datasheet`, part_class, reason}]: values the tool assumes because no datasheet states them
+  (switch-node ICs without a datasheet; edge times of a matched regulator; the controller-set f_sw of a gate driver).
+  Each default is also an assumption and is written to `datasheet_overrides.yaml` with `status: default`.
+- `datasheet_overrides.yaml` entries may omit `file` for a part without a datasheet (`{part: TX4138, ref: U5,
+  parameter: f_sw, value: 1.2e6, unit: Hz, status: overridden}`); `value` may be a string with a unit (`"700 kHz"`).
+  An override for a parameter that was not extracted adds a value with `method: "user"` and replaces the default.
 - Confidence: table 0.90, labelled line 0.80, free text 0.65, llm_cited 0.60; symbol-only label -0.05, unit from a
   neighbouring row -0.10, fallback column -0.05; +0.05 per further page with the same value (max +0.10); -0.15 when an
   equally reliable source gives a value more than 10 % away with at least 40 % of the support. `llm_cited` values are

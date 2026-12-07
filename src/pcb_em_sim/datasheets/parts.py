@@ -177,7 +177,50 @@ def board_parts(board) -> list[tuple[str, str]]:
     return [(f.ref, f.value) for f in board.footprints]
 
 
-def missing_datasheet_assumptions(board, matched_refs: set[str]) -> tuple[list[dict], list[dict]]:
+#: Values assumed when a matched datasheet does not state them, by part class.
+DEFAULTS_MISSING = {
+    "regulator": {
+        "t_rise": (10e-9, "s", "switch-node rise time is not stated in the datasheet; typical integrated-FET buck edge"),
+        "t_fall": (10e-9, "s", "switch-node fall time is not stated in the datasheet; typical integrated-FET buck edge"),
+    },
+    "gate_driver": {
+        "f_sw": (100e3, "Hz", "a gate driver's PWM frequency is set by the controller, not stated in its datasheet; "
+                              "typical discrete-MOSFET synchronous buck frequency"),
+    },
+}
+
+
+def part_class(selected_params: set[str]) -> str | None:
+    """``regulator`` (states f_sw or v_fb), ``gate_driver`` (peak source/sink currents) or ``None``."""
+    if selected_params & {"i_peak_sink", "i_peak_source"}:
+        return "gate_driver"
+    if selected_params & {"f_sw", "v_fb"}:
+        return "regulator"
+    return None
+
+
+def missing_value_defaults(files: list[dict], values: list[dict]) -> list[dict]:
+    """Defaults for parameters a matched datasheet does not state (switch-node edges, controller-set f_sw)."""
+    out = []
+    for f in files:
+        part = f["part"]
+        have = {v["parameter"] for v in values if v["role"] == "selected" and v["part"] == part
+                and v.get("file") in (f["file"], None)}
+        have |= {v["parameter"] for v in values if v["role"] == "selected" and v.get("file") == f["file"]
+                 and v["part"] == f.get("generic_part")}
+        cls = part_class(have)
+        refs = [b["ref"] for b in f.get("board_refs") or []]
+        for p, (val, unit, why) in DEFAULTS_MISSING.get(cls, {}).items():
+            if p in have:
+                continue
+            out.append({"file": f["file"], "part": part, "ref": ", ".join(refs) or None, "parameter": p, "value": val,
+                        "unit": unit, "kind": "missing_in_datasheet", "part_class": cls,
+                        "reason": f"{why} ({f['file']})"})
+    return out
+
+
+def missing_datasheet_assumptions(board, matched_refs: set[str], supplied: set[tuple[str, str]] | None = None
+                                  ) -> tuple[list[dict], list[dict]]:
     """Assumptions for board ICs without a datasheet, and the list of those parts.
 
     An IC that shares a small non-ground net (at most ``SWITCH_NODE_MAX_PADS`` pads: IC pin, inductor, diode or
@@ -212,6 +255,8 @@ def missing_datasheet_assumptions(board, matched_refs: set[str]) -> tuple[list[d
         parts.append(entry)
         if switching:
             for p, (v, unit, why) in DEFAULTS_NO_DATASHEET.items():
+                if supplied and (value, p) in supplied:
+                    continue  # the user gave this value in the overrides file
                 assumptions.append({
                     "field": f"{f.ref} {value}: {p}", "value": v, "unit": unit, "category": "datasheet",
                     "ref": f.ref, "part": value, "parameter": p,
