@@ -57,12 +57,13 @@ def page(doc: dict) -> str:
     for r in doc["rows"]:
         cls, st = _status(r)
         err = r.get("error_pct")
+        l2 = r["quantity"].endswith("L2")
         loc = r.get("peak_location_error_mm")
         rows.append(
             f"<tr class={cls}><td class=l>{html.escape(r['benchmark'])}</td><td class=l>{html.escape(r['quantity'])}</td>"
-            f"<td>{_fmt(r.get('tool_value'))}</td><td>{_fmt(r.get('reference_value'))}</td>"
+            f"<td>{_fmt(r.get('tool_value'))}</td><td>{'-' if l2 else _fmt(r.get('reference_value'))}</td>"
             f"<td class=l>{html.escape(r.get('unit') or '')}</td>"
-            f"<td>{'-' if err is None else f'{err:+.3f}'}</td><td>{_fmt(r.get('tolerance_pct'))}</td>"
+            f"<td>{'-' if err is None else (f'L2 {abs(err):.3f}' if l2 else f'{err:+.3f}')}</td><td>{_fmt(r.get('tolerance_pct'))}</td>"
             f"<td class=st>{html.escape(st)}</td><td>{'-' if loc is None else f'{loc:.3f}'}</td>"
             f"<td class=src>{html.escape(_source(r))}</td></tr>")
     kpi = "".join(f"<div class=kpi><b>{v}</b>{k}</div>" for k, v in [

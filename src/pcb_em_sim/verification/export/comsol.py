@@ -61,6 +61,7 @@ class ComsolScript:
         self.e = Emit(lang, "        " if lang == "java" else "")
         self.cls = ident(f"{m.id}_comsol")
         self.sel: dict[str, str] = {}           # primitive name -> selection tag
+        self.edge_groups: list[str] = []        # magnetostatics: one selection per filament side / arc
         self.n_sel = 0
         self.eps = self._eps()
         self.dim3 = m.dimension in ("3d", "2.5d")
@@ -723,8 +724,21 @@ import java.util.*;
             name = g["name"]
             role = g.get("role")
             if g["type"] in ("segment", "circle_filament") and m.physics == "magnetostatics":
-                bb = self.bbox(g, pad=self.eps + (0 if g["type"] == "segment" else 0))
+                if g["type"] == "circle_filament":
+                    # one selection per quadrant arc: COMSOL orients each edge on its own, so each arc gets its
+                    # own edge current whose sign is set from the arc's tangent (see the physics section)
+                    x0, y0, z0, r, d = g["x"], g["y"], g.get("z", 0.0), g["radius"], self.eps
+                    quads = [(x0, y0, x0 + r, y0 + r), (x0 - r, y0, x0, y0 + r), (x0 - r, y0 - r, x0, y0),
+                             (x0, y0 - r, x0 + r, y0)]
+                    tags = [self.box_sel(f"sel_{ident(name)}_q{k}", 1, (a - d, b - d, z0 - d, c + d, f + d, z0 + d),
+                                         label=f"{name} arc in quadrant {k} (edges)")
+                            for k, (a, b, c, f) in enumerate(quads, 1)]
+                    self.edge_groups += tags
+                    self.sel[name] = tags[0]
+                    continue
+                bb = self.bbox(g, pad=self.eps)
                 self.sel[name] = self.box_sel("sel_" + ident(name), 1, bb, label=name + " (edges)")
+                self.edge_groups.append(self.sel[name])
                 continue
             if role == "hole" or (role == "conductor" and m.physics == "electrostatics"):
                 if m.dimension == "2.5d":
@@ -957,18 +971,25 @@ import java.util.*;
         e.st(f'{PHYS}.create("mf", "InductionCurrents", "geom1")')
         MF = f'{COMP}.physics("mf")'
         x = next(x for x in m.excitations if x["type"] == "current")
-        e.c("edge current on the filament loop (sign: + counter-clockwise seen from +z, checked after the solve)")
-        segs = [g for g in m.geometry if g["type"] in ("segment", "circle_filament")]
-        tags = [self.sel[g["name"]] for g in segs]
-        if len(tags) > 1:
-            e.st(f'{SEL}.create("sel_filament", "Union")')
-            e.st(f'{COMP}.selection("sel_filament").set("entitydim", 1)')
-            e.st(f'{COMP}.selection("sel_filament").set("input", {e.S(*tags)})')
-            tags = ["sel_filament"]
-        e.st(f'{MF}.create("edc1", "EdgeCurrent", 1)')
-        e.st(f'{MF}.feature("edc1").selection().named({q(tags[0])})')
-        e.st(f'{MF}.feature("edc1").set("Ie", {q(self.exc_param(x))})')
-        self.sel["_filament"] = tags[0]
+        Ip = self.exc_param(x)
+        e.c("edge currents on the filament loop, one per side / quadrant arc: COMSOL runs an edge current along the")
+        e.c("edge's own orientation (not the order the loop was drawn), so each edge group gets its own current")
+        e.c("Ie_<edge> whose sign is set after a first solve from the integrated tangent (x-xc)*t1y-(y-yc)*t1x")
+        e.c("(> 0: the edge runs counter-clockwise seen from +z) -- see solve_and_write")
+        for k, tag in enumerate(self.edge_groups, 1):
+            pn = "Ie_" + tag[4:]
+            e.st(f'model.param().set({q(pn)}, {q(Ip)}, "edge current in use (sign from the edge orientation)")')
+            e.st(f'{MF}.create("edc{k}", "EdgeCurrent", 1)')
+            e.st(f'{MF}.feature("edc{k}").label({q(tag[4:] + " edge current")})')
+            e.st(f'{MF}.feature("edc{k}").selection().named({q(tag)})')
+            e.st(f'{MF}.feature("edc{k}").set("Ie", {q(pn)})')
+            e.st(f'{COMP}.cpl().create("intop_e{k}", "Integration")')
+            e.st(f'{COMP}.cpl("intop_e{k}").selection().geom("geom1", 1)')
+            e.st(f'{COMP}.cpl("intop_e{k}").selection().named({q(tag)})')
+        e.st(f'{SEL}.create("sel_filament", "Union")')
+        e.st(f'{COMP}.selection("sel_filament").set("entitydim", 1)')
+        e.st(f'{COMP}.selection("sel_filament").set("input", {e.S(*self.edge_groups)})')
+        self.sel["_filament"] = "sel_filament"
 
     def _phys_dc_conduction_3d(self) -> None:          # board regions use the same as 2.5D
         self._phys_dc_conduction()
@@ -1304,17 +1325,65 @@ import java.util.*;
             self._add("Rac_Rdc", "1", "2*Qac/Qdc")
         self._finish()
 
+    def _loop_reference(self) -> tuple[float, float, bool, float]:
+        """Loop centre, orientation (True: counter-clockwise seen from +z) and the exact Biot-Savart Hz at the
+        centre probe height, for the post-solve check."""
+        import numpy as np
+        from ...solvers.biot_savart import polygon_field
+        m = self.m
+        I = next(x for x in m.excitations if x["type"] == "current")["value"]
+        zp = m.probes[0]["z"]
+        circ = next((g for g in m.geometry if g["type"] == "circle_filament"), None)
+        if circ is not None:
+            r, dz = circ["radius"], zp - circ.get("z", 0.0)
+            return circ["x"], circ["y"], True, I * r * r / (2 * (r * r + dz * dz) ** 1.5)
+        segs = [g for g in m.geometry if g["type"] == "segment"]
+        pts = [(g["x0"], g["y0"], g.get("z0", 0.0)) for g in segs]
+        cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+        area = sum(g["x0"] * g["y1"] - g["x1"] * g["y0"] for g in segs) / 2
+        hz = float(polygon_field(pts, I, np.array([[cx, cy, zp]]))[0, 2])
+        return cx, cy, area > 0, hz
+
     def _eval_magnetostatics(self) -> None:
         e, m = self.e, self.m
+        cx, cy, ccw, hz_bs = self._loop_reference()
+        zp = m.probes[0]["z"]
+        Ip = self.exc_param(next(x for x in m.excitations if x["type"] == "current"))
+        e.c("pass 1: solve, then read each edge group's orientation from its integrated tangent and set the sign of")
+        e.c(f"its current so that the whole loop runs {'counter-' if ccw else ''}clockwise seen from +z (as in the model)")
+        self._solve()
+        for k, tag in enumerate(self.edge_groups, 1):
+            pn = "Ie_" + tag[4:]
+            self._evalg(f"tan{k}", f"gev_tan{k}", f"intop_e{k}((x-({num(cx)}))*t1y-(y-({num(cy)}))*t1x)", "m^2",
+                        "dset1")
+            good = f"tan{k} > 0" if ccw else f"tan{k} < 0"
+            e.raw(f'model.param().set("{pn}", {good} ? "{Ip}" : "-{Ip}");\n'
+                  f'System.out.println("{pn}: edge oriented " + (tan{k} > 0 ? "counter-clockwise" : "clockwise") '
+                  f'+ ", current sign " + ({good} ? "+" : "-"));',
+                  f'model.param().set("{pn}", "{Ip}" if {good} else "-{Ip}")\n'
+                  f'print("{pn}: edge oriented", "counter-clockwise" if tan{k} > 0 else "clockwise", '
+                  f'"-> current sign", "+" if {good} else "-")')
+        e.c("pass 2: the solve with consistent edge currents")
         self._solve()
         fn = "evalPoint" if self.lang == "java" else "eval_point"
-        e.c("orientation check: a counter-clockwise loop (seen from +z) has Hz > 0 at its centre; if the edge")
-        e.c("direction COMSOL chose is the opposite, the exported vector map is sign-flipped")
-        c = next(g for g in m.geometry if g.get("role") == "conductor")
-        cx, cy = (c["x"], c["y"]) if "x" in c else (0.0, 0.0)
-        e.let("hz_centre", f'{fn}(model, "cpt_sign", {num(cx)}, {num(cy)}, {num(m.probes[0]["z"])}, "mf.Hz", '
-                           f'"A/m", "dset1")')
-        e.let("sign", "hz_centre >= 0 ? 1.0 : -1.0" if self.lang == "java" else "1.0 if hz_centre >= 0 else -1.0")
+        e.c("check: Hz at the loop centre against the closed-form Biot-Savart value of the model (computed by")
+        e.c("pcb-em-sim at export); more than 1 % off means the edge currents, the air sphere or the mesh are wrong")
+        e.let("hz_centre", f'{fn}(model, "cpt_sign", {num(cx)}, {num(cy)}, {num(zp)}, "mf.Hz", "A/m", "dset1")')
+        e.let("hz_bs", num(hz_bs))
+        e.raw(f'double hzDev = Math.abs(hz_centre - hz_bs) / Math.abs(hz_bs);\n'
+              f'System.out.println("H check: Hz at (" + {num(cx)} + ", " + {num(cy)} + ", " + {num(zp)} + ") = " '
+              f'+ hz_centre + " A/m, Biot-Savart " + hz_bs + " A/m (" + (100 * hzDev) + " %)");\n'
+              f'if (hzDev > 0.01) System.out.println("WARNING: more than 1 % from Biot-Savart: check the edge-current '
+              f'signs printed above, the air sphere and the mesh before trusting these numbers");',
+              f'hz_dev = abs(hz_centre - hz_bs) / abs(hz_bs)\n'
+              f'print(f"H check: Hz at ({num(cx)}, {num(cy)}, {num(zp)}) = {{hz_centre:.6g}} A/m, Biot-Savart '
+              f'{{hz_bs:.6g}} A/m ({{100 * hz_dev:.2f}} %)")\n'
+              f'if hz_dev > 0.01:\n'
+              f'    print("WARNING: more than 1 % from Biot-Savart: check the edge-current signs printed above, the air '
+              f'sphere and the mesh before trusting these numbers")')
+        e.c("with consistent edge currents the sign is +1; kept as a guard for the exported vector map")
+        e.let("sign", "hz_centre * hz_bs >= 0 ? 1.0 : -1.0" if self.lang == "java" else
+              "1.0 if hz_centre * hz_bs >= 0 else -1.0")
         self._probe_points("dset1")
         grids = [p for p in m.probes if p["type"] == "grid"]
         self._grid_export("dset1", "sign")

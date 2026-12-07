@@ -281,9 +281,11 @@ def print_report(doc: dict, out: TextIO | None = None) -> None:
             st += " (was SELF-REF)"
         loc = "-" if r.get("peak_location_error_mm") is None else (
             f"{r['peak_location_error_mm']:.3f} (tol {r['location_tolerance_mm']:.3g})")
+        is_l2 = r["quantity"].endswith("L2")       # the value IS the relative L2 difference of the maps
         rows.append([r["benchmark"], r.get("label") or r["quantity"], _fmt(r["tool_value"]),
-                     _fmt(r["reference_value"]), str(r.get("unit") or "-"),
-                     "-" if not math.isfinite(r["error_pct"]) else f"{r['error_pct']:+.3f}",
+                     "-" if is_l2 else _fmt(r["reference_value"]), str(r.get("unit") or "-"),
+                     "-" if not math.isfinite(r["error_pct"]) else (
+                         f"L2 {abs(r['error_pct']):.3f}" if is_l2 else f"{r['error_pct']:+.3f}"),
                      f"{r['tolerance_pct']:g}", st, loc,
                      f"{r.get('reference_source', '')} [{r.get('reference_file', '')}]"])
     w = [max(len(c), *(len(x[i]) for x in rows)) if rows else len(c) for i, c in enumerate(cols)]

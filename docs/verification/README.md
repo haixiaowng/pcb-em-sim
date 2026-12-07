@@ -75,6 +75,36 @@ At the end the runner calls `pcb-em-sim verify` (or `python -m pcb_em_sim` when 
 `../benchmarks_full.json` (override with `RESULTS=...` / `--results`) and writes `verify.txt`, `verify.json` and
 `verify.html`. Exit status 0 only if every solve ran and every compared row passed.
 
+## Known gotchas when running in COMSOL
+
+The scripts handle these; the console output and the `verify` notes show whether it worked.
+
+* **Edge-current direction (V8a, V8b).** COMSOL runs an Edge Current along each edge's own orientation (from its
+  lower- to its higher-numbered vertex), not the order the loop was drawn in, so one Edge Current over the whole
+  loop can drive opposite sides the same way and cancel. The scripts give every side (V8b) and quadrant arc (V8a)
+  its own Edge Current, solve once, integrate the tangent `(x-xc)*t1y-(y-yc)*t1x` over each edge and set each
+  current's sign so that the loop runs counter-clockwise, then solve again. They print one line per edge
+  (`Ie_side3: edge oriented clockwise -> current sign -`) and then `H check: Hz at (...) = ... A/m, Biot-Savart
+  ... A/m (... %)`. A `WARNING` there (more than 1 % off the closed form computed at export) means: do not use
+  this run; look at the edge lines, the air sphere and the mesh.
+* **Coil current direction (V5, board regions).** The single-conductor Coil is driven by a Gap Feed on an
+  interior cut; L is taken from the magnetic energy, `2 W / I^2`, which does not depend on the current's sign.
+  If the gap-feed face does not cut the whole conductor, COMSOL reports an open coil or the current does not
+  close; the coil inductance check below then disagrees.
+* **`mf.LCoil_*` changes name between versions.** The coil inductance variable is `mf.LCoil_1` for the default
+  coil name `1` (COMSOL 6.x) and `mf.LCoil_coil1` on versions that use the feature tag. The scripts try both and
+  print which one worked (`L_dc: mf.LCoil_1 = ... H, energy-based ... H (ratio ..., expect 1 +- 0.01)`); if
+  neither exists they say so and keep the energy-based value. In `verify` the pair appears as a note:
+  `note: V5b L_dc: reference coil inductance ... H vs its energy-based ... H (+0.12 %; ...)`: above 1 % the
+  reference is not converged or its coil current path is not closed.
+* **`mu0_const`** is COMSOL's built-in constant; the scripts do not redefine it (a parameter of that name clashes).
+* **Thin copper meshing (V5b, V6c).** Boundary layers are used only where the skin depth is below half the
+  smallest conductor size; 35 um copper is swept (3 elements through its thickness) next to a free tetrahedral
+  air mesh, which COMSOL joins with pyramids. If your version refuses, delete the `swe_cu` mesh node and rebuild:
+  the free mesh then fills the copper too (more elements, same answer within the mesh check).
+* **`comsol compile` / `comsol batch`** are the Linux / macOS forms; on Windows use `comsolcompile` and
+  `comsolbatch` (set `COMSOL=...` for `run_all_comsol.sh` accordingly).
+
 ## Model JSON (`<id>_model.json`, `schema: "pcbem.reference_model/1"`)
 
 The single source the tool's solver and all three scripts are built from (interfaces.md section 6). SI units
@@ -234,15 +264,15 @@ and on the example folder (the same run as a page: [`example_verify.html`](examp
 ```
 $ pcb-em-sim verify --refs docs/verification/example_refs --results docs/verification/benchmarks_full.json
 pcb-em-sim verify: tool results docs/verification/benchmarks_full.json (full profile) vs external references
-benchmark | quantity                        | tool value  | reference value | unit | error % | tol % | status              | peak loc. err mm | reference source
---------------------------------------------------------------------------------------------------------------------------------------------------------------------
-V1b       | Z0                              | 50.1578     | 50.21           | ohm  | -0.104  | 3     | PASS (was SELF-REF) | -                | SYNTHETIC example (not a COMSOL result) (COMSOL Multiphysics 6.2.0.290) [V1b.csv:2]
-V1b       | eeff                            | 3.30255     | 3.2991          | 1    | +0.104  | 3     | PASS (was SELF-REF) | -                | SYNTHETIC example (not a COMSOL result) (COMSOL Multiphysics 6.2.0.290) [V1b.csv:3]
-V2        | Z0                              | 47.8787     | 47.951          | ohm  | -0.151  | 3     | PASS                | -                | COMSOL table export V2.txt (COMSOL 6.2.0.290) [V2.txt:7]
-V5b       | L_dc                            | 2.21916e-08 | 2.22700e-08     | H    | -0.352  | 5     | PASS (was SELF-REF) | -                | COMSOL table export V5b.txt (COMSOL 6.2.0.290) [V5b.txt:8]
-V5b       | L_1MHz                          | 6.50408e-09 | 6.53100e-09     | H    | -0.412  | 5     | PASS (was SELF-REF) | -                | COMSOL table export V5b.txt (COMSOL 6.2.0.290) [V5b.txt:8]
-V8b       | map_L2 (H map rel. L2)          | 0.00253277  | 0               | 1    | +0.253  | 10    | PASS                | -                | COMSOL data export V8b_H.txt (COMSOL 6.2.0.290) [V8b_H.txt]
-V8b       | H_map_peak (max |H| on the map) | 36.6379     | 36.6261         | A/m  | +0.032  | 10    | PASS                | 0.000 (tol 1)    | COMSOL data export V8b_H.txt (COMSOL 6.2.0.290) [V8b_H.txt]
+benchmark | quantity                        | tool value  | reference value | unit | error %  | tol % | status              | peak loc. err mm | reference source
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+V1b       | Z0                              | 50.1578     | 50.21           | ohm  | -0.104   | 3     | PASS (was SELF-REF) | -                | SYNTHETIC example (not a COMSOL result) (COMSOL Multiphysics 6.2.0.290) [V1b.csv:2]
+V1b       | eeff                            | 3.30255     | 3.2991          | 1    | +0.104   | 3     | PASS (was SELF-REF) | -                | SYNTHETIC example (not a COMSOL result) (COMSOL Multiphysics 6.2.0.290) [V1b.csv:3]
+V2        | Z0                              | 47.8787     | 47.951          | ohm  | -0.151   | 3     | PASS                | -                | COMSOL table export V2.txt (COMSOL 6.2.0.290) [V2.txt:7]
+V5b       | L_dc                            | 2.21916e-08 | 2.22700e-08     | H    | -0.352   | 5     | PASS (was SELF-REF) | -                | COMSOL table export V5b.txt (COMSOL 6.2.0.290) [V5b.txt:8]
+V5b       | L_1MHz                          | 6.50408e-09 | 6.53100e-09     | H    | -0.412   | 5     | PASS (was SELF-REF) | -                | COMSOL table export V5b.txt (COMSOL 6.2.0.290) [V5b.txt:8]
+V8b       | map_L2 (H map rel. L2)          | 0.00253277  | -               | 1    | L2 0.253 | 10    | PASS                | -                | COMSOL data export V8b_H.txt (COMSOL 6.2.0.290) [V8b_H.txt]
+V8b       | H_map_peak (max |H| on the map) | 36.6379     | 36.6261         | A/m  | +0.032   | 10    | PASS                | 0.000 (tol 1)    | COMSOL data export V8b_H.txt (COMSOL 6.2.0.290) [V8b_H.txt]
   V8b map: 1681 of 1681 grid points compared (points within 0.2 mm of conductors excluded; 0 outside the reference); linear interpolation of the reference (2025 points) onto the tool grid
   note: reference V5b mesh_scale (V5b.txt:8) not compared: no tool row
 7 passed, 0 failed; 4 former SELF-REF row(s) now checked against an external reference; 3 tool row(s) of these benchmarks have no reference value

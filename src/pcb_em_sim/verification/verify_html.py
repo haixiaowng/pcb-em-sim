@@ -90,8 +90,8 @@ def write_html(doc: dict, out: Path, refs_dir: Path | None = None) -> Path:
         rows.append(
             f"<tr class={r['status']}><td class=l>{html.escape(r['benchmark'])}</td>"
             f"<td class=l>{html.escape(r.get('label') or r['quantity'])}</td><td>{_fmt(r.get('tool_value'))}</td>"
-            f"<td>{'0 (identical maps)' if r['quantity'].endswith('L2') else _fmt(r.get('reference_value'))}</td><td class=l>{html.escape(str(r.get('unit') or '-'))}</td>"
-            f"<td>{'-' if err is None or not math.isfinite(err) else f'{err:+.3f}'}</td>"
+            f"<td>{'-' if r['quantity'].endswith('L2') else _fmt(r.get('reference_value'))}</td><td class=l>{html.escape(str(r.get('unit') or '-'))}</td>"
+            f"<td>{'-' if err is None or not math.isfinite(err) else (f'L2 {abs(err):.3f}' if r['quantity'].endswith('L2') else f'{err:+.3f}')}</td>"
             f"<td>{r['tolerance_pct']:g}</td><td class=st>{html.escape(st)}</td><td>{loc_s}</td>"
             f"<td class=src>{html.escape(r.get('reference_source') or '')}<br>"
             f"{_link(r.get('reference_path'), r.get('reference_file') or '', out)}</td></tr>")
@@ -145,7 +145,7 @@ def write_html(doc: dict, out: Path, refs_dir: Path | None = None) -> Path:
 &middot; references {_link(str(refs_dir) if refs_dir else None, str(refs_dir or ''), out)}
 &middot; {html.escape(str(doc.get('created', ''))[:19])} UTC</div>
 {kpi}
-<p class=note>error % = 100 (tool - reference) / reference; tolerances fixed (Z0/&epsilon;<sub>eff</sub> 3 %, DC R and IR
+<p class=note>error % = 100 (tool - reference) / reference (map rows: "L2 x" = the relative L2 difference of the maps in %); tolerances fixed (Z0/&epsilon;<sub>eff</sub> 3 %, DC R and IR
 drop 3 %, loop L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %; C/L matrix entries 3 % and NEXT/FEXT 10 % are the
 tool's own acceptance levels). A row the tool labels SELF-REF becomes PASS/FAIL here against the external
 reference.</p>

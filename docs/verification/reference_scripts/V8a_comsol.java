@@ -196,16 +196,46 @@ public class V8a_comsol {
         model.component("comp1").selection("sel_outer").set("input", new String[]{"sel_all"});
         model.component("comp1").selection("sel_outer").set("exterior", true);
         model.component("comp1").selection("sel_outer").set("interior", false);
-        model.component("comp1").selection().create("sel_loop", "Box");
-        model.component("comp1").selection("sel_loop").label("loop (edges)");
-        model.component("comp1").selection("sel_loop").set("entitydim", 1);
-        model.component("comp1").selection("sel_loop").set("xmin", -0.01001);
-        model.component("comp1").selection("sel_loop").set("ymin", -0.01001);
-        model.component("comp1").selection("sel_loop").set("zmin", -1e-05);
-        model.component("comp1").selection("sel_loop").set("xmax", 0.01001);
-        model.component("comp1").selection("sel_loop").set("ymax", 0.01001);
-        model.component("comp1").selection("sel_loop").set("zmax", 1e-05);
-        model.component("comp1").selection("sel_loop").set("condition", "inside");
+        model.component("comp1").selection().create("sel_loop_q1", "Box");
+        model.component("comp1").selection("sel_loop_q1").label("loop arc in quadrant 1 (edges)");
+        model.component("comp1").selection("sel_loop_q1").set("entitydim", 1);
+        model.component("comp1").selection("sel_loop_q1").set("xmin", -1e-05);
+        model.component("comp1").selection("sel_loop_q1").set("ymin", -1e-05);
+        model.component("comp1").selection("sel_loop_q1").set("zmin", -1e-05);
+        model.component("comp1").selection("sel_loop_q1").set("xmax", 0.01001);
+        model.component("comp1").selection("sel_loop_q1").set("ymax", 0.01001);
+        model.component("comp1").selection("sel_loop_q1").set("zmax", 1e-05);
+        model.component("comp1").selection("sel_loop_q1").set("condition", "inside");
+        model.component("comp1").selection().create("sel_loop_q2", "Box");
+        model.component("comp1").selection("sel_loop_q2").label("loop arc in quadrant 2 (edges)");
+        model.component("comp1").selection("sel_loop_q2").set("entitydim", 1);
+        model.component("comp1").selection("sel_loop_q2").set("xmin", -0.01001);
+        model.component("comp1").selection("sel_loop_q2").set("ymin", -1e-05);
+        model.component("comp1").selection("sel_loop_q2").set("zmin", -1e-05);
+        model.component("comp1").selection("sel_loop_q2").set("xmax", 1e-05);
+        model.component("comp1").selection("sel_loop_q2").set("ymax", 0.01001);
+        model.component("comp1").selection("sel_loop_q2").set("zmax", 1e-05);
+        model.component("comp1").selection("sel_loop_q2").set("condition", "inside");
+        model.component("comp1").selection().create("sel_loop_q3", "Box");
+        model.component("comp1").selection("sel_loop_q3").label("loop arc in quadrant 3 (edges)");
+        model.component("comp1").selection("sel_loop_q3").set("entitydim", 1);
+        model.component("comp1").selection("sel_loop_q3").set("xmin", -0.01001);
+        model.component("comp1").selection("sel_loop_q3").set("ymin", -0.01001);
+        model.component("comp1").selection("sel_loop_q3").set("zmin", -1e-05);
+        model.component("comp1").selection("sel_loop_q3").set("xmax", 1e-05);
+        model.component("comp1").selection("sel_loop_q3").set("ymax", 1e-05);
+        model.component("comp1").selection("sel_loop_q3").set("zmax", 1e-05);
+        model.component("comp1").selection("sel_loop_q3").set("condition", "inside");
+        model.component("comp1").selection().create("sel_loop_q4", "Box");
+        model.component("comp1").selection("sel_loop_q4").label("loop arc in quadrant 4 (edges)");
+        model.component("comp1").selection("sel_loop_q4").set("entitydim", 1);
+        model.component("comp1").selection("sel_loop_q4").set("xmin", -1e-05);
+        model.component("comp1").selection("sel_loop_q4").set("ymin", -0.01001);
+        model.component("comp1").selection("sel_loop_q4").set("zmin", -1e-05);
+        model.component("comp1").selection("sel_loop_q4").set("xmax", 0.01001);
+        model.component("comp1").selection("sel_loop_q4").set("ymax", 1e-05);
+        model.component("comp1").selection("sel_loop_q4").set("zmax", 1e-05);
+        model.component("comp1").selection("sel_loop_q4").set("condition", "inside");
 
         // ---- materials -----------------------------------------------------------------------
         // background material first: a material lower in the list overrides the ones above it
@@ -218,10 +248,45 @@ public class V8a_comsol {
 
         // ---- physics ---------------------------------------------------------------------------
         model.component("comp1").physics().create("mf", "InductionCurrents", "geom1");
-        // edge current on the filament loop (sign: + counter-clockwise seen from +z, checked after the solve)
+        // edge currents on the filament loop, one per side / quadrant arc: COMSOL runs an edge current along the
+        // edge's own orientation (not the order the loop was drawn), so each edge group gets its own current
+        // Ie_<edge> whose sign is set after a first solve from the integrated tangent (x-xc)*t1y-(y-yc)*t1x
+        // (> 0: the edge runs counter-clockwise seen from +z) -- see solve_and_write
+        model.param().set("Ie_loop_q1", "I_loop", "edge current in use (sign from the edge orientation)");
         model.component("comp1").physics("mf").create("edc1", "EdgeCurrent", 1);
-        model.component("comp1").physics("mf").feature("edc1").selection().named("sel_loop");
-        model.component("comp1").physics("mf").feature("edc1").set("Ie", "I_loop");
+        model.component("comp1").physics("mf").feature("edc1").label("loop_q1 edge current");
+        model.component("comp1").physics("mf").feature("edc1").selection().named("sel_loop_q1");
+        model.component("comp1").physics("mf").feature("edc1").set("Ie", "Ie_loop_q1");
+        model.component("comp1").cpl().create("intop_e1", "Integration");
+        model.component("comp1").cpl("intop_e1").selection().geom("geom1", 1);
+        model.component("comp1").cpl("intop_e1").selection().named("sel_loop_q1");
+        model.param().set("Ie_loop_q2", "I_loop", "edge current in use (sign from the edge orientation)");
+        model.component("comp1").physics("mf").create("edc2", "EdgeCurrent", 1);
+        model.component("comp1").physics("mf").feature("edc2").label("loop_q2 edge current");
+        model.component("comp1").physics("mf").feature("edc2").selection().named("sel_loop_q2");
+        model.component("comp1").physics("mf").feature("edc2").set("Ie", "Ie_loop_q2");
+        model.component("comp1").cpl().create("intop_e2", "Integration");
+        model.component("comp1").cpl("intop_e2").selection().geom("geom1", 1);
+        model.component("comp1").cpl("intop_e2").selection().named("sel_loop_q2");
+        model.param().set("Ie_loop_q3", "I_loop", "edge current in use (sign from the edge orientation)");
+        model.component("comp1").physics("mf").create("edc3", "EdgeCurrent", 1);
+        model.component("comp1").physics("mf").feature("edc3").label("loop_q3 edge current");
+        model.component("comp1").physics("mf").feature("edc3").selection().named("sel_loop_q3");
+        model.component("comp1").physics("mf").feature("edc3").set("Ie", "Ie_loop_q3");
+        model.component("comp1").cpl().create("intop_e3", "Integration");
+        model.component("comp1").cpl("intop_e3").selection().geom("geom1", 1);
+        model.component("comp1").cpl("intop_e3").selection().named("sel_loop_q3");
+        model.param().set("Ie_loop_q4", "I_loop", "edge current in use (sign from the edge orientation)");
+        model.component("comp1").physics("mf").create("edc4", "EdgeCurrent", 1);
+        model.component("comp1").physics("mf").feature("edc4").label("loop_q4 edge current");
+        model.component("comp1").physics("mf").feature("edc4").selection().named("sel_loop_q4");
+        model.component("comp1").physics("mf").feature("edc4").set("Ie", "Ie_loop_q4");
+        model.component("comp1").cpl().create("intop_e4", "Integration");
+        model.component("comp1").cpl("intop_e4").selection().geom("geom1", 1);
+        model.component("comp1").cpl("intop_e4").selection().named("sel_loop_q4");
+        model.component("comp1").selection().create("sel_filament", "Union");
+        model.component("comp1").selection("sel_filament").set("entitydim", 1);
+        model.component("comp1").selection("sel_filament").set("input", new String[]{"sel_loop_q1", "sel_loop_q2", "sel_loop_q3", "sel_loop_q4"});
 
         // ---- mesh (scaled by the parameter mesh_scale) --------------------------------------------
         model.component("comp1").mesh().create("mesh1");
@@ -229,7 +294,7 @@ public class V8a_comsol {
         model.component("comp1").mesh("mesh1").feature("size").set("hauto", 2);
         model.component("comp1").mesh("mesh1").feature("fm1").create("size1", "Size");
         model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").selection().geom("geom1", 1);
-        model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").selection().named("sel_loop");
+        model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").selection().named("sel_filament");
         model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").set("custom", "on");
         model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").set("hmaxactive", true);
         model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").set("hmax", "0.0005*mesh_scale");
@@ -244,11 +309,32 @@ public class V8a_comsol {
 
     /** Solve, evaluate and write refs/<id>.csv (+ maps). */
     public static void solveAndWrite(Model model) throws IOException {
+        // pass 1: solve, then read each edge group's orientation from its integrated tangent and set the sign of
+        // its current so that the whole loop runs counter-clockwise seen from +z (as in the model)
         model.study("std1").run();
-        // orientation check: a counter-clockwise loop (seen from +z) has Hz > 0 at its centre; if the edge
-        // direction COMSOL chose is the opposite, the exported vector map is sign-flipped
+        double tan1 = evalGlobal(model, "gev_tan1", "intop_e1((x-(0.0))*t1y-(y-(0.0))*t1x)", "m^2", "dset1");
+        model.param().set("Ie_loop_q1", tan1 > 0 ? "I_loop" : "-I_loop");
+        System.out.println("Ie_loop_q1: edge oriented " + (tan1 > 0 ? "counter-clockwise" : "clockwise") + ", current sign " + (tan1 > 0 ? "+" : "-"));
+        double tan2 = evalGlobal(model, "gev_tan2", "intop_e2((x-(0.0))*t1y-(y-(0.0))*t1x)", "m^2", "dset1");
+        model.param().set("Ie_loop_q2", tan2 > 0 ? "I_loop" : "-I_loop");
+        System.out.println("Ie_loop_q2: edge oriented " + (tan2 > 0 ? "counter-clockwise" : "clockwise") + ", current sign " + (tan2 > 0 ? "+" : "-"));
+        double tan3 = evalGlobal(model, "gev_tan3", "intop_e3((x-(0.0))*t1y-(y-(0.0))*t1x)", "m^2", "dset1");
+        model.param().set("Ie_loop_q3", tan3 > 0 ? "I_loop" : "-I_loop");
+        System.out.println("Ie_loop_q3: edge oriented " + (tan3 > 0 ? "counter-clockwise" : "clockwise") + ", current sign " + (tan3 > 0 ? "+" : "-"));
+        double tan4 = evalGlobal(model, "gev_tan4", "intop_e4((x-(0.0))*t1y-(y-(0.0))*t1x)", "m^2", "dset1");
+        model.param().set("Ie_loop_q4", tan4 > 0 ? "I_loop" : "-I_loop");
+        System.out.println("Ie_loop_q4: edge oriented " + (tan4 > 0 ? "counter-clockwise" : "clockwise") + ", current sign " + (tan4 > 0 ? "+" : "-"));
+        // pass 2: the solve with consistent edge currents
+        model.study("std1").run();
+        // check: Hz at the loop centre against the closed-form Biot-Savart value of the model (computed by
+        // pcb-em-sim at export); more than 1 % off means the edge currents, the air sphere or the mesh are wrong
         double hz_centre = evalPoint(model, "cpt_sign", 0.0, 0.0, 0.005, "mf.Hz", "A/m", "dset1");
-        double sign = hz_centre >= 0 ? 1.0 : -1.0;
+        double hz_bs = 35.77708763999664;
+        double hzDev = Math.abs(hz_centre - hz_bs) / Math.abs(hz_bs);
+        System.out.println("H check: Hz at (" + 0.0 + ", " + 0.0 + ", " + 0.005 + ") = " + hz_centre + " A/m, Biot-Savart " + hz_bs + " A/m (" + (100 * hzDev) + " %)");
+        if (hzDev > 0.01) System.out.println("WARNING: more than 1 % from Biot-Savart: check the edge-current signs printed above, the air sphere and the mesh before trusting these numbers");
+        // with consistent edge currents the sign is +1; kept as a guard for the exported vector map
+        double sign = hz_centre * hz_bs >= 0 ? 1.0 : -1.0;
         double p1 = evalPoint(model, "cpt1", 0.0, 0.0, 0.005, "mf.normH", "A/m", "dset1");
         add("H", "A/m", p1, 0.0, 0.0, 0.005);
         String version = model.getComsolVersion();

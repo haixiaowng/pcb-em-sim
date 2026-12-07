@@ -219,6 +219,22 @@ j.component('comp1').selection('sel_loop').set('entitydim', 1)
 j.component('comp1').material().create('mat_copper', 'Common')
 j.component('comp1').material('mat_copper').selection().named('sel_loop')
 """,
+    "edge_currents_cancel": """
+j.component('comp1').geom().create('geom1', 3)
+c = j.component('comp1')
+for tag, (x0, y0, x1, y1) in {'sel_bottom': (-0.01, -0.005, 0.01, -0.005), 'sel_top': (0.01, 0.005, -0.01, 0.005)}.items():
+    c.selection().create(tag, 'Box')
+    c.selection(tag).set('entitydim', 1)
+    for k, v in zip(('xmin', 'ymin', 'xmax', 'ymax'), (min(x0, x1) - 1e-6, y0 - 1e-6, max(x0, x1) + 1e-6, y0 + 1e-6)):
+        c.selection(tag).set(k, v)
+c.selection().create('sel_filament', 'Union')
+c.selection('sel_filament').set('input', ['sel_bottom', 'sel_top'])
+c.physics('mf').create('edc1', 'EdgeCurrent', 1)
+c.physics('mf').feature('edc1').selection().named('sel_filament')
+c.physics('mf').feature('edc1').set('Ie', 'I_side1')
+j.result().numerical('pev').set('expr', ['mf.Hz'])
+j.result().numerical('pev').getReal()
+""",
 }
 
 
@@ -335,3 +351,27 @@ def test_run_all_maxwell_runner(exported, tmp_path):
     assert (refs / "V2.csv").exists() and (refs / "V6c.csv").exists(), r.stdout + r.stderr
     assert r.stdout.count(" ok (") == 2 and (refs / "verify.html").exists()
     assert "V6c" in (refs / "verify.txt").read_text()
+
+
+@pytest.mark.parametrize("bid", ["V8a", "V8b"])
+def test_v8_edge_current_signs_and_biot_savart_check(exported, tmp_path, bid):
+    """One edge current per side / arc, signs from the integrated tangent (the fake orients edges from the lower to
+    the higher vertex, so some sides come out reversed), then Hz at the centre vs the exported Biot-Savart value."""
+    out, _ = exported
+    work = tmp_path / "w"
+    shutil.copytree(out, work)
+    env = dict(os.environ, PYTHONPATH=str(FIX / "fake_solvers"))
+    r = subprocess.run([sys.executable, str(work / f"{bid}_mph.py")], cwd=str(work), env=env, capture_output=True,
+                       text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]
+    lines = [ln for ln in r.stdout.splitlines() if ln.startswith("Ie_")]
+    assert len(lines) == 4
+    assert any("clockwise -> current sign -" in ln and "counter" not in ln for ln in lines)   # a reversed edge fixed
+    assert all(("counter-clockwise" in ln) == ln.endswith("+") for ln in lines)
+    assert "H check: Hz at" in r.stdout and "WARNING" in r.stdout        # the fake's 1 A/m is far from Biot-Savart
+    txt = (work / f"{bid}_mph.py").read_text()
+    exact = {"V8a": 35.7771, "V8b": 36.3859}[bid]
+    hz = float(re.search(r"hz_bs = ([0-9.eE+-]+)", txt).group(1))
+    assert hz == pytest.approx(exact, rel=1e-4)
+    j = (work / f"{bid}_comsol.java").read_text()
+    assert j.count('"EdgeCurrent", 1)') == 4 and "hzDev > 0.01" in j

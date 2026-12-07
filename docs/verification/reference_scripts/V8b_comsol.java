@@ -267,13 +267,45 @@ public class V8b_comsol {
 
         // ---- physics ---------------------------------------------------------------------------
         model.component("comp1").physics().create("mf", "InductionCurrents", "geom1");
-        // edge current on the filament loop (sign: + counter-clockwise seen from +z, checked after the solve)
+        // edge currents on the filament loop, one per side / quadrant arc: COMSOL runs an edge current along the
+        // edge's own orientation (not the order the loop was drawn), so each edge group gets its own current
+        // Ie_<edge> whose sign is set after a first solve from the integrated tangent (x-xc)*t1y-(y-yc)*t1x
+        // (> 0: the edge runs counter-clockwise seen from +z) -- see solve_and_write
+        model.param().set("Ie_side1", "I_side1", "edge current in use (sign from the edge orientation)");
+        model.component("comp1").physics("mf").create("edc1", "EdgeCurrent", 1);
+        model.component("comp1").physics("mf").feature("edc1").label("side1 edge current");
+        model.component("comp1").physics("mf").feature("edc1").selection().named("sel_side1");
+        model.component("comp1").physics("mf").feature("edc1").set("Ie", "Ie_side1");
+        model.component("comp1").cpl().create("intop_e1", "Integration");
+        model.component("comp1").cpl("intop_e1").selection().geom("geom1", 1);
+        model.component("comp1").cpl("intop_e1").selection().named("sel_side1");
+        model.param().set("Ie_side2", "I_side1", "edge current in use (sign from the edge orientation)");
+        model.component("comp1").physics("mf").create("edc2", "EdgeCurrent", 1);
+        model.component("comp1").physics("mf").feature("edc2").label("side2 edge current");
+        model.component("comp1").physics("mf").feature("edc2").selection().named("sel_side2");
+        model.component("comp1").physics("mf").feature("edc2").set("Ie", "Ie_side2");
+        model.component("comp1").cpl().create("intop_e2", "Integration");
+        model.component("comp1").cpl("intop_e2").selection().geom("geom1", 1);
+        model.component("comp1").cpl("intop_e2").selection().named("sel_side2");
+        model.param().set("Ie_side3", "I_side1", "edge current in use (sign from the edge orientation)");
+        model.component("comp1").physics("mf").create("edc3", "EdgeCurrent", 1);
+        model.component("comp1").physics("mf").feature("edc3").label("side3 edge current");
+        model.component("comp1").physics("mf").feature("edc3").selection().named("sel_side3");
+        model.component("comp1").physics("mf").feature("edc3").set("Ie", "Ie_side3");
+        model.component("comp1").cpl().create("intop_e3", "Integration");
+        model.component("comp1").cpl("intop_e3").selection().geom("geom1", 1);
+        model.component("comp1").cpl("intop_e3").selection().named("sel_side3");
+        model.param().set("Ie_side4", "I_side1", "edge current in use (sign from the edge orientation)");
+        model.component("comp1").physics("mf").create("edc4", "EdgeCurrent", 1);
+        model.component("comp1").physics("mf").feature("edc4").label("side4 edge current");
+        model.component("comp1").physics("mf").feature("edc4").selection().named("sel_side4");
+        model.component("comp1").physics("mf").feature("edc4").set("Ie", "Ie_side4");
+        model.component("comp1").cpl().create("intop_e4", "Integration");
+        model.component("comp1").cpl("intop_e4").selection().geom("geom1", 1);
+        model.component("comp1").cpl("intop_e4").selection().named("sel_side4");
         model.component("comp1").selection().create("sel_filament", "Union");
         model.component("comp1").selection("sel_filament").set("entitydim", 1);
         model.component("comp1").selection("sel_filament").set("input", new String[]{"sel_side1", "sel_side2", "sel_side3", "sel_side4"});
-        model.component("comp1").physics("mf").create("edc1", "EdgeCurrent", 1);
-        model.component("comp1").physics("mf").feature("edc1").selection().named("sel_filament");
-        model.component("comp1").physics("mf").feature("edc1").set("Ie", "I_side1");
 
         // ---- mesh (scaled by the parameter mesh_scale) --------------------------------------------
         model.component("comp1").mesh().create("mesh1");
@@ -296,11 +328,32 @@ public class V8b_comsol {
 
     /** Solve, evaluate and write refs/<id>.csv (+ maps). */
     public static void solveAndWrite(Model model) throws IOException {
+        // pass 1: solve, then read each edge group's orientation from its integrated tangent and set the sign of
+        // its current so that the whole loop runs counter-clockwise seen from +z (as in the model)
         model.study("std1").run();
-        // orientation check: a counter-clockwise loop (seen from +z) has Hz > 0 at its centre; if the edge
-        // direction COMSOL chose is the opposite, the exported vector map is sign-flipped
+        double tan1 = evalGlobal(model, "gev_tan1", "intop_e1((x-(0.0))*t1y-(y-(0.0))*t1x)", "m^2", "dset1");
+        model.param().set("Ie_side1", tan1 > 0 ? "I_side1" : "-I_side1");
+        System.out.println("Ie_side1: edge oriented " + (tan1 > 0 ? "counter-clockwise" : "clockwise") + ", current sign " + (tan1 > 0 ? "+" : "-"));
+        double tan2 = evalGlobal(model, "gev_tan2", "intop_e2((x-(0.0))*t1y-(y-(0.0))*t1x)", "m^2", "dset1");
+        model.param().set("Ie_side2", tan2 > 0 ? "I_side1" : "-I_side1");
+        System.out.println("Ie_side2: edge oriented " + (tan2 > 0 ? "counter-clockwise" : "clockwise") + ", current sign " + (tan2 > 0 ? "+" : "-"));
+        double tan3 = evalGlobal(model, "gev_tan3", "intop_e3((x-(0.0))*t1y-(y-(0.0))*t1x)", "m^2", "dset1");
+        model.param().set("Ie_side3", tan3 > 0 ? "I_side1" : "-I_side1");
+        System.out.println("Ie_side3: edge oriented " + (tan3 > 0 ? "counter-clockwise" : "clockwise") + ", current sign " + (tan3 > 0 ? "+" : "-"));
+        double tan4 = evalGlobal(model, "gev_tan4", "intop_e4((x-(0.0))*t1y-(y-(0.0))*t1x)", "m^2", "dset1");
+        model.param().set("Ie_side4", tan4 > 0 ? "I_side1" : "-I_side1");
+        System.out.println("Ie_side4: edge oriented " + (tan4 > 0 ? "counter-clockwise" : "clockwise") + ", current sign " + (tan4 > 0 ? "+" : "-"));
+        // pass 2: the solve with consistent edge currents
+        model.study("std1").run();
+        // check: Hz at the loop centre against the closed-form Biot-Savart value of the model (computed by
+        // pcb-em-sim at export); more than 1 % off means the edge currents, the air sphere or the mesh are wrong
         double hz_centre = evalPoint(model, "cpt_sign", 0.0, 0.0, 0.005, "mf.Hz", "A/m", "dset1");
-        double sign = hz_centre >= 0 ? 1.0 : -1.0;
+        double hz_bs = 36.38585072423822;
+        double hzDev = Math.abs(hz_centre - hz_bs) / Math.abs(hz_bs);
+        System.out.println("H check: Hz at (" + 0.0 + ", " + 0.0 + ", " + 0.005 + ") = " + hz_centre + " A/m, Biot-Savart " + hz_bs + " A/m (" + (100 * hzDev) + " %)");
+        if (hzDev > 0.01) System.out.println("WARNING: more than 1 % from Biot-Savart: check the edge-current signs printed above, the air sphere and the mesh before trusting these numbers");
+        // with consistent edge currents the sign is +1; kept as a guard for the exported vector map
+        double sign = hz_centre * hz_bs >= 0 ? 1.0 : -1.0;
         double p1 = evalPoint(model, "cpt1", 0.0, 0.0, 0.005, "mf.normH", "A/m", "dset1");
         add("H_center", "A/m", p1, 0.0, 0.0, 0.005);
         // H_map: 41 x 41 grid at z = 0.005 m; verify excludes points within 0.0002 m of conductors

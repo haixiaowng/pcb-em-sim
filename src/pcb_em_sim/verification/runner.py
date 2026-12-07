@@ -137,8 +137,10 @@ def print_table(doc: dict, out: TextIO = sys.stdout) -> None:
     """The pass/fail table. SELF-REF rows show 'SELF-REF ok' / 'SELF-REF NOT CONVERGED', never PASS."""
     hdr = (f"{'benchmark':<9} {'quantity':<10} {'tool value':>13} {'reference':>13} {'unit':<6} {'error %':>9} "
            f"{'tol %':>6}  {'status':<28} {'loc. err mm':>11}  reference source")
-    print(f"pcb-em-sim {doc['tool_version']} benchmarks, profile {doc['profile']}, "
-          f"{doc['machine'].get('cpu')} ({doc['machine'].get('cores')} cores), {doc['wall_time_s']:.1f} s", file=out)
+    m = doc["machine"]
+    print(f"pcb-em-sim {doc['tool_version']} benchmarks, profile {doc['profile']}, {str(doc.get('created', ''))[:19]} "
+          f"UTC; machine: {m.get('cpu')} ({m.get('cores')} cores, {m.get('ram_gb', 0):g} GB, {m.get('os')}, Python "
+          f"{m.get('python')}), {doc.get('workers')} workers; wall time {doc['wall_time_s']:.1f} s", file=out)
     print(hdr, file=out)
     print("-" * len(hdr), file=out)
     for r in doc["rows"]:
@@ -150,13 +152,15 @@ def print_table(doc: dict, out: TextIO = sys.stdout) -> None:
         else:
             st = r["status"]
             src = r.get("reference_source") or ""
-        err = "-" if r.get("error_pct") is None else f"{r['error_pct']:+.3f}"
+        is_l2 = r["quantity"].endswith("L2")       # map rows: the value IS the relative L2 difference
+        err = "-" if r.get("error_pct") is None else (f"L2 {abs(r['error_pct']):.3f}" if is_l2
+                                                      else f"{r['error_pct']:+.3f}")
         tol = "-" if r.get("tolerance_pct") is None else f"{r['tolerance_pct']:g}"
         if r.get("tolerance_source") == "tool":
             tol += "*"           # the tool's own self-ref acceptance level (not from the brief)
         loc = "-" if r.get("peak_location_error_mm") is None else f"{r['peak_location_error_mm']:.4f}"
         print(f"{r['benchmark']:<9} {r['quantity']:<10} {_fmt(r.get('tool_value'), r.get('unit')):>13} "
-              f"{_fmt(r.get('reference_value'), r.get('unit')):>13} {str(r.get('unit') or '-'):<6} {err:>9} "
+              f"{'-' if is_l2 else _fmt(r.get('reference_value'), r.get('unit')):>13} {str(r.get('unit') or '-'):<6} {err:>9} "
               f"{tol:>6}  {st:<28} {loc:>11}  {src[:70]}", file=out)
     s = doc["summary"]
     print("-" * len(hdr), file=out)
@@ -166,6 +170,9 @@ def print_table(doc: dict, out: TextIO = sys.stdout) -> None:
     if s.get("not_run"):
         print(f"{s['not_run']} optional row(s) NOT RUN (tier 2 needs DOLFINx: create the conda environment from "
               "environment.yml, see README)", file=out)
+    if any(r["quantity"].endswith("L2") for r in doc["rows"]):
+        print("map rows (..._L2): the value is the relative L2 difference of the map itself; the error column shows "
+              "it in % ('L2 x'), against the 10 % tolerance", file=out)
     if any(r.get("tolerance_source") == "tool" for r in doc["rows"]):
         print("* tool's own self-ref acceptance level (C/L matrix entries 3 %, NEXT/FEXT 10 %); the brief fixes "
               "none for these quantities", file=out)
