@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pcb-em-sim</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 12h5l2-4 2 8 2-4h1" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>pcb-em-sim</span><span class="ver" id="version"></span></div>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-tab="upload" data-testid="tab-upload" class="active">Upload &amp; run</button>
+    <button role="tab" data-tab="board" data-testid="tab-board">Board</button>
+    <button role="tab" data-tab="results" data-testid="tab-results">Results</button>
+    <button role="tab" data-tab="runs" data-testid="runs-tab">Runs</button>
+    <button role="tab" data-tab="verification" data-testid="tab-verification">Verification</button>
+  </nav>
+  <div id="runbar">
+    <span id="run-label" class="muted">no run open</span>
+    <a class="btn small" id="open-report" target="_blank" hidden>Open report</a>
+    <a class="btn small" data-testid="download-report" id="download-report" hidden download>Report ↓</a>
+    <a class="btn small" data-testid="download-run-zip" id="download-run-zip" hidden download>Run folder .zip ↓</a>
+    <button class="btn small ghost" id="help-btn" title="Keyboard shortcuts (?)">?</button>
+  </div>
+</header>
+
+<main>
+<!-- ================================================================ upload & run -->
+<section id="view-upload" class="view active">
+  <div class="cols2">
+    <div class="col">
+      <div class="card">
+        <h2>1 · Upload</h2>
+        <label id="dropzone" class="dropzone" for="upload-input">
+          <input type="file" id="upload-input" data-testid="upload-input" multiple accept=".kicad_pcb,.zip,.gbrjob,.yaml,.yml,.pdf">
+          <div class="dz-main">Drop a <b>.kicad_pcb</b> or a <b>Gerber + Excellon .zip</b> (optional <b>.gbrjob</b>), an optional <b>stackup.yaml</b> and the <b>datasheet PDFs</b> here</div>
+          <div class="dz-sub">or click to choose files · board ≤ 200 MB, zip ≤ 500 MB, PDF ≤ 100 MB · PDFs dropped later are added to the current board</div>
+        </label>
+        <div id="upload-busy" class="busy" hidden><span class="spinner"></span><span id="upload-busy-text">Importing…</span></div>
+        <div id="error-message" data-testid="error-message" class="error" hidden></div>
+      </div>
+      <div class="card" id="summary-card" hidden>
+        <h2>Import summary</h2>
+        <div id="import-summary" data-testid="import-summary"></div>
+      </div>
+      <div class="card" id="stackup-card" hidden>
+        <h2>Stackup <span class="muted small">top → bottom · edit a value and save to write stackup.yaml for the run · <span class="flag-default">highlighted</span> = default / not read from the input</span></h2>
+        <div class="table-wrap"><table id="stackup-table" data-testid="stackup-table" class="grid"></table></div>
+        <div class="row-actions"><button class="btn" id="stackup-save" disabled>Save stackup.yaml &amp; re-import</button><button class="btn ghost" id="stackup-reset">Reset edits</button><span id="stackup-msg" class="muted small"></span></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" id="datasheet-card" hidden>
+        <h2>Datasheet values <span class="muted small">confirm or override → datasheet_overrides.yaml · links open the PDF at the page</span></h2>
+        <div class="table-wrap tall"><table id="datasheet-table" data-testid="datasheet-table" class="grid"></table></div>
+        <div id="ds-defaults"></div>
+        <div class="row-actions"><button class="btn" id="overrides-save" disabled>Save overrides</button><span id="overrides-msg" class="muted small"></span></div>
+      </div>
+      <div class="card" id="config-card">
+        <h2>2 · Configure &amp; run</h2>
+        <div class="config-grid">
+          <div>
+            <div class="label">Analyses</div>
+            <div id="analyses" class="checks"></div>
+          </div>
+          <div>
+            <div class="label">Profile</div>
+            <select id="profile-select" data-testid="profile-select">
+              <option value="smoke">smoke — coarse meshes, about a minute</option>
+              <option value="full">full — first pass, a few minutes</option>
+            </select>
+          </div>
+        </div>
+        <details id="thresholds-box"><summary>Thresholds <span class="muted small" id="thr-count"></span></summary>
+          <div class="table-wrap"><table id="thresholds-table" class="grid"></table></div>
+          <div class="row-actions"><button class="btn" id="thresholds-save" disabled>Save thresholds.yaml</button><span id="thr-msg" class="muted small"></span></div>
+        </details>
+        <div class="row-actions">
+          <button class="btn primary" id="start-run" data-testid="start-run" disabled>Start analysis</button>
+          <button class="btn danger" id="cancel-run" data-testid="cancel-run" disabled>Cancel</button>
+          <span id="run-msg" class="muted small"></span>
+        </div>
+      </div>
+      <div class="card" id="progress-card" hidden>
+        <h2>Run <span id="progress-run-id" class="mono small"></span></h2>
+        <div class="status-line"><span id="run-status" data-testid="run-status" class="status">idle</span><span id="run-elapsed" class="muted mono"></span><button class="btn small" id="open-run-btn" hidden>Open results →</button></div>
+        <div id="step-progress-list" class="steps"></div>
+        <div class="label">Log</div>
+        <pre id="run-log" class="log"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ board -->
+<section id="view-board" class="view">
+  <aside id="left-panel" class="side">
+    <div class="side-sec" id="layers-sec">
+      <div class="sec-title">Layers <span class="kbd">l</span></div>
+      <div id="layer-list"></div>
+      <div id="extra-layers"></div>
+    </div>
+    <div class="side-sec">
+      <div class="sec-title">Field map</div>
+      <select id="field-select" data-testid="field-select"><option value="">— none —</option></select>
+      <div class="map-ctl">
+        <label>Scale <select id="map-scale"><option value="linear">linear</option><option value="log">log</option></select></label>
+        <label>Colours <select id="map-cmap"><option>viridis</option><option>cividis</option><option>inferno</option><option>magma</option></select></label>
+      </div>
+      <label class="slider">Opacity <input type="range" id="map-opacity" min="0" max="100" value="85"></label>
+      <div id="colorbar" data-testid="colorbar" class="colorbar" hidden></div>
+      <div id="map-desc" class="muted small"></div>
+    </div>
+    <div class="side-sec">
+      <div class="sec-title">Net search <span class="kbd">/</span></div>
+      <input type="search" id="net-search" placeholder="net name, e.g. GND" autocomplete="off" spellcheck="false">
+      <div id="net-results" class="net-results"></div>
+      <div id="net-selected" class="chips"></div>
+    </div>
+  </aside>
+  <div id="board-wrap">
+    <div id="board-view" data-testid="board-view" data-center-x-mm="0" data-center-y-mm="0" data-zoom="1" data-visible-layers="">
+      <canvas id="gl"></canvas>
+      <canvas id="overlay"></canvas>
+      <div id="board-empty" class="empty">Open a run (Runs tab) or upload a board to see it here.</div>
+      <div id="board-loading" class="busy floating" hidden><span class="spinner"></span>Loading board…</div>
+    </div>
+    <div id="board-toolbar">
+      <button class="btn small" id="fit-btn" title="Fit board (f)">Fit</button>
+      <button class="btn small" id="rect-btn" title="Draw a region for tier-2 refine / reference export (r)">Region ▭</button>
+      <span id="region-actions" hidden><button class="btn small primary" id="region-refine">Refine region (tier 2)</button><button class="btn small" id="region-export">Export reference scripts</button><button class="btn small ghost" id="region-clear">×</button></span>
+      <span class="spacer"></span>
+      <span id="hover-readout" class="mono small"></span>
+      <span id="cursor-coords" class="mono small">x — y — mm</span>
+      <span id="zoom-label" class="mono small muted"></span>
+    </div>
+    <div id="xs-panel" class="xs-panel" hidden>
+      <div class="xs-head"><span id="xs-title">Cross-section</span><select id="xs-quantity"><option value="E">|E|</option><option value="V">potential</option></select><button class="btn small ghost" id="xs-close">×</button></div>
+      <canvas id="xs-canvas" width="560" height="300"></canvas>
+      <div id="xs-readout" class="mono small muted"></div>
+    </div>
+  </div>
+  <aside id="right-panel" class="side">
+    <div class="side-sec grow" id="findings-sec">
+      <div class="sec-title">Findings <span id="findings-count" class="muted"></span></div>
+      <div class="filters">
+        <select id="f-sev"><option value="">all severities</option><option>high</option><option>medium</option><option>low</option><option>info</option></select>
+        <select id="f-phys"><option value="">all physics</option></select>
+        <input type="search" id="f-net" placeholder="net filter" spellcheck="false">
+      </div>
+      <div id="findings-list" class="findings"></div>
+    </div>
+    <div class="side-sec prov-sec">
+      <div id="provenance" data-testid="provenance" class="provenance"><div class="muted">Click a finding (or a table row) to see its number, provenance, suggestion and tier-2 refinement.</div></div>
+    </div>
+  </aside>
+</section>
+
+<!-- ================================================================ results -->
+<section id="view-results" class="view">
+  <div class="results-wrap" id="results-wrap"><div class="muted pad">Open a finished run to see its tables.</div></div>
+</section>
+
+<!-- ================================================================ runs -->
+<section id="view-runs" class="view">
+  <div class="card wide">
+    <h2>Runs <span class="muted small" id="runs-dir"></span><button class="btn small ghost" id="runs-refresh">Refresh</button></h2>
+    <div class="table-wrap"><table id="runs-table" class="grid runs"></table></div>
+  </div>
+</section>
+
+<!-- ================================================================ verification -->
+<section id="view-verification" class="view">
+  <div class="cols2 ver">
+    <div class="col wide">
+      <div class="card">
+        <h2>Benchmarks V1–V8 <span class="muted small" id="ver-source"></span></h2>
+        <div id="ver-meta" class="muted small"></div>
+        <div class="row-actions">
+          <button class="btn" data-testid="run-benchmarks" id="run-benchmarks">Run benchmarks</button>
+          <select id="bench-profile"><option value="quick">quick (≤ 6 min)</option><option value="full">full (about 10 min)</option></select>
+          <button class="btn danger small" id="bench-cancel" hidden>Cancel</button>
+          <span id="bench-msg" class="muted small"></span>
+        </div>
+        <pre id="bench-log" class="log short" hidden></pre>
+        <div class="table-wrap"><table id="verification-table" data-testid="verification-table" class="grid ver-table"></table></div>
+      </div>
+    </div>
+    <div class="col narrow">
+      <div class="card">
+        <h2>Verify against COMSOL / Maxwell</h2>
+        <p class="muted small">Upload reference files written by the export scripts (<span class="mono">&lt;id&gt;.csv</span>, <span class="mono">&lt;id&gt;_&lt;field&gt;.csv</span>) or COMSOL plain-text exports (<span class="mono">.txt</span>). They are compared with the benchmark results shown on the left.</p>
+        <label class="dropzone small" for="refs-input"><input type="file" id="refs-input" multiple accept=".csv,.txt"><div class="dz-main">Drop reference files or click</div></label>
+        <div id="verify-busy" class="busy" hidden><span class="spinner"></span>Running verify…</div>
+        <div id="verify-error" class="error" hidden></div>
+        <div id="verify-out"></div>
+      </div>
+      <div class="card">
+        <h2>Export reference scripts</h2>
+        <p class="muted small">MPh (COMSOL Python), COMSOL Java for <span class="mono">comsolbatch</span> and PyAEDT (Maxwell) scripts plus the model JSON, as a zip. For a board region: draw a rectangle on the Board tab and press “Export reference scripts”.</p>
+        <div class="row-actions"><select id="export-bench"></select><button class="btn" id="export-btn">Download scripts</button><span id="export-msg" class="muted small"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="help" class="modal" hidden>
+  <div class="modal-box">
+    <h2>Keyboard shortcuts</h2>
+    <table class="grid">
+      <tr><td><span class="kbd">f</span></td><td>fit the board</td></tr>
+      <tr><td><span class="kbd">l</span></td><td>show / hide the layer panel</td></tr>
+      <tr><td><span class="kbd">/</span></td><td>net search</td></tr>
+      <tr><td><span class="kbd">1</span>–<span class="kbd">9</span></td><td>toggle copper layer n</td></tr>
+      <tr><td><span class="kbd">r</span></td><td>draw a region (tier-2 refine / reference export)</td></tr>
+      <tr><td><span class="kbd">n</span> / <span class="kbd">p</span></td><td>next / previous finding</td></tr>
+      <tr><td><span class="kbd">m</span></td><td>cycle the field maps of the current layer</td></tr>
+      <tr><td><span class="kbd">Esc</span></td><td>clear selection / close</td></tr>
+      <tr><td>wheel · drag</td><td>zoom to cursor · pan</td></tr>
+    </table>
+    <div class="row-actions"><button class="btn" id="help-close">Close</button></div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

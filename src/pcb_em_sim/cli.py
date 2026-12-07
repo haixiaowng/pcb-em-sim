@@ -298,6 +298,18 @@ def print_run_summary(run: Path, out=None) -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# ui
+# ---------------------------------------------------------------------------------------------
+def cmd_ui(a: argparse.Namespace) -> int:
+    from .ui.server import serve
+
+    try:
+        return serve(port=a.port, runs=a.runs, open_browser=not a.no_browser, host=a.host)
+    except KeyboardInterrupt:
+        return EXIT_OK
+
+
+# ---------------------------------------------------------------------------------------------
 # commands filled by later jobs
 # ---------------------------------------------------------------------------------------------
 def _not_implemented(name: str) -> Callable[[argparse.Namespace], int]:
@@ -426,11 +438,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", type=Path, required=True, help="output folder")
     s.set_defaults(func=cmd_export_reference)
 
-    s = sub.add_parser("ui", help="start the local web UI on 127.0.0.1")
-    s.add_argument("--port", type=int, default=0)
-    s.add_argument("--runs", type=Path)
-    s.add_argument("--no-browser", action="store_true")
-    s.set_defaults(func=_not_implemented("ui"))
+    s = sub.add_parser("ui", help="start the local web UI on 127.0.0.1",
+                       description="Serve the local web UI (upload, configure, run with live progress, board and "
+                                   "field-map viewer, findings, refine, verification, downloads) on 127.0.0.1 only. "
+                                   "Runs are ordinary run folders under --runs, shared with the CLI.")
+    s.add_argument("--port", type=int, default=0, help="TCP port (default: a free port)")
+    s.add_argument("--runs", type=Path, default=Path("runs"), help="runs folder (default ./runs)")
+    s.add_argument("--host", default="127.0.0.1", help="loopback address only (127.0.0.1 / localhost); "
+                                                       "anything else is refused")
+    s.add_argument("--no-browser", action="store_true", help="do not open a browser window")
+    s.set_defaults(func=cmd_ui)
 
     s = sub.add_parser("doctor", help="show dependency versions and which tiers can run here")
     s.add_argument("--json", action="store_true")
