@@ -155,9 +155,12 @@ def cmd_datasheets(a: argparse.Namespace) -> int:
                              progress=progress)
     out_dir = a.out if a.out is not None else (None if a.json else Path("."))
     written = write_outputs(doc, out_dir, a.json)
+    if a.html:
+        from .datasheets.review import write_review_html
+        written["html"] = str(write_review_html(doc, a.html))
     if not a.quiet:
         print_datasheet_summary(doc)
-        for k in ("values", "overrides", "json"):
+        for k in ("values", "overrides", "json", "html"):
             if k in written:
                 print(f"Written: {written[k]}")
         if written.get("needs_review"):
@@ -233,6 +236,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--json", type=Path, help="also write the values JSON here")
     s.add_argument("--threshold", type=float, default=0.8, help="confidence below which values need review (0.8)")
     s.add_argument("--no-llm", action="store_true", help="never call the Anthropic API, even if ANTHROPIC_API_KEY is set")
+    s.add_argument("--html", type=Path, help="also write a review page: every value next to a crop of its PDF page")
     s.add_argument("--quiet", "-q", action="store_true")
     s.set_defaults(func=cmd_datasheets)
 

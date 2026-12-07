@@ -170,6 +170,36 @@ overrides:
 ```
 An overridden value keeps its original provenance (`file`, `page`, `text`) and records `original_value`.
 
+**J3 additions** (fields added, nothing renamed; extra options `--threshold 0.8`, `--no-llm`, `--html FILE`, `-q`):
+
+- Every candidate the patterns find is kept, with one *selected* value per (file, part, parameter).
+  `values[].role`: `selected` | `supporting` (agrees with the selected value) | `conflicting` (an equally or less
+  reliable source with another value) | `other_variant` (a variant that is not the selected part, e.g. LMR16006Y's
+  2.1 MHz when the board has LMR16006X). Only `selected` values carry `accepted`/`needs_review`/`confirmed`/`overridden`;
+  all others have **`status: "alternative"`**. Consumers (analyse, UI) use `role == "selected"`.
+- `values[]` also has `variant` (part names written with the value, or null), `column` (`min|typ|nom|max|value`
+  for table values), `section` (kind of the enclosing section), `value_bbox` (box of the number alone), `notes`
+  (why the confidence was adjusted), and after overrides `override_note`, `override_source`. `method: "user"`
+  marks a value that exists only in the overrides file (`page`/`bbox` null).
+- `files[]` adds `generic_part`, `part_source` (`board|file name|title`), `family`, `variants`, `board_refs`
+  [{ref, value}], `title`, `extraction_s`, `path`.
+- `sections[]` adds `part`, `end_page`, `excerpt` (first ~800 characters of the section text); kinds:
+  `layout_guidelines, layout_example, pin_functions, electrical_characteristics, switching_characteristics,
+  timing_requirements, recommended_operating_conditions, absolute_maximum_ratings, esd_ratings, thermal_information,
+  typical_characteristics, power_supply_recommendations, application_information, revision_history,
+  device_comparison, mechanical, ordering`.
+- `pins[]` adds `type` (I/O/G/P as printed), `numbers` ({package column: pin number}) and `bbox`.
+- Top level adds `tool`, `created`, `threshold`, `board` ({path, matched: [{ref, value, file, part}]} or null),
+  `assumptions` (category `datasheet`, same shape as results.json assumptions plus `ref`, `part`, `parameter`:
+  board ICs without a datasheet - switching candidates get explicit defaults for f_sw, t_rise, t_fall, i_out_max -
+  and selected values that need review), `parts_without_datasheet` [{ref, value, part, switching_candidate,
+  evidence}], `overrides` ({file, applied: [log lines]}), `llm` ({enabled, model, files: [{file, model, proposals,
+  accepted, dropped: [{parameter, value, unit, reason, cited_text}], error}], note}) and `summary`.
+- Confidence: table 0.90, labelled line 0.80, free text 0.65, llm_cited 0.60; symbol-only label -0.05, unit from a
+  neighbouring row -0.10, fallback column -0.05; +0.05 per further page with the same value (max +0.10); -0.15 when an
+  equally reliable source gives a value more than 10 % away with at least 40 % of the support. `llm_cited` values are
+  always `needs_review`.
+
 ## 5. `pcb-em-sim benchmarks [--quick] [--only V1,V5,...] [--json OUT] [--maps-dir DIR]`
 
 Prints the pass/fail table and writes JSON (`schema: "pcbem.benchmarks/1"`):
