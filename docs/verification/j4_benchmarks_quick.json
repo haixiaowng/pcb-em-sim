@@ -1,7 +1,7 @@
 {
  "schema": "pcbem.benchmarks/1",
  "profile": "quick",
- "created": "2026-12-07T01:04:29.291736+00:00",
+ "created": "2026-12-07T01:42:54.283897+00:00",
  "tool_version": "0.2.0",
  "machine": {
   "cpu": "Apple M3",
@@ -10,7 +10,7 @@
   "os": "Darwin 25.6.0 (arm64)",
   "python": "3.12.16"
  },
- "wall_time_s": 27.521922124986304,
+ "wall_time_s": 52.62571916700108,
  "workers": 4,
  "cases": [
   {
@@ -18,7 +18,7 @@
    "group": "V1",
    "title": "Microstrip Z0 / eps_eff, t = 0 (Hammerstad-Jensen)",
    "kind": "exact",
-   "runtime_s": 8.138400249998085,
+   "runtime_s": 15.055201375012984,
    "error": null
   },
   {
@@ -26,7 +26,7 @@
    "group": "V1",
    "title": "Microstrip Z0 / eps_eff, t = 35 um (converged FEM)",
    "kind": "self-ref",
-   "runtime_s": 8.68841133301612,
+   "runtime_s": 16.53657829100848,
    "error": null
   },
   {
@@ -34,7 +34,7 @@
    "group": "V2",
    "title": "Stripline Z0 (Cohn exact)",
    "kind": "exact",
-   "runtime_s": 10.153356374998111,
+   "runtime_s": 18.40590358400368,
    "error": null
   },
   {
@@ -42,7 +42,7 @@
    "group": "V3",
    "title": "Coupled microstrip C/L matrices, Z0 even/odd, NEXT/FEXT",
    "kind": "self-ref",
-   "runtime_s": 24.208621041994775,
+   "runtime_s": 43.00157437499729,
    "error": null
   },
   {
@@ -50,7 +50,7 @@
    "group": "V4",
    "title": "Via in a 35 um disc, DC resistance (exact)",
    "kind": "exact",
-   "runtime_s": 5.049026833003154,
+   "runtime_s": 8.656013917003293,
    "error": null
   },
   {
@@ -58,7 +58,7 @@
    "group": "V4",
    "title": "50 x 50 mm plane, 2 A via-to-4-vias: probes and |J| map",
    "kind": "self-ref",
-   "runtime_s": 5.966952916001901,
+   "runtime_s": 6.638244457979454,
    "error": null
   },
   {
@@ -66,7 +66,7 @@
    "group": "V6",
    "title": "Rac/Rdc isolated round wire 1 MHz (Bessel exact)",
    "kind": "exact",
-   "runtime_s": 1.9216567499970552,
+   "runtime_s": 2.2686812079919036,
    "error": null
   },
   {
@@ -74,7 +74,7 @@
    "group": "V6",
    "title": "Rac/Rdc go-return wire pair 1 MHz",
    "kind": "self-ref",
-   "runtime_s": 5.678336666984251,
+   "runtime_s": 8.751218749996042,
    "error": null
   },
   {
@@ -82,7 +82,7 @@
    "group": "V6",
    "title": "Rac/Rdc 1 oz trace over plane 10 MHz",
    "kind": "self-ref",
-   "runtime_s": 10.258786749996943,
+   "runtime_s": 38.73204062500736,
    "error": null
   },
   {
@@ -90,7 +90,7 @@
    "group": "V7",
    "title": "Peak E two cylinders (exact images)",
    "kind": "exact",
-   "runtime_s": 8.809347917005653,
+   "runtime_s": 16.403894500021124,
    "error": null
   },
   {
@@ -98,7 +98,7 @@
    "group": "V7",
    "title": "Peak E coplanar traces with rounded edges",
    "kind": "self-ref",
-   "runtime_s": 9.53893512499053,
+   "runtime_s": 12.330749624990858,
    "error": null
   }
  ],
@@ -164,7 +164,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 8.136814917001175,
+    "runtime_s": 15.046635040984256,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -240,7 +240,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 8.136814917001175,
+    "runtime_s": 15.046635040984256,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -311,7 +311,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 8.688214124995284,
+    "runtime_s": 16.53049887501402,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -387,7 +387,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 8.688214124995284,
+    "runtime_s": 16.53049887501402,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -458,7 +458,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 10.153034541988745,
+    "runtime_s": 18.397209624992684,
     "cross_checks": [
      {
       "method": "Cohn 1954 (tier 0, exact)",
@@ -534,7 +534,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 24.000047459005145,
+    "runtime_s": 42.767022915999405,
     "cross_checks": [
      {
       "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
@@ -605,7 +605,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 24.000047459005145,
+    "runtime_s": 42.767022915999405,
     "cross_checks": [
      {
       "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
@@ -676,7 +676,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 24.000047459005145,
+    "runtime_s": 42.767022915999405,
     "cross_checks": []
    }
   },
@@ -741,7 +741,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 24.000047459005145,
+    "runtime_s": 42.767022915999405,
     "cross_checks": []
    }
   },
@@ -806,7 +806,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 24.000047459005145,
+    "runtime_s": 42.767022915999405,
     "cross_checks": []
    }
   },
@@ -871,7 +871,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 24.000047459005145,
+    "runtime_s": 42.767022915999405,
     "cross_checks": []
    }
   },
@@ -936,7 +936,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 24.000047459005145,
+    "runtime_s": 42.767022915999405,
     "cross_checks": []
    }
   },
@@ -1001,7 +1001,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 24.000047459005145,
+    "runtime_s": 42.767022915999405,
     "cross_checks": []
    }
   },
@@ -1058,7 +1058,7 @@
       "benchmark": "V4a"
      }
     ],
-    "runtime_s": 5.044137958990177,
+    "runtime_s": 8.650182750017848,
     "current_balance_rel": 4.3309800190627357e-13,
     "cross_checks": [
      {
@@ -1125,7 +1125,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      -0.0125,
@@ -1137,8 +1137,8 @@
   {
    "benchmark": "V4b",
    "quantity": "V_probe2",
-   "tool_value": 0.00045794533081813023,
-   "reference_value": 0.00045794562829258996,
+   "tool_value": 0.0004579453308181303,
+   "reference_value": 0.00045794562829259,
    "unit": "V",
    "error_pct": -6.49584669764076e-05,
    "tolerance_pct": 3.0,
@@ -1176,14 +1176,14 @@
       },
       {
        "scale": 0.5,
-       "value": 0.00045794533081813023,
+       "value": 0.0004579453308181303,
        "dofs": 80021
       }
      ],
-     "extrapolated": 0.00045794562829258996,
-     "observed_order": 2.410861697702882,
+     "extrapolated": 0.00045794562829259,
+     "observed_order": 2.410861697641994,
      "error_estimate_pct": 6.49584669764076e-05,
-     "last_change_pct": 0.00028048555575397303,
+     "last_change_pct": 0.0002804855557658107,
      "monotone": true
     },
     "entities": [
@@ -1191,7 +1191,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0,
@@ -1257,7 +1257,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0125,
@@ -1269,10 +1269,10 @@
   {
    "benchmark": "V4b",
    "quantity": "V_probe4",
-   "tool_value": 0.00045794524717811204,
-   "reference_value": 0.00045794524800581236,
+   "tool_value": 0.0004579452471781121,
+   "reference_value": 0.0004579452480058124,
    "unit": "V",
-   "error_pct": -1.807422011868483e-07,
+   "error_pct": -1.8074220118684827e-07,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
@@ -1308,14 +1308,14 @@
       },
       {
        "scale": 0.5,
-       "value": 0.00045794524717811204,
+       "value": 0.0004579452471781121,
        "dofs": 80021
       }
      ],
-     "extrapolated": 0.00045794524800581236,
-     "observed_order": 6.749789241264552,
-     "error_estimate_pct": 1.807422011868483e-07,
-     "last_change_pct": 1.9270556515071327e-05,
+     "extrapolated": 0.0004579452480058124,
+     "observed_order": 6.7497892403783215,
+     "error_estimate_pct": 1.8074220118684827e-07,
+     "last_change_pct": 1.927055652690901e-05,
      "monotone": true
     },
     "entities": [
@@ -1323,7 +1323,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      -0.0125,
@@ -1389,7 +1389,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0,
@@ -1455,7 +1455,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0125,
@@ -1468,9 +1468,9 @@
    "benchmark": "V4b",
    "quantity": "V_probe7",
    "tool_value": 0.00025964476434471963,
-   "reference_value": 0.000259644824153407,
+   "reference_value": 0.00025964482415340704,
    "unit": "V",
-   "error_pct": -2.303480824191584e-05,
+   "error_pct": -2.3034808262794398e-05,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
@@ -1496,12 +1496,12 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 0.0002596393172888927,
+       "value": 0.00025963931728889263,
        "dofs": 26521
       },
       {
        "scale": 1.0,
-       "value": 0.00025964425025590905,
+       "value": 0.000259644250255909,
        "dofs": 39817
       },
       {
@@ -1510,10 +1510,10 @@
        "dofs": 80021
       }
      ],
-     "extrapolated": 0.000259644824153407,
-     "observed_order": 3.262366124456389,
-     "error_estimate_pct": 2.303480824191584e-05,
-     "last_change_pct": 0.00019799698710713166,
+     "extrapolated": 0.00025964482415340704,
+     "observed_order": 3.262366124304258,
+     "error_estimate_pct": 2.3034808262794398e-05,
+     "last_change_pct": 0.00019799698712801025,
      "monotone": true
     },
     "entities": [
@@ -1521,7 +1521,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      -0.0125,
@@ -1587,7 +1587,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0,
@@ -1599,8 +1599,8 @@
   {
    "benchmark": "V4b",
    "quantity": "V_probe9",
-   "tool_value": 7.129454750755576e-05,
-   "reference_value": 7.129454750755576e-05,
+   "tool_value": 7.129454750755577e-05,
+   "reference_value": 7.129454750755577e-05,
    "unit": "V",
    "error_pct": 0.0,
    "tolerance_pct": 3.0,
@@ -1633,19 +1633,19 @@
       },
       {
        "scale": 1.0,
-       "value": 7.129459291352759e-05,
+       "value": 7.129459291352757e-05,
        "dofs": 39817
       },
       {
        "scale": 0.5,
-       "value": 7.129454750755576e-05,
+       "value": 7.129454750755577e-05,
        "dofs": 80021
       }
      ],
-     "extrapolated": 7.129454750755576e-05,
+     "extrapolated": 7.129454750755577e-05,
      "observed_order": null,
-     "error_estimate_pct": 6.368786031542799e-05,
-     "last_change_pct": -6.368786031542799e-05,
+     "error_estimate_pct": 6.368786027740956e-05,
+     "last_change_pct": -6.368786027740956e-05,
      "monotone": false
     },
     "entities": [
@@ -1653,7 +1653,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0125,
@@ -1665,10 +1665,10 @@
   {
    "benchmark": "V4b",
    "quantity": "J_map_L2",
-   "tool_value": 0.0031775504050010864,
+   "tool_value": 0.003177550405000926,
    "reference_value": 0.0,
    "unit": "1",
-   "error_pct": 0.31775504050010867,
+   "error_pct": 0.31775504050009257,
    "tolerance_pct": 10.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
@@ -1691,22 +1691,22 @@
       {
        "scale": 2.0,
        "dofs": 26521,
-       "map_L2_vs_converged": 0.003795306591307995
+       "map_L2_vs_converged": 0.0037953065913078118
       },
       {
        "scale": 1.0,
        "dofs": 39817,
-       "map_L2_vs_converged": 0.004348322763900094
+       "map_L2_vs_converged": 0.004348322763899929
       },
       {
        "scale": 0.5,
        "dofs": 80021,
-       "map_L2_vs_converged": 0.0031775504050010864
+       "map_L2_vs_converged": 0.003177550405000926
       }
      ],
-     "observed_order": 0.4525440209137772,
+     "observed_order": 0.45254402091379475,
      "extrapolated": 0.0,
-     "error_estimate_pct": 0.31775504050010867,
+     "error_estimate_pct": 0.31775504050009257,
      "grid": "41 x 41, 1516 points used (excluded within 0.2 mm of via holes and the plane edge)"
     },
     "entities": [
@@ -1714,7 +1714,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 5.7441890420159325,
+    "runtime_s": 6.408891625003889,
     "current_balance_rel": 2.2513935160617393e-12,
     "J_max_A_per_m2": 8009282.575034689
    }
@@ -1780,7 +1780,7 @@
      "lc_inside_m": 6.25e-05,
      "balls": []
     },
-    "runtime_s": 1.7100988330203108,
+    "runtime_s": 2.0477357910131104,
     "cross_checks": [
      {
       "method": "skin-depth shell r/(2 delta) + 1/4 (tier 0)",
@@ -1870,7 +1870,7 @@
      "lc_inside_m": 6.25e-05,
      "balls": []
     },
-    "runtime_s": 5.47179829198285,
+    "runtime_s": 8.533610333019169,
     "cross_checks": [],
     "skin_depth_m": 6.600614287034597e-05,
     "loop": {
@@ -1906,8 +1906,8 @@
   {
    "benchmark": "V6c",
    "quantity": "Rac_Rdc",
-   "tool_value": 1.4836497110101206,
-   "reference_value": 1.4836497110101206,
+   "tool_value": 1.4836325039000313,
+   "reference_value": 1.4836325039000313,
    "unit": "1",
    "error_pct": 0.0,
    "tolerance_pct": 10.0,
@@ -1922,8 +1922,8 @@
     "method": "2D eddy-current A_z (frequency domain), imposed conductor currents, loss integral",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 107501 elements, 53799 vertices",
-    "dofs": 215100,
+    "mesh": "gmsh 4.15.2 triangles: 176065 elements, 88081 vertices",
+    "dofs": 352228,
     "frequency_hz": 10000000.0,
     "boundary_conditions": "A_z = 0 on the outer circle; total current imposed per conductor (uniform driving field)",
     "convergence": {
@@ -1931,24 +1931,24 @@
      "levels": [
       {
        "scale": 4.0,
-       "value": 1.4861236366920734,
-       "dofs": 14491
+       "value": 1.4895010796110169,
+       "dofs": 17387
       },
       {
        "scale": 2.0,
-       "value": 1.482804570380393,
-       "dofs": 55719
+       "value": 1.4831405207335313,
+       "dofs": 78619
       },
       {
        "scale": 1.0,
-       "value": 1.4836497110101206,
-       "dofs": 215100
+       "value": 1.4836325039000313,
+       "dofs": 352228
       }
      ],
-     "extrapolated": 1.4836497110101206,
+     "extrapolated": 1.4836325039000313,
      "observed_order": null,
-     "error_estimate_pct": 0.05696362311506967,
-     "last_change_pct": 0.05696362311506967,
+     "error_estimate_pct": 0.03316071636383884,
+     "last_change_pct": 0.03316071636383884,
      "monotone": false
     },
     "entities": [
@@ -1964,40 +1964,40 @@
      "lc_inside_m": 1.3999999999999998e-05,
      "balls": []
     },
-    "runtime_s": 10.258616459002951,
+    "runtime_s": 38.720931874995586,
     "cross_checks": [
      {
       "method": "skin-depth shell, no proximity (tier 0)",
       "value": 1.0,
-      "diff_pct_tool_vs_this": 48.36497110101205
+      "diff_pct_tool_vs_this": 48.36325039000313
      }
     ],
     "skin_depth_m": 2.087297510327774e-05,
     "loop": {
-     "R_ac_ohm_per_m": 1.0660600307749808,
+     "R_ac_ohm_per_m": 1.065985561159439,
      "R_dc_ohm_per_m": 0.5159999999999987,
-     "Rac_Rdc": 2.0660078115794254,
-     "L_ohm_per_m": 1.7342486337039627e-07
+     "Rac_Rdc": 2.065863490619073,
+     "L_ohm_per_m": 1.7342177503183778e-07
     },
     "per_conductor": {
      "trace": {
-      "R_ac": 0.7291078579821146,
+      "R_ac": 0.7290994019165851,
       "R_dc": 0.4914285714285702,
-      "Rac_Rdc": 1.4836497110101206,
+      "Rac_Rdc": 1.4836325039000313,
       "area": 3.500000000000008e-08,
       "E0": [
-       1.0450849346741236,
-       10.618746955461244
+       1.045011206022356,
+       10.618558729618513
       ]
      },
      "plane": {
-      "R_ac": 0.3369521727929823,
+      "R_ac": 0.3368861592428085,
       "R_dc": 0.024571428571428522,
-      "Rac_Rdc": 13.713169822970237,
+      "Rac_Rdc": 13.710483224998049,
       "area": 7.000000000000013e-07,
       "E0": [
-       -0.020975096100857283,
-       -0.2778585788237671
+       -0.020974355137083053,
+       -0.27785275863195563
       ]
      }
     }
@@ -2067,12 +2067,17 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 8.809199249983067,
+    "runtime_s": 16.394301874999655,
     "cross_checks": [
      {
       "method": "naive V/gap screen (tier 0, screen only)",
       "value": 500000.0,
       "diff_pct_tool_vs_this": 61.58830819462366
+     },
+     {
+      "method": "tier-0 conservative flag bound (rounded-edge two-cylinder model x 1.25)",
+      "value": 1500000.0,
+      "diff_pct_tool_vs_this": -46.13723060179212
      },
      {
       "method": "exact image solution",
@@ -2157,12 +2162,17 @@
       ]
      ]
     },
-    "runtime_s": 9.538708874984877,
+    "runtime_s": 12.325429541990161,
     "cross_checks": [
      {
       "method": "naive V/gap screen (tier 0, screen only)",
       "value": 2000000.0,
       "diff_pct_tool_vs_this": 246.77273585312938
+     },
+     {
+      "method": "tier-0 conservative flag bound (rounded-edge two-cylinder model x 1.25)",
+      "value": 11153111.206565972,
+      "diff_pct_tool_vs_this": -37.81596373772727
      }
     ],
     "h_peak_m": 1.0908290165212802e-07,

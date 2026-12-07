@@ -64,17 +64,16 @@ tolerances (Z0/ε_eff 3 %, DC R/IR 3 %, L 5 %, AC R 10 %, peak E/H 10 %, map L2 
 **SELF-REF** (compared with the tool's own Richardson-extrapolated value; never PASS) until reference files from
 COMSOL/Maxwell are verified.
 
-Measured on an Apple M3 (8 cores, 4 worker processes): J4 subset quick profile 28 s, full profile 72 s (6 PASS,
-0 FAIL, 23/23 SELF-REF converged). The 4-layer MPPT GND net at h = 0.4 mm (198k DOFs) solves in 8.5 s, current
+Measured on an Apple M3 (8 cores, 4 worker processes): J4 subset quick profile 28-53 s (the upper value with
+other applications using ~2.5 cores), full profile 116 s (6 PASS, 0 FAIL, 23/23 SELF-REF converged). The 4-layer MPPT GND net at h = 0.4 mm (198k DOFs) solves in 8.5 s, current
 balance 6e-13.
 
-The overview page (`index.html`, also `docs/verification/index.html`) shows both benchmark tables, cross-section
-field plots and |J| maps. Rebuild it with:
+The overview page `docs/verification/index.html` shows both benchmark tables, cross-section field plots, tier-0
+vs FEM sweeps and |J| maps. Rebuild it with:
 
 ```bash
 pcb-em-sim benchmarks --quick --only V1,V2,V3,V4,V6,V7 --json docs/verification/j4_benchmarks_quick.json
 pcb-em-sim benchmarks --only V1,V2,V3,V4,V6,V7 --json docs/verification/j4_benchmarks_full.json
 python scripts/verification_overview.py
 ```
-The board import cross-check (J2) is at `docs/index.html`; `scripts/import_overview.py` also rewrites the root
-page, so run `verification_overview.py` after it.
+The board import cross-check (J2) is at `docs/index.html` and links to this page.

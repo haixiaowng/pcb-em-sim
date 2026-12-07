@@ -259,15 +259,40 @@ def annulus_resistance(a: float, b: float, t: float, rho: float = RHO_CU) -> Val
 # ---------------------------------------------------------------------------------------------
 # clearance
 # ---------------------------------------------------------------------------------------------
-def clearance_screen(voltage: float, gap: float, e_limit: float | None = None, enhancement: float = 3.0) -> Value:
-    """Naive clearance screen E = V / gap. **Screen only**: it underestimates the peak field at curved or sharp
-    copper edges (-37.7 % on V7a), so the flag uses ``enhancement`` x V/gap (default 3, conservative) against
-    ``e_limit``; flagged gaps go to the tier-1 2D cross-section FEM. Never report this value as a peak field."""
+EDGE_BOUND_MARGIN = 1.25
+
+
+def clearance_screen(voltage: float, gap: float, e_limit: float | None = None, enhancement: float = 3.0, *,
+                     copper_t: float | None = None, plane_distance: float | None = None) -> Value:
+    """Naive clearance screen E = V / gap with a conservative flag. **Screen only**: never report the value as a
+    peak field; flagged gaps go to the tier-1 2D cross-section FEM (:func:`pcb_em_sim.solvers.xsection.clearance_gap`).
+
+    V/gap underestimates the peak field at copper edges by 1.5-15x (thin copper, wide gaps are worst: 3.5x on
+    V7b, 7x for 1 oz copper across 2 mm), so a fixed multiple of V/gap is *not* conservative. The flag compares
+    ``e_limit`` with the bound ``max(enhancement * V/gap, 1.25 * E_edge)``, where E_edge is the exact peak field
+    of two parallel cylinders of radius t/2 (the rounded copper edges) at the gap distance; with
+    ``plane_distance`` (copper bottom to a reference plane) also 1.25x the edge-to-plane field at the full
+    voltage (image cylinder). Checked against the 2D FEM for t = 18-70 um, gaps 0.1-3 mm, widths 0.25-5 mm,
+    with and without a plane: the bound is 1.2-2.5x above the FEM peak. ``copper_t`` defaults to 35 um (flagged
+    in the provenance as an assumption)."""
     e = abs(voltage) / gap
-    flag = None if e_limit is None else bool(enhancement * e > e_limit)
-    val = validity({}, {}, "average field only; peak field at rounded edges is typically 1.3-3x higher")
-    return Value(e, "V/m", _p("naive V/gap screen (conservative flag only)", "uniform-field approximation", val,
-                              screen_only=True, flag=flag, enhancement_factor=enhancement, e_limit_v_per_m=e_limit))
+    t_assumed = copper_t is None
+    t = 35e-6 if t_assumed else copper_t
+    r = t / 2
+    e_edge = two_cylinder_peak_e(r, gap + 2 * r, abs(voltage))
+    e_plane = None
+    if plane_distance is not None and plane_distance > 0:
+        e_plane = two_cylinder_peak_e(r, 2 * (plane_distance + r), 2 * abs(voltage))
+    bound = max(enhancement * e, EDGE_BOUND_MARGIN * e_edge, EDGE_BOUND_MARGIN * (e_plane or 0.0))
+    flag = None if e_limit is None else bool(bound > e_limit)
+    val = validity({}, {}, "average field only; the conservative bound E_bound (rounded-edge cylinder model) drives "
+                           "the flag")
+    return Value(e, "V/m", _p("naive V/gap screen (conservative flag only)", "uniform-field approximation; "
+                              "two-cylinder edge bound for the flag", val,
+                              screen_only=True, flag=flag, enhancement_factor=enhancement, e_limit_v_per_m=e_limit,
+                              E_bound_v_per_m=bound, E_edge_two_cylinder_v_per_m=e_edge,
+                              E_edge_to_plane_v_per_m=e_plane, bound_margin=EDGE_BOUND_MARGIN,
+                              copper_t_m=t, copper_t_assumed=t_assumed, plane_distance_m=plane_distance))
 
 
 def two_cylinder_peak_e(a: float, D: float, V: float) -> float:

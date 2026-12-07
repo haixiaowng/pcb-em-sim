@@ -313,7 +313,9 @@ def _run_v6(cid: str, profile: str) -> list[dict]:
         scales = _levels(profile, (4.0, 2.0, 1.0), (2.0, 1.0, 0.5))
     else:
         base = F.MeshSpec(dl / 4, p["box_radius"] / 15, dl, 4e-3, lc_inside=p["plane_t"] / 2.5)
-        scales = _levels(profile, (4.0, 2.0, 1.0), (2.0, 1.0, 0.5))
+        # the 20 mm plane is resolved to dl/4 along its whole surface: (2, 1, 0.5) means 1.4M DOFs for a value
+        # already converged to 0.02 % at (4, 2, 1)
+        scales = _levels(profile, (4.0, 2.0, 1.0), (2.0, 2 ** 0.5, 1.0))
     res, t0 = [], time.perf_counter()
     for s in scales:
         res.append(F.ac_resistance(xs, base.scaled(s), f, currents))
@@ -422,8 +424,10 @@ def _run_v7(cid: str, profile: str) -> list[dict]:
     fin = res[-1]
     loc = fin["location"]
     gap = (p["D"] - 2 * p["a"]) if cid == "V7a" else p["gap"]
-    naive = T0.clearance_screen(p["V"], gap)
-    cross = [_cc("naive V/gap screen (tier 0, screen only)", naive.value, vals[-1])]
+    naive = T0.clearance_screen(p["V"], gap, copper_t=p.get("t", 2 * p.get("a", 0.0)))
+    cross = [_cc("naive V/gap screen (tier 0, screen only)", naive.value, vals[-1]),
+             _cc("tier-0 conservative flag bound (rounded-edge two-cylinder model x 1.25)",
+                 naive.provenance["E_bound_v_per_m"], vals[-1])]
     if cid == "V7a":
         cross.append(_cc("exact image solution", T0.two_cylinder_peak_e(p["a"], p["D"], p["V"]), vals[-1]))
     prov = _prov("2D electrostatics, peak |E| on the conductor surface by consistent flux recovery "

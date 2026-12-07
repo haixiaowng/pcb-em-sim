@@ -103,6 +103,7 @@ def main() -> None:
     parts = [f"<!doctype html><html lang=en><meta charset=utf-8><title>pcb-em-sim import cross-check</title>"
              f"<style>{CSS}</style><body>",
              "<h1>pcb-em-sim: board import cross-check (J2)</h1>",
+             "<p class=meta>Also: <a href='verification/index.html'>tier-0/1 solver verification (J4): benchmarks, field figures, board |J| maps</a> &middot; <a href='datasheets/datasheet_review.html'>datasheet review (J3)</a></p>",
              f"<div class=meta>pcb-em-sim {__version__} &middot; {date.today().isoformat()} &middot; "
              f"{html.escape(str(m['cpu']))}, {m['cores']} cores, {m['ram_gb']} GB, {html.escape(m['os'])}</div>",
              "<p class=note>Every format is imported into the same board model (SI units, KiCad frame) and compared "
@@ -176,7 +177,8 @@ def main() -> None:
     page = "\n".join(parts)
     (OUT / "index.html").write_text(page, encoding="utf-8")
     # the project root page (served by the review gate) is the same page with paths relative to the root
-    (ROOT / "index.html").write_text(page.replace("src='import/", "src='docs/import/"), encoding="utf-8")
+    (ROOT / "index.html").write_text(page.replace("src='import/", "src='docs/import/").replace("href='verification/", "href='docs/verification/")
+                                  .replace("href='datasheets/", "href='docs/datasheets/"), encoding="utf-8")
     print(f"wrote {OUT / 'index.html'} and {ROOT / 'index.html'}")
 
 

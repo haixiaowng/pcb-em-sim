@@ -15,6 +15,8 @@ import contextlib
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Sequence
 
+import math
+
 import numpy as np
 from skfem import MeshTri
 
@@ -105,7 +107,11 @@ def mesh_from_gmsh(build: Callable[[], Sequence[SizeField]], *, size_max: float,
             d = g.model.mesh.field.add("Distance")
             if sf.curves:
                 g.model.mesh.field.setNumbers(d, "CurvesList", sorted(set(int(c) for c in sf.curves)))
-                g.model.mesh.field.setNumber(d, "Sampling", sf.sampling)
+                # enough samples that their spacing stays below the refinement distance on the longest curve,
+                # otherwise the distance (and the size) oscillates along long edges and Delaunay makes slivers
+                span = max(math.dist(bb[:2], bb[3:5]) for bb in (g.model.getBoundingBox(1, int(c)) for c in sf.curves))
+                res_ = 2 * max(sf.dist_min, sf.size_min)      # every curve point within dist_min of a sample
+                g.model.mesh.field.setNumber(d, "Sampling", int(min(20000, max(sf.sampling, math.ceil(span / res_)))))
             if sf.points:
                 g.model.mesh.field.setNumbers(d, "PointsList", sorted(set(int(p) for p in sf.points)))
             t = g.model.mesh.field.add("Threshold")

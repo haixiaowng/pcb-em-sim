@@ -1,7 +1,7 @@
 {
  "schema": "pcbem.benchmarks/1",
  "profile": "full",
- "created": "2026-12-07T01:05:50.791744+00:00",
+ "created": "2026-12-07T01:44:51.083130+00:00",
  "tool_version": "0.2.0",
  "machine": {
   "cpu": "Apple M3",
@@ -10,7 +10,7 @@
   "os": "Darwin 25.6.0 (arm64)",
   "python": "3.12.16"
  },
- "wall_time_s": 71.47722729100497,
+ "wall_time_s": 116.21180266700685,
  "workers": 4,
  "cases": [
   {
@@ -18,7 +18,7 @@
    "group": "V1",
    "title": "Microstrip Z0 / eps_eff, t = 0 (Hammerstad-Jensen)",
    "kind": "exact",
-   "runtime_s": 11.113467250019312,
+   "runtime_s": 22.644660791993374,
    "error": null
   },
   {
@@ -26,7 +26,7 @@
    "group": "V1",
    "title": "Microstrip Z0 / eps_eff, t = 35 um (converged FEM)",
    "kind": "self-ref",
-   "runtime_s": 11.597237417008728,
+   "runtime_s": 24.23479312498239,
    "error": null
   },
   {
@@ -34,7 +34,7 @@
    "group": "V2",
    "title": "Stripline Z0 (Cohn exact)",
    "kind": "exact",
-   "runtime_s": 12.633028667012695,
+   "runtime_s": 26.047511541983113,
    "error": null
   },
   {
@@ -42,7 +42,7 @@
    "group": "V3",
    "title": "Coupled microstrip C/L matrices, Z0 even/odd, NEXT/FEXT",
    "kind": "self-ref",
-   "runtime_s": 33.32760595800937,
+   "runtime_s": 63.461402834014734,
    "error": null
   },
   {
@@ -50,7 +50,7 @@
    "group": "V4",
    "title": "Via in a 35 um disc, DC resistance (exact)",
    "kind": "exact",
-   "runtime_s": 14.368532374995993,
+   "runtime_s": 26.322576416976517,
    "error": null
   },
   {
@@ -58,7 +58,7 @@
    "group": "V4",
    "title": "50 x 50 mm plane, 2 A via-to-4-vias: probes and |J| map",
    "kind": "self-ref",
-   "runtime_s": 25.29067758299061,
+   "runtime_s": 38.83415112498915,
    "error": null
   },
   {
@@ -66,7 +66,7 @@
    "group": "V6",
    "title": "Rac/Rdc isolated round wire 1 MHz (Bessel exact)",
    "kind": "exact",
-   "runtime_s": 16.480264958983753,
+   "runtime_s": 31.137684874993283,
    "error": null
   },
   {
@@ -74,7 +74,7 @@
    "group": "V6",
    "title": "Rac/Rdc go-return wire pair 1 MHz",
    "kind": "self-ref",
-   "runtime_s": 59.408663000009255,
+   "runtime_s": 109.46382387500489,
    "error": null
   },
   {
@@ -82,7 +82,7 @@
    "group": "V6",
    "title": "Rac/Rdc 1 oz trace over plane 10 MHz",
    "kind": "self-ref",
-   "runtime_s": 54.6858208340127,
+   "runtime_s": 58.536210667021805,
    "error": null
   },
   {
@@ -90,7 +90,7 @@
    "group": "V7",
    "title": "Peak E two cylinders (exact images)",
    "kind": "exact",
-   "runtime_s": 12.045197083003586,
+   "runtime_s": 22.668432041013148,
    "error": null
   },
   {
@@ -98,7 +98,7 @@
    "group": "V7",
    "title": "Peak E coplanar traces with rounded edges",
    "kind": "self-ref",
-   "runtime_s": 13.676848999981303,
+   "runtime_s": 23.732820375007577,
    "error": null
   }
  ],
@@ -164,7 +164,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 11.110456291004084,
+    "runtime_s": 22.63145612500375,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -240,7 +240,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 11.110456291004084,
+    "runtime_s": 22.63145612500375,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -311,7 +311,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 11.596856207994279,
+    "runtime_s": 24.226220040989574,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -387,7 +387,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 11.596856207994279,
+    "runtime_s": 24.226220040989574,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -458,7 +458,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 12.63225829100702,
+    "runtime_s": 26.031633874983527,
     "cross_checks": [
      {
       "method": "Cohn 1954 (tier 0, exact)",
@@ -534,7 +534,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 33.11841258298955,
+    "runtime_s": 63.154376499995124,
     "cross_checks": [
      {
       "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
@@ -605,7 +605,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 33.11841258298955,
+    "runtime_s": 63.154376499995124,
     "cross_checks": [
      {
       "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
@@ -676,7 +676,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 33.11841258298955,
+    "runtime_s": 63.154376499995124,
     "cross_checks": []
    }
   },
@@ -741,7 +741,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 33.11841258298955,
+    "runtime_s": 63.154376499995124,
     "cross_checks": []
    }
   },
@@ -806,7 +806,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 33.11841258298955,
+    "runtime_s": 63.154376499995124,
     "cross_checks": []
    }
   },
@@ -871,7 +871,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 33.11841258298955,
+    "runtime_s": 63.154376499995124,
     "cross_checks": []
    }
   },
@@ -936,7 +936,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 33.11841258298955,
+    "runtime_s": 63.154376499995124,
     "cross_checks": []
    }
   },
@@ -1001,7 +1001,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 33.11841258298955,
+    "runtime_s": 63.154376499995124,
     "cross_checks": []
    }
   },
@@ -1058,7 +1058,7 @@
       "benchmark": "V4a"
      }
     ],
-    "runtime_s": 14.3619564169785,
+    "runtime_s": 26.31624779201229,
     "current_balance_rel": 6.252776074688882e-13,
     "cross_checks": [
      {
@@ -1125,7 +1125,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
     "probe_m": [
      -0.0125,
@@ -1138,9 +1138,9 @@
    "benchmark": "V4b",
    "quantity": "V_probe2",
    "tool_value": 0.0004579459555904763,
-   "reference_value": 0.0004579465472860546,
+   "reference_value": 0.00045794654728605446,
    "unit": "V",
-   "error_pct": -0.00012920625383827815,
+   "error_pct": -0.00012920625380276524,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
@@ -1171,7 +1171,7 @@
       },
       {
        "scale": 0.5,
-       "value": 0.00045794533081813023,
+       "value": 0.0004579453308181303,
        "dofs": 80021
       },
       {
@@ -1180,10 +1180,10 @@
        "dofs": 229765
       }
      ],
-     "extrapolated": 0.0004579465472860546,
-     "observed_order": 1.0397712608771938,
-     "error_estimate_pct": 0.00012920625383827815,
-     "last_change_pct": 0.00013642927477086262,
+     "extrapolated": 0.00045794654728605446,
+     "observed_order": 1.039771261063261,
+     "error_estimate_pct": 0.00012920625380276524,
+     "last_change_pct": 0.00013642927475902497,
      "monotone": true
     },
     "entities": [
@@ -1191,7 +1191,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
     "probe_m": [
      0.0,
@@ -1257,7 +1257,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
     "probe_m": [
      0.0125,
@@ -1303,7 +1303,7 @@
       },
       {
        "scale": 0.5,
-       "value": 0.00045794524717811204,
+       "value": 0.0004579452471781121,
        "dofs": 80021
       },
       {
@@ -1314,8 +1314,8 @@
      ],
      "extrapolated": 0.0004579459294100233,
      "observed_order": null,
-     "error_estimate_pct": 0.0001489765204688401,
-     "last_change_pct": 0.0001489765204688401,
+     "error_estimate_pct": 0.00014897652045700244,
+     "last_change_pct": 0.00014897652045700244,
      "monotone": false
     },
     "entities": [
@@ -1323,7 +1323,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
     "probe_m": [
      -0.0125,
@@ -1389,7 +1389,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
     "probe_m": [
      0.0,
@@ -1401,10 +1401,10 @@
   {
    "benchmark": "V4b",
    "quantity": "V_probe6",
-   "tool_value": 0.00012969416889419458,
-   "reference_value": 0.00012969419598533017,
+   "tool_value": 0.00012969416889419455,
+   "reference_value": 0.00012969419598533015,
    "unit": "V",
-   "error_pct": -2.0888471831663222e-05,
+   "error_pct": -2.0888471831663225e-05,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
@@ -1440,14 +1440,14 @@
       },
       {
        "scale": 0.25,
-       "value": 0.00012969416889419458,
+       "value": 0.00012969416889419455,
        "dofs": 229765
       }
      ],
-     "extrapolated": 0.00012969419598533017,
-     "observed_order": 2.940687317685449,
-     "error_estimate_pct": 2.0888471831663222e-05,
-     "last_change_pct": 0.00013948843691479336,
+     "extrapolated": 0.00012969419598533015,
+     "observed_order": 2.9406873179016046,
+     "error_estimate_pct": 2.0888471831663225e-05,
+     "last_change_pct": 0.00013948843689389417,
      "monotone": true
     },
     "entities": [
@@ -1455,7 +1455,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
     "probe_m": [
      0.0125,
@@ -1468,9 +1468,9 @@
    "benchmark": "V4b",
    "quantity": "V_probe7",
    "tool_value": 0.00025964518845994337,
-   "reference_value": 0.00025964718764358497,
+   "reference_value": 0.0002596471876435837,
    "unit": "V",
-   "error_pct": -0.0007699616004882015,
+   "error_pct": -0.0007699616000080026,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
@@ -1496,7 +1496,7 @@
      "levels": [
       {
        "scale": 1.0,
-       "value": 0.00025964425025590905,
+       "value": 0.000259644250255909,
        "dofs": 39817
       },
       {
@@ -1510,9 +1510,9 @@
        "dofs": 229765
       }
      ],
-     "extrapolated": 0.00025964718764358497,
-     "observed_order": 0.2775613415994705,
-     "error_estimate_pct": 0.0007699616004882015,
+     "extrapolated": 0.0002596471876435837,
+     "observed_order": 0.27756134175160085,
+     "error_estimate_pct": 0.0007699616000080026,
      "last_change_pct": 0.00016334414908683524,
      "monotone": true
     },
@@ -1521,7 +1521,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
     "probe_m": [
      -0.0125,
@@ -1587,7 +1587,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
     "probe_m": [
      0.0,
@@ -1628,12 +1628,12 @@
      "levels": [
       {
        "scale": 1.0,
-       "value": 7.129459291352759e-05,
+       "value": 7.129459291352757e-05,
        "dofs": 39817
       },
       {
        "scale": 0.5,
-       "value": 7.129454750755576e-05,
+       "value": 7.129454750755577e-05,
        "dofs": 80021
       },
       {
@@ -1644,8 +1644,8 @@
      ],
      "extrapolated": 7.129549941099588e-05,
      "observed_order": null,
-     "error_estimate_pct": 0.001335152215753616,
-     "last_change_pct": 0.001335152215753616,
+     "error_estimate_pct": 0.0013351522157346069,
+     "last_change_pct": 0.0013351522157346069,
      "monotone": false
     },
     "entities": [
@@ -1653,7 +1653,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
     "probe_m": [
      0.0125,
@@ -1665,10 +1665,10 @@
   {
    "benchmark": "V4b",
    "quantity": "J_map_L2",
-   "tool_value": 0.004985925295156292,
+   "tool_value": 0.004985925295155705,
    "reference_value": 0.0,
    "unit": "1",
-   "error_pct": 0.4985925295156292,
+   "error_pct": 0.4985925295155705,
    "tolerance_pct": 10.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
@@ -1691,22 +1691,22 @@
       {
        "scale": 1.0,
        "dofs": 39817,
-       "map_L2_vs_converged": 0.005526882696322485
+       "map_L2_vs_converged": 0.0055268826963219145
       },
       {
        "scale": 0.5,
        "dofs": 80021,
-       "map_L2_vs_converged": 0.005964365693657602
+       "map_L2_vs_converged": 0.005964365693656994
       },
       {
        "scale": 0.25,
        "dofs": 229765,
-       "map_L2_vs_converged": 0.004985925295156292
+       "map_L2_vs_converged": 0.004985925295155705
       }
      ],
-     "observed_order": 0.25850744953436483,
+     "observed_order": 0.2585074495343881,
      "extrapolated": 0.0,
-     "error_estimate_pct": 0.4985925295156292,
+     "error_estimate_pct": 0.4985925295155705,
      "grid": "41 x 41, 1516 points used (excluded within 0.2 mm of via holes and the plane edge)"
     },
     "entities": [
@@ -1714,9 +1714,9 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 25.069726916990476,
+    "runtime_s": 38.54113695799606,
     "current_balance_rel": 1.6433854277408955e-11,
-    "J_max_A_per_m2": 8010722.796813992
+    "J_max_A_per_m2": 8010722.796813991
    }
   },
   {
@@ -1780,7 +1780,7 @@
      "lc_inside_m": 3.125e-05,
      "balls": []
     },
-    "runtime_s": 16.26448004200938,
+    "runtime_s": 30.838148540991824,
     "cross_checks": [
      {
       "method": "skin-depth shell r/(2 delta) + 1/4 (tier 0)",
@@ -1870,7 +1870,7 @@
      "lc_inside_m": 3.125e-05,
      "balls": []
     },
-    "runtime_s": 59.193206374999136,
+    "runtime_s": 109.16424229199765,
     "cross_checks": [],
     "skin_depth_m": 6.600614287034597e-05,
     "loop": {
@@ -1906,10 +1906,10 @@
   {
    "benchmark": "V6c",
    "quantity": "Rac_Rdc",
-   "tool_value": 1.4836852889074041,
-   "reference_value": 1.4836868524511846,
+   "tool_value": 1.4836325039000313,
+   "reference_value": 1.4836395875924309,
    "unit": "1",
-   "error_pct": -0.0001053823303660205,
+   "error_pct": -0.0004774537198107834,
    "tolerance_pct": 10.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
@@ -1922,8 +1922,8 @@
     "method": "2D eddy-current A_z (frequency domain), imposed conductor currents, loss integral",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 411787 elements, 205989 vertices",
-    "dofs": 823766,
+    "mesh": "gmsh 4.15.2 triangles: 176065 elements, 88081 vertices",
+    "dofs": 352228,
     "frequency_hz": 10000000.0,
     "boundary_conditions": "A_z = 0 on the outer circle; total current imposed per conductor (uniform driving field)",
     "convergence": {
@@ -1931,24 +1931,24 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 1.482804570380393,
-       "dofs": 55719
+       "value": 1.4831405207335313,
+       "dofs": 78619
+      },
+      {
+       "scale": 1.4142135623730951,
+       "value": 1.4835801297408449,
+       "dofs": 174104
       },
       {
        "scale": 1.0,
-       "value": 1.4836497110101206,
-       "dofs": 215100
-      },
-      {
-       "scale": 0.5,
-       "value": 1.4836852889074041,
-       "dofs": 823766
+       "value": 1.4836325039000313,
+       "dofs": 352228
       }
      ],
-     "extrapolated": 1.4836868524511846,
-     "observed_order": 4.57013827054992,
-     "error_estimate_pct": 0.0001053823303660205,
-     "last_change_pct": 0.0023979409615761185,
+     "extrapolated": 1.4836395875924309,
+     "observed_order": 6.1385877267820295,
+     "error_estimate_pct": 0.0004774537198107834,
+     "last_change_pct": 0.003530130207365187,
      "monotone": true
     },
     "entities": [
@@ -1957,47 +1957,47 @@
      }
     ],
     "mesh_spec_finest": {
-     "lc_min_m": 2.6091218879097176e-06,
-     "lc_max_m": 0.0013333333333333333,
+     "lc_min_m": 5.218243775819435e-06,
+     "lc_max_m": 0.0026666666666666666,
      "d_min_m": 2.087297510327774e-05,
      "d_max_m": 0.004,
-     "lc_inside_m": 6.999999999999999e-06,
+     "lc_inside_m": 1.3999999999999998e-05,
      "balls": []
     },
-    "runtime_s": 54.6855473749747,
+    "runtime_s": 58.51596108300146,
     "cross_checks": [
      {
       "method": "skin-depth shell, no proximity (tier 0)",
       "value": 1.0,
-      "diff_pct_tool_vs_this": 48.368528890740414
+      "diff_pct_tool_vs_this": 48.36325039000313
      }
     ],
     "skin_depth_m": 2.087297510327774e-05,
     "loop": {
-     "R_ac_ohm_per_m": 1.0660955586579655,
-     "R_dc_ohm_per_m": 0.5159999999999988,
-     "Rac_Rdc": 2.0660766640658292,
-     "L_ohm_per_m": 1.7344877051136572e-07
+     "R_ac_ohm_per_m": 1.065985561159439,
+     "R_dc_ohm_per_m": 0.5159999999999987,
+     "Rac_Rdc": 2.065863490619073,
+     "L_ohm_per_m": 1.7342177503183778e-07
     },
     "per_conductor": {
      "trace": {
-      "R_ac": 0.7291253419773511,
+      "R_ac": 0.7290994019165851,
       "R_dc": 0.4914285714285702,
-      "Rac_Rdc": 1.4836852889074041,
+      "Rac_Rdc": 1.4836325039000313,
       "area": 3.500000000000008e-08,
       "E0": [
-       1.0451176277963814,
-       10.620217760607746
+       1.045011206022356,
+       10.618558729618513
       ]
      },
      "plane": {
-      "R_ac": 0.3369702166810997,
-      "R_dc": 0.024571428571428525,
-      "Rac_Rdc": 13.713904167254084,
-      "area": 7.000000000000012e-07,
+      "R_ac": 0.3368861592428085,
+      "R_dc": 0.024571428571428522,
+      "Rac_Rdc": 13.710483224998049,
+      "area": 7.000000000000013e-07,
       "E0": [
-       -0.02097793086158395,
-       -0.2778899036460235
+       -0.020974355137083053,
+       -0.27785275863195563
       ]
      }
     }
@@ -2067,12 +2067,17 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 12.04164637500071,
+    "runtime_s": 22.657959917007247,
     "cross_checks": [
      {
       "method": "naive V/gap screen (tier 0, screen only)",
       "value": 500000.0,
       "diff_pct_tool_vs_this": 61.58830819462366
+     },
+     {
+      "method": "tier-0 conservative flag bound (rounded-edge two-cylinder model x 1.25)",
+      "value": 1500000.0,
+      "diff_pct_tool_vs_this": -46.13723060179212
      },
      {
       "method": "exact image solution",
@@ -2157,12 +2162,17 @@
       ]
      ]
     },
-    "runtime_s": 13.676641458005179,
+    "runtime_s": 23.71792920900043,
     "cross_checks": [
      {
       "method": "naive V/gap screen (tier 0, screen only)",
       "value": 2000000.0,
       "diff_pct_tool_vs_this": 246.77273585312938
+     },
+     {
+      "method": "tier-0 conservative flag bound (rounded-edge two-cylinder model x 1.25)",
+      "value": 11153111.206565972,
+      "diff_pct_tool_vs_this": -37.81596373772727
      }
     ],
     "h_peak_m": 1.0908290165212802e-07,

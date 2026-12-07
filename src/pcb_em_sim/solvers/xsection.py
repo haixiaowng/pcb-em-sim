@@ -160,17 +160,22 @@ def clearance_gap(voltage: float, gap: float, *, t: float = 35e-6, w1: float = 1
     outer = ("box", -Rb, -plane_depth, Rb, Rb) if plane_depth else ("disk", Rb)
     xs = F.CrossSection(outer, conds, regs)
     rr = max(r, t / 8)
-    base = F.MeshSpec(rr / 4, Rb / 15, rr, 3e-3,
-                      balls=[(gap / 2 + rr, t / 2, 1.3 * rr, rr / 30), (-gap / 2 - rr, t / 2, 1.3 * rr, rr / 30)])
+    # size grading at most ~1 (size <= distance): wider layouts mean a larger box and a longer grading distance
+    base = F.MeshSpec(rr / 4, Rb / 15, rr, max(3e-3, Rb / 15),
+                      balls=[(x, t / 2, 1.3 * rr, rr / 30) for x in (gap / 2 + rr, -gap / 2 - rr)]
+                      # outer edges too: with a plane below (or a mask) the peak can move there
+                      + [(x, t / 2, 1.3 * rr, rr / 15) for x in (gap / 2 + w1 - rr, -gap / 2 - w2 + rr)])
     volts = {"pos": voltage / 2, "neg": -voltage / 2}
     res, rt = _solve_levels(lambda s: F.peak_surface_field(xs, base.scaled(s), volts), scales)
     vals = [x["E_peak"] for x in res]
     conv = richardson(vals, scales, [x["dofs"] for x in res])
     fin = res[-1]
-    scr = T0.clearance_screen(voltage, gap)
+    scr = T0.clearance_screen(voltage, gap, copper_t=t, plane_distance=plane_depth)
     prov = _prov("2D electrostatics, peak |E| by consistent flux recovery on rounded copper edges", fin, conv,
                  "copper at +-V/2; grounded plane below (if any) and open circle 0 V", rt, entities,
-                 cross_checks=[{"method": "naive V/gap (tier 0, screen only)", "value": scr.value}],
+                 cross_checks=[{"method": "naive V/gap (tier 0, screen only)", "value": scr.value},
+                               {"method": "tier-0 conservative flag bound (rounded-edge cylinder model x 1.25)",
+                                "value": scr.provenance["E_bound_v_per_m"]}],
                  h_peak_m=fin["h_cell"], location_local_m=fin["location"], peak_conductor=fin["conductor"],
                  geometry={"V": voltage, "gap_m": gap, "t_m": t, "w1_m": w1, "w2_m": w2, "h_m": h, "er": er,
                            "edge_radius_m": r, "mask": list(mask) if mask else None, "plane_depth_m": plane_depth})

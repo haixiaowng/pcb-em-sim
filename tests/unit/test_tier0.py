@@ -74,6 +74,14 @@ def test_trace_rdc_and_skin():
 
 def test_clearance_screen_is_screen_only():
     v = T0.clearance_screen(1000, 2e-3, e_limit=1e6)
-    assert v.value == 5e5 and v.provenance["screen_only"] and v.provenance["flag"] is True   # 3 x 0.5 > 1 MV/m
+    assert v.value == 5e5 and v.provenance["screen_only"] and v.provenance["flag"] is True
+    assert v.provenance["copper_t_assumed"] is True
     assert T0.clearance_screen(100, 2e-3, e_limit=1e6).provenance["flag"] is False
+    # V7b (1 oz, 0.5 mm, 1000 V): the FEM peak is 6.94 MV/m = 3.5 x V/gap, so 3 x V/gap alone would miss it;
+    # the rounded-edge bound must stay above the FEM peak
+    b = T0.clearance_screen(1000, 0.5e-3, e_limit=6.5e6, copper_t=35e-6)
+    assert b.provenance["E_bound_v_per_m"] > 6.94e6 and b.provenance["flag"] is True
+    # a nearby plane raises the bound (edge-to-plane field at the full voltage)
+    pl = T0.clearance_screen(100, 2e-3, copper_t=35e-6, plane_distance=0.1e-3)
+    assert pl.provenance["E_bound_v_per_m"] > 1.34e6 * 1.2
     assert math.isclose(100 * (v.value / T0.two_cylinder_peak_e(0.5e-3, 2.5e-3, 1000) - 1), -37.7, abs_tol=50)

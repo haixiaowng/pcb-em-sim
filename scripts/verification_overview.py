@@ -4,8 +4,8 @@ cross-section field figures of V1b, V3, V6b, V6c, V7b, the V4b |J| map and a 4-l
     ~/opt/envs/pcbem/bin/python scripts/verification_overview.py \
         --quick docs/verification/j4_benchmarks_quick.json --full docs/verification/j4_benchmarks_full.json
 
-Writes docs/verification/index.html (figures in docs/verification/figures/) and the same page as the repository's
-root index.html (figure paths prefixed), with links to the J2 import cross-check page.
+Writes docs/verification/index.html (figures in docs/verification/figures/, sweep data in sweeps.json), with
+links to the J2 import cross-check and J3 datasheet pages.
 """
 from __future__ import annotations
 
@@ -133,6 +133,83 @@ def fig_board():
 
 
 # ---------------------------------------------------------------------------------------------
+# tier 0 vs tier 1 sweeps (run in worker processes; gmsh keeps global state)
+def _z0_point(wh):
+    from pcb_em_sim.solvers import xsection as X
+    h, t, er = 1.6e-3, 35e-6, 4.4
+    r = X.microstrip(wh * h, h, t, er)
+    w = wh * h
+    return {"w_over_h": wh, "fem": r["Z0"]["value"],
+            "fem_err_pct": r["Z0"]["provenance"]["convergence"].get("error_estimate_pct"),
+            "hj": T0.hammerstad_jensen(w, h, t, er)["Z0"].value, "wheeler": T0.wheeler_microstrip(w, h, t, er).value,
+            "ipc": T0.ipc2141_microstrip(w, h, t, er).value}
+
+
+def _gap_point(args):
+    from pcb_em_sim.solvers import xsection as X
+    g, tcu, w, pd = args
+    r = X.clearance_gap(100.0, g, t=tcu, w1=w, plane_depth=pd)["E_peak"]
+    s = T0.clearance_screen(100.0, g, copper_t=tcu, plane_distance=pd)
+    return {"gap": g, "t": tcu, "w": w, "plane_depth": pd, "fem": r["value"],
+            "fem_err_pct": r["provenance"]["convergence"].get("error_estimate_pct"), "naive": s.value,
+            "bound": s.provenance["E_bound_v_per_m"]}
+
+
+def sweeps(workers: int = 6) -> dict:
+    import multiprocessing as mp
+    from concurrent.futures import ProcessPoolExecutor
+    whs = [0.1, 0.15, 0.25, 0.4, 0.6, 1.0, 1.5, 2.5, 4.0, 6.0, 10.0]
+    gaps = [0.1e-3, 0.15e-3, 0.2e-3, 0.3e-3, 0.5e-3, 0.75e-3, 1e-3, 1.5e-3, 2e-3, 3e-3]
+    gcases = [(g, tcu, 1e-3, None) for tcu in (18e-6, 35e-6, 70e-6) for g in gaps]
+    gcases += [(g, 35e-6, w, None) for w in (0.25e-3, 5e-3) for g in (0.1e-3, 0.5e-3, 2e-3)]
+    gcases += [(g, 35e-6, 1e-3, pd) for pd in (0.1e-3, 0.2e-3) for g in (0.1e-3, 0.5e-3, 2e-3)]
+    t0 = time.perf_counter()
+    with ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn")) as ex:
+        z0 = list(ex.map(_z0_point, whs))
+        gp = list(ex.map(_gap_point, gcases))
+    return {"z0": z0, "gap": gp, "runtime_s": time.perf_counter() - t0}
+
+
+def fig_sweeps(sw: dict):
+    plt, _, _ = XF._mpl()
+    fig, (a, b) = plt.subplots(1, 2, figsize=(12.5, 4.6), constrained_layout=True)
+    z = sw["z0"]
+    x = [p["w_over_h"] for p in z]
+    a.axvspan(0.1, 2.0, color="0.92", zorder=0)
+    a.text(0.11, 26, "IPC-2141 stated range", fontsize=8, color="0.4")
+    for key, lab, st in (("hj", "Hammerstad-Jensen (tier 0)", "-"), ("wheeler", "Wheeler 1977 (tier 0)", "--"),
+                         ("ipc", "IPC-2141 (comparison only)", ":")):
+        a.plot(x, [100 * (p[key] / p["fem"] - 1) for p in z], st, marker="o", ms=3.5, label=lab)
+    a.axhline(0, color="k", lw=0.8)
+    a.axhspan(-3, 3, color="#1a7f37", alpha=0.08, label="3 % Z0 tolerance")
+    a.set_xscale("log")
+    a.set_xlabel("w / h  (h 1.6 mm, t 35 µm, εr 4.4)")
+    a.set_ylabel("closed form vs 2D FEM Z0 (%)")
+    a.set_ylim(-30, 30)
+    a.legend(fontsize=8, loc="lower left")
+    a.set_title("Microstrip Z0: tier-0 formulas against the tier-1 FEM", fontsize=10)
+    g = [p for p in sw["gap"] if p["w"] == 1e-3 and p["plane_depth"] is None]
+    cols = {18e-6: "#4c78a8", 35e-6: "#f58518", 70e-6: "#54a24b"}
+    for tcu, c in cols.items():
+        pts = sorted((p for p in g if p["t"] == tcu), key=lambda p: p["gap"])
+        gx = [p["gap"] * 1e3 for p in pts]
+        b.plot(gx, [p["fem"] for p in pts], "-o", color=c, ms=3.5, label=f"2D FEM peak, t {tcu * 1e6:.0f} µm")
+        b.plot(gx, [p["bound"] for p in pts], "--", color=c, lw=1, label=f"tier-0 flag bound, t {tcu * 1e6:.0f} µm")
+    pts = sorted((p for p in g if p["t"] == 35e-6), key=lambda p: p["gap"])
+    b.plot([p["gap"] * 1e3 for p in pts], [p["naive"] for p in pts], "k:", label="naive V/gap")
+    b.plot([p["gap"] * 1e3 for p in pts], [3 * p["naive"] for p in pts], color="0.5", lw=0.8, ls="-.",
+           label="3 x V/gap (old flag)")
+    b.set_xscale("log")
+    b.set_yscale("log")
+    b.set_xlabel("gap (mm), traces 1 mm wide on FR-4, 100 V")
+    b.set_ylabel("|E| (V/m)")
+    b.legend(fontsize=7, ncol=2)
+    b.set_title("Clearance: peak |E| at rounded copper edges vs the tier-0 screen", fontsize=10)
+    fig.savefig(FIG / "sweeps.png", dpi=110)
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------------------------------------
 def _fmt(v, unit):
     if v is None:
         return "-"
@@ -204,8 +281,33 @@ img{max-width:min(100%,1150px);border:1px solid #d9dde1;background:#fff} figure{
 @media (max-width:700px){body{margin:14px 12px} .grid{grid-template-columns:1fr}}"""
 
 
-def page(quick: dict, full: dict | None, board: dict, prefix: str) -> str:
-    fig = lambda name, cap: (f'<figure><a href="{prefix}figures/{name}"><img src="{prefix}figures/{name}" alt="{html.escape(cap)}" loading=lazy></a>'  # noqa: E731
+def sweep_note(sw: dict) -> str:
+    gp = sw["gap"]
+    r_b = [p["bound"] / p["fem"] for p in gp]
+    r_3 = [3 * p["naive"] / p["fem"] for p in gp]
+    under = sum(r < 1 for r in r_3)
+    zz = sw["z0"]
+    hj = max(abs(p["hj"] / p["fem"] - 1) for p in zz) * 100
+    ipc = max(abs(p["ipc"] / p["fem"] - 1) for p in zz) * 100
+    worst = max(p["fem_err_pct"] or 0 for p in gp + zz)
+    rows = "".join(
+        f"<tr><td>{p['gap'] * 1e3:.2f}</td><td>{p['t'] * 1e6:.0f}</td><td>{p['w'] * 1e3:.2f}</td>"
+        f"<td>{'-' if p['plane_depth'] is None else round(p['plane_depth'] * 1e3, 2)}</td>"
+        f"<td>{p['fem']:.3e}</td><td>{p['fem'] / p['naive']:.2f}</td><td>{p['bound'] / p['fem']:.2f}</td></tr>"
+        for p in gp if p["w"] != 1e-3 or p["plane_depth"] is not None)
+    return (f"<p class=note>Hammerstad-Jensen stays within {hj:.2f} % of the FEM over the whole range; IPC-2141 is off "
+            f"by up to {ipc:.0f} %. The peak clearance field is {min(p['fem'] / p['naive'] for p in gp):.1f}-"
+            f"{max(p['fem'] / p['naive'] for p in gp):.1f} x V/gap; a fixed 3 x V/gap flag would have missed "
+            f"{under} of {len(gp)} cases, so the tier-0 screen now flags on the rounded-edge bound, which is "
+            f"{min(r_b):.2f}-{max(r_b):.2f} x the FEM peak (never below it). Largest FEM mesh-error estimate in "
+            f"these sweeps: {worst:.2f} %. {len(gp) + len(zz)} FEM runs in {sw['runtime_s']:.0f} s "
+            f"(data: <code>sweeps.json</code>).</p>"
+            "<div class=tw><table><tr><th>gap (mm)</th><th>t (µm)</th><th>w (mm)</th><th>plane below (mm)</th>"
+            "<th>FEM peak |E| (V/m)</th><th>peak / (V/gap)</th><th>bound / FEM</th></tr>" + rows + "</table></div>")
+
+
+def page(quick: dict, full: dict | None, board: dict, sw: dict, prefix: str) -> str:
+    fig = lambda name, cap: (f'<figure><a href="{prefix}figures/{name}"><img src="{prefix}figures/{name}" alt="{html.escape(cap)}"></a>'  # noqa: E731
                              f"<figcaption>{cap}</figcaption></figure>")
     mi = machine_info()
     q = quick["summary"]
@@ -249,6 +351,12 @@ def page(quick: dict, full: dict | None, board: dict, prefix: str) -> str:
             "</div>",
             fig("v6c_trace_plane.png", "V6c: at 10 MHz the trace current flows in a skin on all faces, strongest at the "
                 "lower corners; the return current in the plane concentrates under the trace."),
+            "<h2>Tier 0 against tier 1</h2>",
+            fig("sweeps.png", "Left: microstrip Z0 of the closed forms relative to the 2D FEM over w/h = 0.1-10 "
+                "(shaded: IPC-2141's stated range; IPC is a labelled comparison only). Right: peak |E| between two "
+                "coplanar traces at 100 V (2D FEM, rounded edges r = t/2) against the naive V/gap value, the old "
+                "3 x V/gap flag and the conservative flag bound of the tier-0 screen."),
+            sweep_note(sw),
             "<h2>2.5D DC sheet FEM</h2>",
             fig("v4b_plane.png", "V4b: |J| in the 50 x 50 mm plane (log scale) with the injection via (+2 A), the four "
                 "0 V vias and the nine probe points P1-P9; the J map CSV (x,y,z,Jx,Jy,Jz) is written by "
@@ -288,13 +396,13 @@ def main():
     fig_v6()
     fig_v4b()
     board = fig_board()
+    sw = sweeps()
+    (OUT / "sweeps.json").write_text(json.dumps(sw, indent=1))
+    fig_sweeps(sw)
     print(f"figures in {time.perf_counter() - t0:.1f} s")
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "index.html").write_text(page(quick, full, board, ""))
-    (ROOT / "index.html").write_text(page(quick, full, board, "docs/verification/")
-                                     .replace('href="docs/verification/../index.html"', 'href="docs/index.html"')
-                                     .replace('href="docs/verification/../datasheets/', 'href="docs/datasheets/'))
-    print("wrote", OUT / "index.html", "and", ROOT / "index.html")
+    (OUT / "index.html").write_text(page(quick, full, board, sw, ""))
+    print("wrote", OUT / "index.html")
 
 
 if __name__ == "__main__":
