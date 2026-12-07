@@ -135,7 +135,7 @@ def _fmt(v, unit: str | None) -> str:
 def print_table(doc: dict, out: TextIO = sys.stdout) -> None:
     """The pass/fail table. SELF-REF rows show 'SELF-REF ok' / 'SELF-REF NOT CONVERGED', never PASS."""
     hdr = (f"{'benchmark':<9} {'quantity':<10} {'tool value':>13} {'reference':>13} {'unit':<6} {'error %':>9} "
-           f"{'tol %':>6}  {'status':<22} {'loc. err mm':>11}  reference source")
+           f"{'tol %':>6}  {'status':<28} {'loc. err mm':>11}  reference source")
     print(f"pcb-em-sim {doc['tool_version']} benchmarks, profile {doc['profile']}, "
           f"{doc['machine'].get('cpu')} ({doc['machine'].get('cores')} cores), {doc['wall_time_s']:.1f} s", file=out)
     print(hdr, file=out)
@@ -143,6 +143,8 @@ def print_table(doc: dict, out: TextIO = sys.stdout) -> None:
     for r in doc["rows"]:
         if r["status"] == "SELF-REF":
             st = "SELF-REF ok" if r.get("self_ref_ok") else "SELF-REF NOT CONVERGED"
+            if r.get("convergence_note"):
+                st += f" ({r['convergence_note']})"
             src = "own converged solution (not validated)"
         else:
             st = r["status"]
@@ -152,7 +154,7 @@ def print_table(doc: dict, out: TextIO = sys.stdout) -> None:
         loc = "-" if r.get("peak_location_error_mm") is None else f"{r['peak_location_error_mm']:.4f}"
         print(f"{r['benchmark']:<9} {r['quantity']:<10} {_fmt(r.get('tool_value'), r.get('unit')):>13} "
               f"{_fmt(r.get('reference_value'), r.get('unit')):>13} {str(r.get('unit') or '-'):<6} {err:>9} "
-              f"{tol:>6}  {st:<22} {loc:>11}  {src[:70]}", file=out)
+              f"{tol:>6}  {st:<28} {loc:>11}  {src[:70]}", file=out)
     s = doc["summary"]
     print("-" * len(hdr), file=out)
     print(f"{s['passed']} passed, {s['failed']} failed; {s['self_ref']} SELF-REF rows "

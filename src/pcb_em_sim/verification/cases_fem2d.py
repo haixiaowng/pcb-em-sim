@@ -73,7 +73,7 @@ def _microstrip(t: float) -> tuple[ReferenceModel, F.CrossSection]:
 def _run_microstrip(t: float, profile: str) -> list[dict]:
     model, xs = _microstrip(t)
     p = model.parameters
-    base = F.MeshSpec(p["w"] / 150, p["box"] / 20, p["w"] / 20, p["box"] / 2)
+    base = F.with_corner_balls(F.MeshSpec(p["w"] / 150, p["box"] / 20, p["w"] / 20, p["box"] / 2), xs)
     scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5 ** 0.5, 0.5))
     res, t0 = [], time.perf_counter()
     for s in scales:
@@ -131,7 +131,7 @@ def _stripline() -> tuple[ReferenceModel, F.CrossSection]:
 def _run_stripline(profile: str) -> list[dict]:
     model, xs = _stripline()
     p = model.parameters
-    base = F.MeshSpec(p["w"] / 200, p["b"] / 8, p["w"] / 20, 2 * p["w"])
+    base = F.with_corner_balls(F.MeshSpec(p["w"] / 200, p["b"] / 8, p["w"] / 20, 2 * p["w"]), xs)
     scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5 ** 0.5, 0.5))
     res, t0 = [], time.perf_counter()
     for s in scales:
@@ -193,7 +193,7 @@ def _coupled() -> tuple[ReferenceModel, F.CrossSection]:
 def _run_coupled(profile: str) -> list[dict]:
     model, xs = _coupled()
     p = model.parameters
-    base = F.MeshSpec(p["s"] / 20, p["box"] / 20, p["s"] / 4, p["box"] / 2)
+    base = F.with_corner_balls(F.MeshSpec(p["s"] / 20, p["box"] / 20, p["s"] / 4, p["box"] / 2), xs)
     scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5 ** 0.5, 0.5))
     res, t0 = [], time.perf_counter()
     for s in scales:
@@ -410,7 +410,9 @@ def _run_v7(cid: str, profile: str) -> list[dict]:
     if cid == "V7a":
         a, Rb = p["a"], p["box_radius"]
         base = F.MeshSpec(a / 100, Rb / 15, a / 10, Rb / 2)
-        scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5 ** 0.5, 0.5))
+        # ratio-2 levels: gmsh meshes are not nested, and with a sqrt(2) ratio the mesh noise in the two
+        # differences dominates the observed order of this first-order (recovered peak) quantity
+        scales = _levels(profile, (2.0, 1.0, 0.5), (1.0, 0.5, 0.25))
     else:
         r, g = p["r"], p["gap"]
         base = F.MeshSpec(r / 4, p["box_radius"] / 15, r, 3e-3, balls=[(g / 2 + r, r, 1.3 * r, r / 40)])

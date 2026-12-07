@@ -59,3 +59,23 @@ def test_peak_location_check_fails_far_location():
     ok = R.exact_row("V7a", "E_peak", 8.03e5, "V/m", p, location=[0.001, 0.0])
     bad = R.exact_row("V7a", "E_peak", 8.03e5, "V/m", p, location=[0.0015, 0.0005])
     assert ok["status"] == "PASS" and bad["status"] == "FAIL" and bad["peak_location_error_mm"] > 0.1
+
+
+def test_swinging_sequence_is_not_reported_converged():
+    """A non-monotone mesh sequence has no extrapolation: the self-ref error must be the mesh-to-mesh swing,
+    not 0 % (finest value compared with itself)."""
+    from pcb_em_sim.solvers.convergence import richardson
+    conv = richardson([50.0, 54.0, 50.5], [4, 2, 1])               # swings by 8 %, more than the 3 % Z0 tolerance
+    assert conv["monotone"] is False and conv["error_estimate_pct"] > 7
+    row = R.self_ref_row("V1b", "Z0", 50.5, "ohm", _prov() | {"convergence": conv})
+    assert row["self_ref_ok"] is False and row["convergence_note"] == "non-monotone"
+    assert row["error_pct"] == pytest.approx(conv["error_estimate_pct"])
+    small = richardson([50.0, 50.02, 50.01], [4, 2, 1])             # tiny swing: fine, but still labelled
+    ok = R.self_ref_row("V1b", "Z0", 50.01, "ohm", _prov() | {"convergence": small})
+    assert ok["self_ref_ok"] is True and ok["convergence_note"] == "non-monotone" and ok["error_pct"] > 0
+    stalled = richardson([50.0, 51.0, 51.0], [4, 2, 1])             # d2 == 0: uncertainty from the earlier change
+    assert stalled["error_estimate_pct"] == pytest.approx(100 / 51, rel=1e-6)
+    buf = io.StringIO()
+    print_table({"tool_version": "t", "profile": "quick", "machine": {"cpu": "c", "cores": 1}, "wall_time_s": 1.0,
+                 "rows": [row], "summary": summarise([row])}, buf)
+    assert "NOT CONVERGED (non-monotone)" in buf.getvalue()

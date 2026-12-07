@@ -226,7 +226,8 @@ def bench_table(doc: dict) -> str:
     for r in doc["rows"]:
         if r["status"] == "SELF-REF":
             st = ('<span class="sr">SELF-REF</span> ' +
-                  ('<span class=ok>converged</span>' if r.get("self_ref_ok") else '<span class=bad>not converged</span>'))
+                  ('<span class=ok>converged</span>' if r.get("self_ref_ok") else '<span class=bad>not converged</span>')
+                  + (' <span class=nm>non-monotone</span>' if r.get("convergence_note") == "non-monotone" else ""))
             src = "tool's own Richardson extrapolation (not validated against COMSOL/Maxwell)"
         else:
             st = f'<span class={"ok" if r["status"] == "PASS" else "bad"}>{r["status"]}</span>'
@@ -241,14 +242,18 @@ def bench_table(doc: dict) -> str:
             tv, rv = _fmt(r.get("tool_value"), r.get("unit")), _fmt(r.get("reference_value"), r.get("unit"))
         err = "-" if r.get("error_pct") is None else f"{r['error_pct']:+.3f}"
         order = "" if conv.get("observed_order") is None else f"{conv['observed_order']:.2f}"
+        if conv.get("monotone") is False:
+            order = "non-monotone"
+        est = "" if conv.get("error_estimate_pct") is None else f"{conv['error_estimate_pct']:.3g}"
+        band = "" if conv.get("extrapolation_band_pct") is None else f"{conv['extrapolation_band_pct']:.3g}"
         loc = "" if r.get("peak_location_error_mm") is None else f"{r['peak_location_error_mm'] * 1e3:.1f} µm"
         rows.append(f"<tr><td class=l>{r['benchmark']}</td><td class=l>{r['quantity']}</td>"
                     f"<td>{tv}</td><td>{rv}</td>"
                     f"<td class=l>{html.escape(str(r.get('unit') or ''))}</td>"
-                                        f"<td>{err}</td>"
+                    f"<td>{err}</td>"
                     f"<td>{r.get('tolerance_pct') or '-'}</td><td class=l>{st}</td><td>{loc}</td>"
                     f"<td>{prov.get('dofs') or ''}</td>"
-                                        f"<td>{order}</td>"
+                    f"<td>{order}</td><td>{est}</td><td>{band}</td>"
                     f"<td class=r>{src}</td><td class=r>{cc}</td></tr>")
     s = doc["summary"]
     m = doc["machine"]
@@ -258,7 +263,7 @@ def bench_table(doc: dict) -> str:
             f"{m.get('cores')} cores, {m.get('ram_gb')} GB, {html.escape(str(m.get('os')))} &middot; {doc['created'][:19]} UTC</p>")
     return head + ("<div class=tw><table><tr><th>case</th><th>quantity</th><th>tool value<br>(finest mesh)</th><th>reference</th>"
                    "<th>unit</th><th>error %</th><th>tol %</th><th>status</th><th>peak loc. error</th><th>DOFs</th>"
-                   "<th>observed order</th><th>reference source</th><th>tier-0 cross-checks</th></tr>"
+                   "<th>observed order</th><th title='finest mesh vs Richardson extrapolation; non-monotone: largest of the last two mesh-to-mesh changes'>mesh error estimate %</th><th title='spread of the extrapolations with order p and 2p'>extrapolation band %</th><th>reference source</th><th>tier-0 cross-checks</th></tr>"
                    + "".join(rows) + "</table></div>")
 
 
@@ -273,7 +278,7 @@ h1{font-size:22px;margin:0 0 4px} h2{font-size:18px;margin:30px 0 8px;border-bot
 table{border-collapse:collapse;background:#fff;margin:8px 0 14px;font-variant-numeric:tabular-nums;font-size:12.5px}
 th,td{border:1px solid #d9dde1;padding:3px 6px;text-align:right;white-space:nowrap} th{background:#eef1f4;text-align:center;white-space:normal;vertical-align:bottom}
 td.l{text-align:left} td.r{text-align:left;white-space:normal;min-width:220px;max-width:360px;color:#3d444b}
-.ok{color:#1a7f37;font-weight:600} .bad{color:#b42318;font-weight:600} .sr{background:#eef4ff;color:#1f4fa3;font-weight:600;padding:0 4px;border-radius:3px}
+.ok{color:#1a7f37;font-weight:600} .bad{color:#b42318;font-weight:600} .nm{background:#fff4e5;color:#9a5b00;font-weight:600;padding:0 4px;border-radius:3px} .sr{background:#eef4ff;color:#1f4fa3;font-weight:600;padding:0 4px;border-radius:3px}
 img{max-width:min(100%,1150px);border:1px solid #d9dde1;background:#fff} figure{margin:8px 0 22px} figcaption{color:#5b636b;font-size:13px;max-width:1150px}
 .note{color:#3d444b;max-width:1150px} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(560px,100%),1fr));gap:14px}
 .kpi{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0} .kpi div{background:#fff;border:1px solid #d9dde1;border-radius:6px;padding:8px 14px}
@@ -330,7 +335,12 @@ def page(quick: dict, full: dict | None, board: dict, sw: dict, prefix: str) -> 
            + (f"<div>J4 suite, full profile<b>{full['wall_time_s']:.0f} s</b></div>" if full else "") +
            f"<div>4-layer 100 x 100 mm DC, h 0.4 mm<b>{board['total_s']:.1f} s</b>{board['dofs']:,} DOFs</div></div>",
            "<p class=note>Every case is solved on three meshes; the tool value is the finest mesh, the Richardson "
-           "extrapolation and the observed order are in each row's <code>provenance.convergence</code>. Cases with exact "
+           "extrapolation and the observed order are in each row's <code>provenance.convergence</code>. Sharp copper corners "
+           "and strip edges get graded refinement balls so P2 converges near its proper order. The <i>mesh error "
+           "estimate</i> is the finest mesh against the extrapolation; when the three levels do not converge "
+           "monotonically (<span class=nm>non-monotone</span>) there is no extrapolation and the largest of the last two "
+           "mesh-to-mesh changes is used both as the estimate and as the SELF-REF error, so such a row can never look "
+           "converged by comparing the finest value with itself. Cases with exact "
            "or published references (V1a Hammerstad-Jensen, V2 Cohn, V4a annulus, V6a Bessel, V7a image charges) show "
            "PASS/FAIL against the pinned values in <code>src/pcb_em_sim/data/reference_values.json</code>. The other "
            "cases are compared with the tool's own converged solution and are labelled <span class=sr>SELF-REF</span>: "

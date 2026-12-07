@@ -1,7 +1,7 @@
 {
  "schema": "pcbem.benchmarks/1",
  "profile": "quick",
- "created": "2026-12-07T01:42:54.283897+00:00",
+ "created": "2026-12-07T02:04:38.920883+00:00",
  "tool_version": "0.2.0",
  "machine": {
   "cpu": "Apple M3",
@@ -10,7 +10,7 @@
   "os": "Darwin 25.6.0 (arm64)",
   "python": "3.12.16"
  },
- "wall_time_s": 52.62571916700108,
+ "wall_time_s": 39.19340958399698,
  "workers": 4,
  "cases": [
   {
@@ -18,7 +18,7 @@
    "group": "V1",
    "title": "Microstrip Z0 / eps_eff, t = 0 (Hammerstad-Jensen)",
    "kind": "exact",
-   "runtime_s": 15.055201375012984,
+   "runtime_s": 12.691557834012201,
    "error": null
   },
   {
@@ -26,7 +26,7 @@
    "group": "V1",
    "title": "Microstrip Z0 / eps_eff, t = 35 um (converged FEM)",
    "kind": "self-ref",
-   "runtime_s": 16.53657829100848,
+   "runtime_s": 15.593400916986866,
    "error": null
   },
   {
@@ -34,7 +34,7 @@
    "group": "V2",
    "title": "Stripline Z0 (Cohn exact)",
    "kind": "exact",
-   "runtime_s": 18.40590358400368,
+   "runtime_s": 21.806401332985843,
    "error": null
   },
   {
@@ -42,7 +42,7 @@
    "group": "V3",
    "title": "Coupled microstrip C/L matrices, Z0 even/odd, NEXT/FEXT",
    "kind": "self-ref",
-   "runtime_s": 43.00157437499729,
+   "runtime_s": 29.669312082987744,
    "error": null
   },
   {
@@ -50,7 +50,7 @@
    "group": "V4",
    "title": "Via in a 35 um disc, DC resistance (exact)",
    "kind": "exact",
-   "runtime_s": 8.656013917003293,
+   "runtime_s": 6.035341499984497,
    "error": null
   },
   {
@@ -58,7 +58,7 @@
    "group": "V4",
    "title": "50 x 50 mm plane, 2 A via-to-4-vias: probes and |J| map",
    "kind": "self-ref",
-   "runtime_s": 6.638244457979454,
+   "runtime_s": 4.536513708007988,
    "error": null
   },
   {
@@ -66,7 +66,7 @@
    "group": "V6",
    "title": "Rac/Rdc isolated round wire 1 MHz (Bessel exact)",
    "kind": "exact",
-   "runtime_s": 2.2686812079919036,
+   "runtime_s": 2.044815458008088,
    "error": null
   },
   {
@@ -74,7 +74,7 @@
    "group": "V6",
    "title": "Rac/Rdc go-return wire pair 1 MHz",
    "kind": "self-ref",
-   "runtime_s": 8.751218749996042,
+   "runtime_s": 6.0910038749862,
    "error": null
   },
   {
@@ -82,7 +82,7 @@
    "group": "V6",
    "title": "Rac/Rdc 1 oz trace over plane 10 MHz",
    "kind": "self-ref",
-   "runtime_s": 38.73204062500736,
+   "runtime_s": 20.929432875011116,
    "error": null
   },
   {
@@ -90,7 +90,7 @@
    "group": "V7",
    "title": "Peak E two cylinders (exact images)",
    "kind": "exact",
-   "runtime_s": 16.403894500021124,
+   "runtime_s": 9.282293083000695,
    "error": null
   },
   {
@@ -98,7 +98,7 @@
    "group": "V7",
    "title": "Peak E coplanar traces with rounded edges",
    "kind": "self-ref",
-   "runtime_s": 12.330749624990858,
+   "runtime_s": 10.040330292016733,
    "error": null
   }
  ],
@@ -106,10 +106,10 @@
   {
    "benchmark": "V1a",
    "quantity": "Z0",
-   "tool_value": 50.59343515488728,
+   "tool_value": 50.610586123135484,
    "reference_value": 50.617261641174224,
    "unit": "ohm",
-   "error_pct": -0.047071859508815005,
+   "error_pct": -0.01318822437701803,
    "tolerance_pct": 3.0,
    "status": "PASS",
    "self_ref_ok": null,
@@ -122,8 +122,8 @@
     "method": "2D cross-section electrostatics, C with and without dielectric (Maxwell C matrix)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 90561 elements, 45496 vertices",
-    "dofs": 181552,
+    "mesh": "gmsh 4.15.2 triangles: 146141 elements, 73286 vertices",
+    "dofs": 292712,
     "frequency_hz": 0.0,
     "boundary_conditions": "strip 1 V; ground plane and open-box boundary (200 mm) 0 V",
     "convergence": {
@@ -131,25 +131,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 50.54870604844068,
-       "dofs": 11540
+       "value": 50.607603348757316,
+       "dofs": 17488
       },
       {
        "scale": 1.0,
-       "value": 50.576393335307266,
-       "dofs": 45641
+       "value": 50.60967192829753,
+       "dofs": 71701
       },
       {
        "scale": 0.5,
-       "value": 50.59343515488728,
-       "dofs": 181552
+       "value": 50.610586123135484,
+       "dofs": 292712
       }
      ],
-     "extrapolated": 50.620716589020674,
-     "observed_order": 0.7001443055685356,
-     "error_estimate_pct": 0.05389381259630342,
-     "last_change_pct": 0.03368385548014928,
-     "monotone": true
+     "extrapolated": 50.611310103798175,
+     "observed_order": 1.1780668547584856,
+     "error_estimate_pct": 0.001430472084612115,
+     "last_change_pct": 0.0018063312598858182,
+     "monotone": true,
+     "extrapolation_band_pct": 0.000992044624206872
     },
     "entities": [
      {
@@ -162,19 +163,32 @@
      "d_min_m": 0.00015000000000000001,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ]
+     ]
     },
-    "runtime_s": 15.046635040984256,
+    "runtime_s": 12.67956166699878,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
       "value": 50.617261641174224,
-      "diff_pct_tool_vs_this": -0.047071859508815005
+      "diff_pct_tool_vs_this": -0.01318822437701803
      },
      {
       "method": "IPC-2141 (labelled comparison only)",
       "value": 49.91595444094372,
-      "diff_pct_tool_vs_this": 1.3572428325398376
+      "diff_pct_tool_vs_this": 1.3916025246268517
      }
     ]
    }
@@ -182,10 +196,10 @@
   {
    "benchmark": "V1a",
    "quantity": "eeff",
-   "tool_value": 3.3258597770327962,
+   "tool_value": 3.325732333994461,
    "reference_value": 3.3254548131553996,
    "unit": "1",
-   "error_pct": 0.012177698996077492,
+   "error_pct": 0.008345349874051269,
    "tolerance_pct": 3.0,
    "status": "PASS",
    "self_ref_ok": null,
@@ -198,8 +212,8 @@
     "method": "2D cross-section electrostatics, C with and without dielectric (Maxwell C matrix)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 90561 elements, 45496 vertices",
-    "dofs": 181552,
+    "mesh": "gmsh 4.15.2 triangles: 146141 elements, 73286 vertices",
+    "dofs": 292712,
     "frequency_hz": 0.0,
     "boundary_conditions": "strip 1 V; ground plane and open-box boundary (200 mm) 0 V",
     "convergence": {
@@ -207,25 +221,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 3.326259272196049,
-       "dofs": 11540
+       "value": 3.3257590517277333,
+       "dofs": 17488
       },
       {
        "scale": 1.0,
-       "value": 3.3260158382962857,
-       "dofs": 45641
+       "value": 3.325740588448118,
+       "dofs": 71701
       },
       {
        "scale": 0.5,
-       "value": 3.3258597770327962,
-       "dofs": 181552
+       "value": 3.325732333994461,
+       "dofs": 292712
       }
      ],
-     "extrapolated": 3.325581027083149,
-     "observed_order": 0.6414176013839391,
-     "error_estimate_pct": 0.008381992421081992,
-     "last_change_pct": -0.0046923584862819875,
-     "monotone": true
+     "extrapolated": 3.3257256597690943,
+     "observed_order": 1.1614142055375751,
+     "error_estimate_pct": 0.00020068478429642798,
+     "last_change_pct": -0.0002481995791623873,
+     "monotone": true,
+     "extrapolation_band_pct": 0.00013868314535779805
     },
     "entities": [
      {
@@ -238,14 +253,27 @@
      "d_min_m": 0.00015000000000000001,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ]
+     ]
     },
-    "runtime_s": 15.046635040984256,
+    "runtime_s": 12.67956166699878,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
       "value": 3.3254548131553996,
-      "diff_pct_tool_vs_this": 0.012177698996077492
+      "diff_pct_tool_vs_this": 0.008345349874051269
      }
     ]
    }
@@ -253,13 +281,15 @@
   {
    "benchmark": "V1b",
    "quantity": "Z0",
-   "tool_value": 50.151264741823084,
-   "reference_value": 50.1669456247705,
+   "tool_value": 50.15777880770021,
+   "reference_value": 50.15788191327594,
    "unit": "ohm",
-   "error_pct": -0.03125740017082447,
+   "error_pct": -0.0002055620608354529,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0002055620608354529,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -269,8 +299,8 @@
     "method": "2D cross-section electrostatics, C with and without dielectric (Maxwell C matrix)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 91670 elements, 46354 vertices",
-    "dofs": 184378,
+    "mesh": "gmsh 4.15.2 triangles: 167338 elements, 84374 vertices",
+    "dofs": 336086,
     "frequency_hz": 0.0,
     "boundary_conditions": "strip 1 V; ground plane and open-box boundary (200 mm) 0 V",
     "convergence": {
@@ -278,25 +308,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 50.12487666292446,
-       "dofs": 11911
+       "value": 50.15646829238132,
+       "dofs": 20101
       },
       {
        "scale": 1.0,
-       "value": 50.14126141821419,
-       "dofs": 46356
+       "value": 50.15750013821624,
+       "dofs": 82134
       },
       {
        "scale": 0.5,
-       "value": 50.151264741823084,
-       "dofs": 184378
+       "value": 50.15777880770021,
+       "dofs": 336086
       }
      ],
-     "extrapolated": 50.1669456247705,
-     "observed_order": 0.7118747103023049,
-     "error_estimate_pct": 0.03125740017082447,
-     "last_change_pct": 0.019946303767987988,
-     "monotone": true
+     "extrapolated": 50.15788191327594,
+     "observed_order": 1.8886005058267883,
+     "error_estimate_pct": 0.0002055620608354529,
+     "last_change_pct": 0.0005555857747147772,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0001618511079088745
     },
     "entities": [
      {
@@ -309,19 +340,44 @@
      "d_min_m": 0.00015000000000000001,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       -0.0015,
+       0.0016350000000000002,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016350000000000002,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ]
+     ]
     },
-    "runtime_s": 16.53049887501402,
+    "runtime_s": 15.588289167004405,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
       "value": 50.16596082814224,
-      "diff_pct_tool_vs_this": -0.02929493640020336
+      "diff_pct_tool_vs_this": -0.016309904777978917
      },
      {
       "method": "IPC-2141 (labelled comparison only)",
       "value": 49.39338942218839,
-      "diff_pct_tool_vs_this": 1.534365890861989
+      "diff_pct_tool_vs_this": 1.5475540238355094
      }
     ]
    }
@@ -329,13 +385,15 @@
   {
    "benchmark": "V1b",
    "quantity": "eeff",
-   "tool_value": 3.302971422214326,
-   "reference_value": 3.300596507822619,
+   "tool_value": 3.3025470009660562,
+   "reference_value": 3.302526696524937,
    "unit": "1",
-   "error_pct": 0.07195409636040637,
+   "error_pct": 0.0006148153515451502,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0006148153515451502,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -345,8 +403,8 @@
     "method": "2D cross-section electrostatics, C with and without dielectric (Maxwell C matrix)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 91670 elements, 46354 vertices",
-    "dofs": 184378,
+    "mesh": "gmsh 4.15.2 triangles: 167338 elements, 84374 vertices",
+    "dofs": 336086,
     "frequency_hz": 0.0,
     "boundary_conditions": "strip 1 V; ground plane and open-box boundary (200 mm) 0 V",
     "convergence": {
@@ -354,25 +412,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 3.30413646045672,
-       "dofs": 11911
+       "value": 3.302604333081142,
+       "dofs": 20101
       },
       {
        "scale": 1.0,
-       "value": 3.3034960050991633,
-       "dofs": 46356
+       "value": 3.30256640001199,
+       "dofs": 82134
       },
       {
        "scale": 0.5,
-       "value": 3.302971422214326,
-       "dofs": 184378
+       "value": 3.3025470009660562,
+       "dofs": 336086
       }
      ],
-     "extrapolated": 3.300596507822619,
-     "observed_order": 0.28792727346621694,
-     "error_estimate_pct": 0.07195409636040637,
-     "last_change_pct": -0.015882150275631876,
-     "monotone": true
+     "extrapolated": 3.302526696524937,
+     "observed_order": 0.9674704034995205,
+     "error_estimate_pct": 0.0006148153515451502,
+     "last_change_pct": -0.0005873965132955478,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0004067848048397119
     },
     "entities": [
      {
@@ -385,14 +444,39 @@
      "d_min_m": 0.00015000000000000001,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       -0.0015,
+       0.0016350000000000002,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016350000000000002,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ]
+     ]
     },
-    "runtime_s": 16.53049887501402,
+    "runtime_s": 15.588289167004405,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
       "value": 3.300804585348324,
-      "diff_pct_tool_vs_this": 0.0656457178840687
+      "diff_pct_tool_vs_this": 0.05278760292162193
      }
     ]
    }
@@ -400,10 +484,10 @@
   {
    "benchmark": "V2",
    "quantity": "Z0",
-   "tool_value": 47.86703251569091,
+   "tool_value": 47.8787160311697,
    "reference_value": 47.91243840299214,
    "unit": "ohm",
-   "error_pct": -0.0947684751907618,
+   "error_pct": -0.07038333457127727,
    "tolerance_pct": 3.0,
    "status": "PASS",
    "self_ref_ok": null,
@@ -416,8 +500,8 @@
     "method": "2D cross-section electrostatics, homogeneous dielectric",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 112336 elements, 56688 vertices",
-    "dofs": 225711,
+    "mesh": "gmsh 4.15.2 triangles: 222754 elements, 111897 vertices",
+    "dofs": 446547,
     "frequency_hz": 0.0,
     "boundary_conditions": "strip 1 V; both planes 0 V; side walls at +-15 mm 0 V (30 b, negligible)",
     "convergence": {
@@ -425,25 +509,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 47.83335767571507,
-       "dofs": 14449
+       "value": 47.87633942395687,
+       "dofs": 27281
       },
       {
        "scale": 1.0,
-       "value": 47.85673205573904,
-       "dofs": 56893
+       "value": 47.87807236575249,
+       "dofs": 112065
       },
       {
        "scale": 0.5,
-       "value": 47.86703251569091,
-       "dofs": 225711
+       "value": 47.8787160311697,
+       "dofs": 446547
       }
      ],
-     "extrapolated": 47.87514786859463,
-     "observed_order": 1.1822193395667056,
-     "error_estimate_pct": 0.016951076424864448,
-     "last_change_pct": 0.021518902281010884,
-     "monotone": true
+     "extrapolated": 47.87909638015875,
+     "observed_order": 1.4288403363760644,
+     "error_estimate_pct": 0.0007943946686614603,
+     "last_change_pct": 0.0013443664963692817,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0005792457904226846
     },
     "entities": [
      {
@@ -456,19 +541,32 @@
      "d_min_m": 2.5e-05,
      "d_max_m": 0.001,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.00025,
+       0.0005,
+       5e-06,
+       6.250000000000001e-08
+      ],
+      [
+       0.00025,
+       0.0005,
+       5e-06,
+       6.250000000000001e-08
+      ]
+     ]
     },
-    "runtime_s": 18.397209624992684,
+    "runtime_s": 21.79965220799204,
     "cross_checks": [
      {
       "method": "Cohn 1954 (tier 0, exact)",
       "value": 47.91243840299214,
-      "diff_pct_tool_vs_this": -0.0947684751907618
+      "diff_pct_tool_vs_this": -0.07038333457127727
      },
      {
       "method": "IPC-2141 (labelled comparison only)",
       "value": 44.56897805825243,
-      "diff_pct_tool_vs_this": 7.399887996372409
+      "diff_pct_tool_vs_this": 7.426102453126441
      }
     ]
    }
@@ -476,13 +574,15 @@
   {
    "benchmark": "V3",
    "quantity": "Z0_even",
-   "tool_value": 62.59061225828293,
-   "reference_value": 62.597278277356764,
+   "tool_value": 62.596657587297884,
+   "reference_value": 62.596897280697796,
    "unit": "ohm",
-   "error_pct": -0.010649055769321732,
+   "error_pct": -0.00038291578388848744,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.00038291578388848744,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -492,8 +592,8 @@
     "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 229683 elements, 115076 vertices",
-    "dofs": 459834,
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
     "frequency_hz": 0.0,
     "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
     "convergence": {
@@ -501,25 +601,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 62.56936002119145,
-       "dofs": 29650
+       "value": 62.595035927645995,
+       "dofs": 34474
       },
       {
        "scale": 1.0,
-       "value": 62.5836362969981,
-       "dofs": 115978
+       "value": 62.59622933306405,
+       "dofs": 136614
       },
       {
        "scale": 0.5,
-       "value": 62.59061225828293,
-       "dofs": 459834
+       "value": 62.596657587297884,
+       "dofs": 554398
       }
      ],
-     "extrapolated": 62.597278277356764,
-     "observed_order": 1.0331557399407265,
-     "error_estimate_pct": 0.010649055769321732,
-     "last_change_pct": 0.011145379527593565,
-     "monotone": true
+     "extrapolated": 62.596897280697796,
+     "observed_order": 1.4785448175045013,
+     "error_estimate_pct": 0.00038291578388848744,
+     "last_change_pct": 0.0006841487234911707,
+     "monotone": true,
+     "extrapolation_band_pct": 0.00028179388358356977
     },
     "entities": [
      {
@@ -532,14 +633,39 @@
      "d_min_m": 5e-05,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
     },
-    "runtime_s": 42.767022915999405,
+    "runtime_s": 29.438842125004157,
     "cross_checks": [
      {
       "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
       "value": 62.88838559332644,
-      "diff_pct_tool_vs_this": -0.4734949581455113
+      "diff_pct_tool_vs_this": -0.46388216723361675
      }
     ]
    }
@@ -547,13 +673,15 @@
   {
    "benchmark": "V3",
    "quantity": "Z0_odd",
-   "tool_value": 31.61190329294802,
-   "reference_value": 31.637264955855382,
+   "tool_value": 31.635276849557005,
+   "reference_value": 31.63586730570097,
    "unit": "ohm",
-   "error_pct": -0.08016389198860659,
+   "error_pct": -0.0018664136445465578,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0018664136445465578,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -563,8 +691,8 @@
     "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 229683 elements, 115076 vertices",
-    "dofs": 459834,
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
     "frequency_hz": 0.0,
     "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
     "convergence": {
@@ -572,25 +700,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 31.532682458526526,
-       "dofs": 29650
+       "value": 31.630176105126434,
+       "dofs": 34474
       },
       {
        "scale": 1.0,
-       "value": 31.585763635063927,
-       "dofs": 115978
+       "value": 31.634034165131954,
+       "dofs": 136614
       },
       {
        "scale": 0.5,
-       "value": 31.61190329294802,
-       "dofs": 459834
+       "value": 31.635276849557005,
+       "dofs": 554398
       }
      ],
-     "extrapolated": 31.637264955855382,
-     "observed_order": 1.0219600889504252,
-     "error_estimate_pct": 0.08016389198860659,
-     "last_change_pct": 0.08268928840461713,
-     "monotone": true
+     "extrapolated": 31.63586730570097,
+     "observed_order": 1.6344156061905957,
+     "error_estimate_pct": 0.0018664136445465578,
+     "last_change_pct": 0.003928160423444081,
+     "monotone": true,
+     "extrapolation_band_pct": 0.001411702925679823
     },
     "entities": [
      {
@@ -603,14 +732,39 @@
      "d_min_m": 5e-05,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
     },
-    "runtime_s": 42.767022915999405,
+    "runtime_s": 29.438842125004157,
     "cross_checks": [
      {
       "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
       "value": 31.65615113702876,
-      "diff_pct_tool_vs_this": -0.13977644941485767
+      "diff_pct_tool_vs_this": -0.06594069942804502
      }
     ]
    }
@@ -618,13 +772,15 @@
   {
    "benchmark": "V3",
    "quantity": "C11",
-   "tool_value": 1.3959202766771942e-10,
-   "reference_value": 1.3952418267025245e-10,
+   "tool_value": 1.3952252854978814e-10,
+   "reference_value": 1.3952075695320217e-10,
    "unit": "F/m",
-   "error_pct": 0.04862597735283309,
+   "error_pct": 0.001269772774070439,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.001269772774070439,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -634,8 +790,8 @@
     "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 229683 elements, 115076 vertices",
-    "dofs": 459834,
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
     "frequency_hz": 0.0,
     "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
     "convergence": {
@@ -643,25 +799,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 1.398237803656321e-10,
-       "dofs": 29650
+       "value": 1.395381119665791e-10,
+       "dofs": 34474
       },
       {
        "scale": 1.0,
-       "value": 1.3966675267019683e-10,
-       "dofs": 115978
+       "value": 1.3952630186821036e-10,
+       "dofs": 136614
       },
       {
        "scale": 0.5,
-       "value": 1.3959202766771942e-10,
-       "dofs": 459834
+       "value": 1.3952252854978814e-10,
+       "dofs": 554398
       }
      ],
-     "extrapolated": 1.3952418267025245e-10,
-     "observed_order": 1.0713560890683254,
-     "error_estimate_pct": 0.04862597735283309,
-     "last_change_pct": -0.05353099580678915,
-     "monotone": true
+     "extrapolated": 1.3952075695320217e-10,
+     "observed_order": 1.64611522496145,
+     "error_estimate_pct": 0.001269772774070439,
+     "last_change_pct": -0.0027044510026021274,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0009623140784169708
     },
     "entities": [
      {
@@ -674,22 +831,49 @@
      "d_min_m": 5e-05,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
     },
-    "runtime_s": 42.767022915999405,
+    "runtime_s": 29.438842125004157,
     "cross_checks": []
    }
   },
   {
    "benchmark": "V3",
    "quantity": "C12",
-   "tool_value": -3.9099837374140954e-11,
-   "reference_value": -3.904299400367366e-11,
+   "tool_value": -3.904083167048216e-11,
+   "reference_value": -3.903947130368739e-11,
    "unit": "F/m",
-   "error_pct": -0.14559173013714763,
+   "error_pct": -0.003484593283007468,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.003484593283007468,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -699,8 +883,8 @@
     "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 229683 elements, 115076 vertices",
-    "dofs": 459834,
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
     "frequency_hz": 0.0,
     "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
     "convergence": {
@@ -708,25 +892,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": -3.929773839313165e-11,
-       "dofs": 29650
+       "value": -3.9053691476656884e-11,
+       "dofs": 34474
       },
       {
        "scale": 1.0,
-       "value": -3.916332907630182e-11,
-       "dofs": 115978
+       "value": -3.904386955915104e-11,
+       "dofs": 136614
       },
       {
        "scale": 0.5,
-       "value": -3.9099837374140954e-11,
-       "dofs": 459834
+       "value": -3.904083167048216e-11,
+       "dofs": 554398
       }
      ],
-     "extrapolated": -3.904299400367366e-11,
-     "observed_order": 1.0819931836166574,
-     "error_estimate_pct": 0.14559173013714763,
-     "last_change_pct": 0.16238354536701566,
-     "monotone": true
+     "extrapolated": -3.903947130368739e-11,
+     "observed_order": 1.692935705807681,
+     "error_estimate_pct": 0.003484593283007468,
+     "last_change_pct": 0.007781311357620969,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0026614232984556517
     },
     "entities": [
      {
@@ -739,22 +924,49 @@
      "d_min_m": 5e-05,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
     },
-    "runtime_s": 42.767022915999405,
+    "runtime_s": 29.438842125004157,
     "cross_checks": []
    }
   },
   {
    "benchmark": "V3",
    "quantity": "L11",
-   "tool_value": 2.861275005867954e-07,
-   "reference_value": 2.8623003551841525e-07,
+   "tool_value": 2.862130831080254e-07,
+   "reference_value": 2.8621550047863694e-07,
    "unit": "H/m",
-   "error_pct": -0.03582256188948141,
+   "error_pct": -0.0008445980764588089,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0008445980764588089,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -764,8 +976,8 @@
     "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 229683 elements, 115076 vertices",
-    "dofs": 459834,
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
     "frequency_hz": 0.0,
     "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
     "convergence": {
@@ -773,25 +985,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 2.858289452104362e-07,
-       "dofs": 29650
+       "value": 2.8619366975936977e-07,
+       "dofs": 34474
       },
       {
        "scale": 1.0,
-       "value": 2.8602724062868174e-07,
-       "dofs": 115978
+       "value": 2.8620823598008676e-07,
+       "dofs": 136614
       },
       {
        "scale": 0.5,
-       "value": 2.861275005867954e-07,
-       "dofs": 459834
+       "value": 2.862130831080254e-07,
+       "dofs": 554398
       }
      ],
-     "extrapolated": 2.8623003551841525e-07,
-     "observed_order": 0.9839058069658109,
-     "error_estimate_pct": 0.03582256188948141,
-     "last_change_pct": 0.035040308222041315,
-     "monotone": true
+     "extrapolated": 2.8621550047863694e-07,
+     "observed_order": 1.5874245434335412,
+     "error_estimate_pct": 0.0008445980764588089,
+     "last_change_pct": 0.0016935382149481572,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0006337186962020729
     },
     "entities": [
      {
@@ -804,22 +1017,49 @@
      "d_min_m": 5e-05,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
     },
-    "runtime_s": 42.767022915999405,
+    "runtime_s": 29.438842125004157,
     "cross_checks": []
    }
   },
   {
    "benchmark": "V3",
    "quantity": "L12",
-   "tool_value": 1.0755794115984154e-07,
-   "reference_value": 1.0749970998454947e-07,
+   "tool_value": 1.0750852710928589e-07,
+   "reference_value": 1.0750737009479736e-07,
    "unit": "H/m",
-   "error_pct": 0.05416868129266454,
+   "error_pct": 0.001076218762961419,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.001076218762961419,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -829,8 +1069,8 @@
     "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 229683 elements, 115076 vertices",
-    "dofs": 459834,
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
     "frequency_hz": 0.0,
     "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
     "convergence": {
@@ -838,25 +1078,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 1.0772964722168037e-07,
-       "dofs": 29650
+       "value": 1.0751833584161214e-07,
+       "dofs": 34474
       },
       {
        "scale": 1.0,
-       "value": 1.0761542305883904e-07,
-       "dofs": 115978
+       "value": 1.0751093205043187e-07,
+       "dofs": 136614
       },
       {
        "scale": 0.5,
-       "value": 1.0755794115984154e-07,
-       "dofs": 459834
+       "value": 1.0750852710928589e-07,
+       "dofs": 554398
       }
      ],
-     "extrapolated": 1.0749970998454947e-07,
-     "observed_order": 0.990688239741424,
-     "error_estimate_pct": 0.05416868129266454,
-     "last_change_pct": -0.053442728986489205,
-     "monotone": true
+     "extrapolated": 1.0750737009479736e-07,
+     "observed_order": 1.6222626167714906,
+     "error_estimate_pct": 0.001076218762961419,
+     "last_change_pct": -0.0022369771130227954,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0008123474797967174
     },
     "entities": [
      {
@@ -869,22 +1110,49 @@
      "d_min_m": 5e-05,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
     },
-    "runtime_s": 42.767022915999405,
+    "runtime_s": 29.438842125004157,
     "cross_checks": []
    }
   },
   {
    "benchmark": "V3",
    "quantity": "NEXT",
-   "tool_value": 0.16400248143808627,
-   "reference_value": 0.16385075103033567,
+   "tool_value": 0.16386037182431099,
+   "reference_value": 0.1638570267913764,
    "unit": "1",
-   "error_pct": 0.09260281493766738,
+   "error_pct": 0.002041433925715219,
    "tolerance_pct": 10.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.002041433925715219,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -894,8 +1162,8 @@
     "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 229683 elements, 115076 vertices",
-    "dofs": 459834,
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
     "frequency_hz": 0.0,
     "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
     "convergence": {
@@ -903,25 +1171,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": 0.16448860146853334,
-       "dofs": 29650
+       "value": 0.16389053755844443,
+       "dofs": 34474
       },
       {
        "scale": 1.0,
-       "value": 0.16416184797193367,
-       "dofs": 115978
+       "value": 0.16386761426602836,
+       "dofs": 136614
       },
       {
        "scale": 0.5,
-       "value": 0.16400248143808627,
-       "dofs": 459834
+       "value": 0.16386037182431099,
+       "dofs": 554398
       }
      ],
-     "extrapolated": 0.16385075103033567,
-     "observed_order": 1.0358539718352833,
-     "error_estimate_pct": 0.09260281493766738,
-     "last_change_pct": -0.09717324545944046,
-     "monotone": true
+     "extrapolated": 0.1638570267913764,
+     "observed_order": 1.6622661949638322,
+     "error_estimate_pct": 0.002041433925715219,
+     "last_change_pct": -0.0044198860509976085,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0015513093969485253
     },
     "entities": [
      {
@@ -934,22 +1203,49 @@
      "d_min_m": 5e-05,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
     },
-    "runtime_s": 42.767022915999405,
+    "runtime_s": 29.438842125004157,
     "cross_checks": []
    }
   },
   {
    "benchmark": "V3",
    "quantity": "FEXT",
-   "tool_value": -0.047904171825174924,
-   "reference_value": -0.047904171825174924,
+   "tool_value": -0.04790334013481906,
+   "reference_value": -0.04790334013481906,
    "unit": "1",
-   "error_pct": 0.0,
+   "error_pct": 0.0017912428017768268,
    "tolerance_pct": 10.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.0017912428017768268,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -959,8 +1255,8 @@
     "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
     "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
     "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
-    "mesh": "gmsh 4.15.2 triangles: 229683 elements, 115076 vertices",
-    "dofs": 459834,
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
     "frequency_hz": 0.0,
     "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
     "convergence": {
@@ -968,25 +1264,26 @@
      "levels": [
       {
        "scale": 2.0,
-       "value": -0.04792530825670502,
-       "dofs": 29650
+       "value": -0.0479027613984786,
+       "dofs": 34474
       },
       {
        "scale": 1.0,
-       "value": -0.04791817116747013,
-       "dofs": 115978
+       "value": -0.047903619463610575,
+       "dofs": 136614
       },
       {
        "scale": 0.5,
-       "value": -0.047904171825174924,
-       "dofs": 459834
+       "value": -0.04790334013481906,
+       "dofs": 554398
       }
      ],
-     "extrapolated": -0.047904171825174924,
+     "extrapolated": -0.04790334013481906,
      "observed_order": null,
-     "error_estimate_pct": 0.029223639114975136,
-     "last_change_pct": 0.029223639114975136,
-     "monotone": false
+     "error_estimate_pct": 0.0017912428017768268,
+     "last_change_pct": 0.0005831092168679025,
+     "monotone": false,
+     "extrapolation_band_pct": 0.0017912428017768268
     },
     "entities": [
      {
@@ -999,9 +1296,34 @@
      "d_min_m": 5e-05,
      "d_max_m": 0.1,
      "lc_inside_m": null,
-     "balls": []
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
     },
-    "runtime_s": 42.767022915999405,
+    "runtime_s": 29.438842125004157,
     "cross_checks": []
    }
   },
@@ -1051,14 +1373,15 @@
      "observed_order": 1.8051593144394555,
      "error_estimate_pct": 9.905619113794588e-05,
      "last_change_pct": 0.0002471134934646324,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 7.701763737287171e-05
     },
     "entities": [
      {
       "benchmark": "V4a"
      }
     ],
-    "runtime_s": 8.650182750017848,
+    "runtime_s": 6.028566708002472,
     "current_balance_rel": 4.3309800190627357e-13,
     "cross_checks": [
      {
@@ -1078,6 +1401,8 @@
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.003501381736152632,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     -0.0125,
@@ -1118,14 +1443,15 @@
      "observed_order": 0.26207114058577785,
      "error_estimate_pct": 0.003501381736152632,
      "last_change_pct": 0.0006974963232279434,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 0.001909264941325845
     },
     "entities": [
      {
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      -0.0125,
@@ -1144,6 +1470,8 @@
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 6.49584669764076e-05,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     0.0,
@@ -1184,14 +1512,15 @@
      "observed_order": 2.410861697641994,
      "error_estimate_pct": 6.49584669764076e-05,
      "last_change_pct": 0.0002804855557658107,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 5.46768424419417e-05
     },
     "entities": [
      {
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0,
@@ -1206,10 +1535,12 @@
    "tool_value": 0.00025964459576275294,
    "reference_value": 0.00025964459576275294,
    "unit": "V",
-   "error_pct": 0.0,
+   "error_pct": 0.0020904639676494544,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.0020904639676494544,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     0.0125,
@@ -1248,16 +1579,17 @@
      ],
      "extrapolated": 0.00025964459576275294,
      "observed_order": null,
-     "error_estimate_pct": 0.0001884661760428193,
+     "error_estimate_pct": 0.0020904639676494544,
      "last_change_pct": -0.0001884661760428193,
-     "monotone": false
+     "monotone": false,
+     "extrapolation_band_pct": 0.0020904639676494544
     },
     "entities": [
      {
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0125,
@@ -1276,6 +1608,8 @@
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 1.8074220118684827e-07,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     -0.0125,
@@ -1316,14 +1650,15 @@
      "observed_order": 6.7497892403783215,
      "error_estimate_pct": 1.8074220118684827e-07,
      "last_change_pct": 1.927055652690901e-05,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 1.790782017060631e-07
     },
     "entities": [
      {
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      -0.0125,
@@ -1342,6 +1677,8 @@
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 9.343181114047702e-05,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     0.0,
@@ -1382,14 +1719,15 @@
      "observed_order": 2.247141425126579,
      "error_estimate_pct": 9.343181114047702e-05,
      "last_change_pct": 0.00035012786872027724,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 7.717548530119438e-05
     },
     "entities": [
      {
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0,
@@ -1408,6 +1746,8 @@
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.00028925407688118536,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     0.0125,
@@ -1448,14 +1788,15 @@
      "observed_order": 2.2334229526058667,
      "error_estimate_pct": 0.00028925407688118536,
      "last_change_pct": 0.001070961611684594,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 0.00023852985029712914
     },
     "entities": [
      {
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0125,
@@ -1474,6 +1815,8 @@
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 2.3034808262794398e-05,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     -0.0125,
@@ -1514,14 +1857,15 @@
      "observed_order": 3.262366124304258,
      "error_estimate_pct": 2.3034808262794398e-05,
      "last_change_pct": 0.00019799698712801025,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 2.0860801315355402e-05
     },
     "entities": [
      {
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      -0.0125,
@@ -1540,6 +1884,8 @@
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0015351790073366094,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     0.0,
@@ -1580,14 +1926,15 @@
      "observed_order": 0.9958274249636643,
      "error_estimate_pct": 0.0015351790073366094,
      "last_change_pct": 0.0015263351526005214,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 0.001022465516862998
     },
     "entities": [
      {
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0,
@@ -1602,10 +1949,12 @@
    "tool_value": 7.129454750755577e-05,
    "reference_value": 7.129454750755577e-05,
    "unit": "V",
-   "error_pct": 0.0,
+   "error_pct": 0.005527360478115904,
    "tolerance_pct": 3.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.005527360478115904,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     0.0125,
@@ -1644,16 +1993,17 @@
      ],
      "extrapolated": 7.129454750755577e-05,
      "observed_order": null,
-     "error_estimate_pct": 6.368786027740956e-05,
+     "error_estimate_pct": 0.005527360478115904,
      "last_change_pct": -6.368786027740956e-05,
-     "monotone": false
+     "monotone": false,
+     "extrapolation_band_pct": 0.005527360478115904
     },
     "entities": [
      {
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0125,
@@ -1672,6 +2022,8 @@
    "tolerance_pct": 10.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.31775504050009257,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -1714,7 +2066,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 6.408891625003889,
+    "runtime_s": 4.3206315000134055,
     "current_balance_rel": 2.2513935160617393e-12,
     "J_max_A_per_m2": 8009282.575034689
    }
@@ -1765,7 +2117,8 @@
      "observed_order": 1.2860026004047909,
      "error_estimate_pct": 0.0067766227056319725,
      "last_change_pct": 0.009748931237081676,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 0.004805823239448651
     },
     "entities": [
      {
@@ -1780,7 +2133,7 @@
      "lc_inside_m": 6.25e-05,
      "balls": []
     },
-    "runtime_s": 2.0477357910131104,
+    "runtime_s": 1.8272471249802038,
     "cross_checks": [
      {
       "method": "skin-depth shell r/(2 delta) + 1/4 (tier 0)",
@@ -1819,6 +2172,8 @@
    "tolerance_pct": 10.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.005289354191067053,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -1855,7 +2210,8 @@
      "observed_order": 2.4144633711377823,
      "error_estimate_pct": 0.005289354191067053,
      "last_change_pct": 0.022910522605187847,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 0.004453913085477892
     },
     "entities": [
      {
@@ -1870,7 +2226,7 @@
      "lc_inside_m": 6.25e-05,
      "balls": []
     },
-    "runtime_s": 8.533610333019169,
+    "runtime_s": 5.879228083998896,
     "cross_checks": [],
     "skin_depth_m": 6.600614287034597e-05,
     "loop": {
@@ -1909,10 +2265,12 @@
    "tool_value": 1.4836325039000313,
    "reference_value": 1.4836325039000313,
    "unit": "1",
-   "error_pct": 0.0,
+   "error_pct": 0.42871525534561394,
    "tolerance_pct": 10.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.42871525534561394,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": null,
    "peak_location_error_mm": null,
@@ -1947,9 +2305,10 @@
      ],
      "extrapolated": 1.4836325039000313,
      "observed_order": null,
-     "error_estimate_pct": 0.03316071636383884,
+     "error_estimate_pct": 0.42871525534561394,
      "last_change_pct": 0.03316071636383884,
-     "monotone": false
+     "monotone": false,
+     "extrapolation_band_pct": 0.42871525534561394
     },
     "entities": [
      {
@@ -1964,7 +2323,7 @@
      "lc_inside_m": 1.3999999999999998e-05,
      "balls": []
     },
-    "runtime_s": 38.720931874995586,
+    "runtime_s": 20.92071649999707,
     "cross_checks": [
      {
       "method": "skin-depth shell, no proximity (tier 0)",
@@ -2052,7 +2411,8 @@
      "observed_order": 0.9728833463010813,
      "error_estimate_pct": 0.64369955059341,
      "last_change_pct": -0.6157641325394771,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 0.4264360269037565
     },
     "entities": [
      {
@@ -2067,7 +2427,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 16.394301874999655,
+    "runtime_s": 9.275186832994223,
     "cross_checks": [
      {
       "method": "naive V/gap screen (tier 0, screen only)",
@@ -2101,6 +2461,8 @@
    "tolerance_pct": 10.0,
    "status": "SELF-REF",
    "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.6397322780070187,
    "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
    "tool_location_m": [
     0.00025000543931498573,
@@ -2140,7 +2502,8 @@
      "observed_order": 1.244319599842608,
      "error_estimate_pct": 0.6397322780070187,
      "last_change_pct": -0.8702695850744214,
-     "monotone": true
+     "monotone": true,
+     "extrapolation_band_pct": 0.4498482267094999
     },
     "entities": [
      {
@@ -2162,7 +2525,7 @@
       ]
      ]
     },
-    "runtime_s": 12.325429541990161,
+    "runtime_s": 10.033449375012424,
     "cross_checks": [
      {
       "method": "naive V/gap screen (tier 0, screen only)",

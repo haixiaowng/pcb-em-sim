@@ -112,13 +112,21 @@ def self_ref_row(case_id: str, quantity: str, value: float, unit: str, prov: dic
     tol = tolerance(quantity) if tol is None else tol
     conv = prov.get("convergence") or {}
     ref = conv.get("extrapolated") if converged is None else converged
-    if error_pct is None:
+    non_monotone = converged is None and error_pct is None and conv.get("monotone") is False
+    if non_monotone:
+        # no extrapolation exists: comparing the finest value with itself would always give 0 %; use the
+        # largest recent mesh-to-mesh change instead
+        error_pct = float(conv.get("error_estimate_pct") or 0.0)
+    elif error_pct is None:
         error_pct = 100.0 * (value - ref) / abs(ref) if ref else float("nan")
-    ok = bool(math.isfinite(error_pct) and abs(error_pct) <= tol)
+    est = conv.get("error_estimate_pct")
+    ok = bool(math.isfinite(error_pct) and abs(error_pct) <= tol and (est is None or est <= tol))
     nlev = len(conv.get("levels", []))
     return {"benchmark": case_id, "quantity": quantity, "tool_value": float(value),
             "reference_value": None if ref is None else float(ref), "unit": unit, "error_pct": error_pct,
             "tolerance_pct": tol, "status": "SELF-REF", "self_ref_ok": ok,
+            "convergence_note": "non-monotone" if non_monotone else None,
+            "error_estimate_pct": est,
             "reference_source": f"SELF-REF: the tool's own converged solution (Richardson over {nlev} mesh levels); "
                                 "not validated against COMSOL/Maxwell until reference files are supplied",
             "tool_location_m": location, "peak_location_error_mm": None, "map_file": map_file,

@@ -18,14 +18,16 @@ def richardson(values: Sequence[float], scales: Sequence[float], dofs: Sequence[
     the error indicator. Returns the ``provenance.convergence`` block::
 
         {"method", "levels": [{"scale", "value", "dofs"}], "extrapolated", "observed_order",
-         "error_estimate_pct" (finest vs extrapolated, %), "last_change_pct", "monotone"}
+         "error_estimate_pct" (finest vs extrapolated, %; non-monotone: largest of the last two changes),
+         "extrapolation_band_pct" (spread of the extrapolations with order p and 2p), "last_change_pct",
+         "monotone"}
     """
     v = [float(x) for x in values]
     s = [float(x) for x in scales]
     levels = [{"scale": s[i], "value": v[i], **({"dofs": int(dofs[i])} if dofs else {})} for i in range(len(v))]
     out = {"method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
            "levels": levels, "extrapolated": v[-1], "observed_order": None, "error_estimate_pct": None,
-           "last_change_pct": None, "monotone": None}
+           "last_change_pct": None, "monotone": None, "extrapolation_band_pct": None}
     if len(v) >= 2 and v[-1] != 0:
         out["last_change_pct"] = 100.0 * (v[-1] - v[-2]) / abs(v[-1])
         out["error_estimate_pct"] = abs(out["last_change_pct"])
@@ -33,15 +35,20 @@ def richardson(values: Sequence[float], scales: Sequence[float], dofs: Sequence[
         d1, d2 = v[-2] - v[-3], v[-1] - v[-2]
         r = s[-2] / s[-1]
         q = d2 / d1 if d1 != 0 else float("nan")
+        ref = abs(v[-1]) or 1.0
+        swing = 100.0 * max(abs(d1), abs(d2)) / ref            # largest of the last two mesh-to-mesh changes
         if d1 != 0 and 0 < q < 1 and r > 1:
             p = math.log(1 / q) / math.log(r)
             ext = v[-1] + d2 / (r**p - 1)
+            ext2 = v[-1] + d2 / (r**(2 * p) - 1)                # same data, order assumed twice as high
             out.update(extrapolated=ext, observed_order=p, monotone=True,
-                       error_estimate_pct=100.0 * abs(v[-1] - ext) / abs(ext) if ext else None)
-        elif d2 == 0:
-            out.update(monotone=True, error_estimate_pct=0.0)
+                       error_estimate_pct=100.0 * abs(v[-1] - ext) / abs(ext) if ext else None,
+                       extrapolation_band_pct=100.0 * abs(ext - ext2) / abs(ext) if ext else None)
         else:
-            out["monotone"] = False
+            # oscillating, diverging or stalled (d2 == 0) sequence: no extrapolation; the uncertainty is the
+            # largest recent mesh-to-mesh change, never zero by construction
+            out.update(monotone=False, error_estimate_pct=swing, extrapolation_band_pct=swing)
+    return out
     return out
 
 

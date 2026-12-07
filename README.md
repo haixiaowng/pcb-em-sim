@@ -65,7 +65,7 @@ tolerances (Z0/ε_eff 3 %, DC R/IR 3 %, L 5 %, AC R 10 %, peak E/H 10 %, map L2 
 COMSOL/Maxwell are verified.
 
 Measured on an Apple M3 (8 cores, 4 worker processes): J4 subset quick profile 28-53 s (the upper value with
-other applications using ~2.5 cores), full profile 116 s (6 PASS, 0 FAIL, 23/23 SELF-REF converged). The 4-layer MPPT GND net at h = 0.4 mm (198k DOFs) solves in 8.5 s, current
+other applications using ~2.5 cores; 39 s after the corner grading), full profile 91-189 s depending on load (6 PASS, 0 FAIL, 23/23 SELF-REF converged). The 4-layer MPPT GND net at h = 0.4 mm (198k DOFs) solves in 8.5 s, current
 balance 6e-13.
 
 The overview page `docs/verification/index.html` shows both benchmark tables, cross-section field plots, tier-0

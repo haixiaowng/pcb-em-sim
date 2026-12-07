@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import math
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Sequence
 
 import numpy as np
@@ -131,6 +131,23 @@ class MeshSpec:
     def to_dict(self) -> dict:
         return {"lc_min_m": self.lc_min, "lc_max_m": self.lc_max, "d_min_m": self.d_min, "d_max_m": self.d_max,
                 "lc_inside_m": self.lc_inside, "balls": [list(b) for b in self.balls]}
+
+
+def with_corner_balls(spec: MeshSpec, xs: CrossSection, *, radius: float | None = None,
+                      lc: float | None = None) -> MeshSpec:
+    """``spec`` plus graded refinement balls at every sharp copper corner (rect conductors without rounding)
+    and at both edges of zero-thickness strips. The field is singular there; without local grading P2 converges
+    at order ~0.7 instead of ~2 and the Richardson extrapolation is weak. Defaults: radius d_min/5, size
+    lc_min/20 (both scale with the level through :meth:`MeshSpec.scaled`)."""
+    radius = spec.d_min / 5 if radius is None else radius
+    lc = spec.lc_min / 20 if lc is None else lc
+    pts = []
+    for c in xs.conductors:
+        if c.shape == "rect" and not (c.r and c.r > 0):
+            pts += [(x, y) for x in (c.x, c.x + c.w) for y in (c.y, c.y + c.t)]
+        elif c.shape == "strip":
+            pts += [(c.x, c.y), (c.x + c.w, c.y)]
+    return replace(spec, balls=list(spec.balls) + [(x, y, radius, lc) for x, y in pts])
 
 
 # ---------------------------------------------------------------------------------------------

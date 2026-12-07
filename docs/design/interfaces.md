@@ -251,13 +251,18 @@ Field-map CSV (tool output and reference input), the report's documented format:
   `summary` {passed, failed, self_ref, self_ref_converged}. A case whose solver raises gets FAIL rows with the error in
   `reference_source` and `provenance.error` (never a silent gap).
 - Rows: `provenance.convergence` is the Richardson block `{method, levels: [{scale, value, dofs}], extrapolated,
-  observed_order, error_estimate_pct, last_change_pct, monotone}` (scale = element-size factor; 3 levels, h ratio 2 in
+  observed_order, error_estimate_pct, extrapolation_band_pct, last_change_pct, monotone}` (scale = element-size
+  factor; `error_estimate_pct` = finest vs extrapolated, or, when the levels are not monotonically converging
+  (`monotone: false`, including a stalled last step), the largest of the last two mesh-to-mesh changes;
+  `extrapolation_band_pct` = spread of the extrapolations with order p and 2p; 3 levels, h ratio 2 in
   `--quick`, sqrt 2 or 2 in full). `provenance.cross_checks` lists the tier-0 closed forms for the same geometry
   (`{method, value, diff_pct_tool_vs_this}`; IPC-2141 only as a labelled comparison), plus `mesh_spec_finest`,
   `runtime_s`, `entities: [{"benchmark": id}]`. V7 rows carry `provenance.h_peak_m` (cell size at the peak) and exact
   rows with a pinned peak location `location_tolerance_mm` = max(0.1 mm, 2 h_peak); a location outside it is FAIL.
-- SELF-REF rows: `reference_value` = the extrapolated value, `error_pct` = finest vs extrapolated, `self_ref_ok` =
-  |error| within the quantity's fixed tolerance (NEXT/FEXT 10 %). `V4b J_map_L2`: `tool_value` = relative L2 of the
+- SELF-REF rows: `reference_value` = the extrapolated value, `error_pct` = finest vs extrapolated (non-monotone
+  levels: `error_pct` = `error_estimate_pct`, `convergence_note: "non-monotone"`), `self_ref_ok` = |error| and the
+  mesh error estimate both within the quantity's fixed tolerance (NEXT/FEXT 10 %); rows also carry
+  `error_estimate_pct`. Sharp copper corners get graded refinement balls (`fem2d.with_corner_balls`). `V4b J_map_L2`: `tool_value` = relative L2 of the
   finest |J| map vs its pointwise Richardson extrapolation (fraction), `reference_value` 0, `error_pct` = 100 x L2,
   `map_file` = `V4b_J.csv` (all 41 x 41 points, `nan` inside via holes; z = 0 is the plane's mid-plane).
 - The printed table shows `SELF-REF ok` / `SELF-REF NOT CONVERGED`, never PASS, and ends with

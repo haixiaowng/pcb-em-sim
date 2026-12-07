@@ -64,7 +64,7 @@ def microstrip(w: float, h: float, t: float, er: float, *, mask: tuple[float, fl
     cond = F.Conductor("strip", "rect" if t > 0 else "strip", -w / 2, h, w, t)
     regs = [F.Region("substrate", "rect", (-W, 0, W, h), er)] + _mask_regions(mask, -W, W, h, [cond])
     xs = F.CrossSection(("box", -W, 0.0, W, W), [cond], regs)
-    base = F.MeshSpec(w / 150, W / 20, w / 20, W / 2)
+    base = F.with_corner_balls(F.MeshSpec(w / 150, W / 20, w / 20, W / 2), xs)
     res, rt = _solve_levels(lambda s: F.capacitance_matrix(xs, base.scaled(s)), scales)
     lps = [F.line_parameters(r["C"], r["C0"]) for r in res]
     hj = T0.hammerstad_jensen(w, h, t, er)
@@ -88,7 +88,7 @@ def stripline(w: float, b: float, t: float, er: float, *, offset: float | None =
     W = max(15 * b, 10 * w)
     cond = F.Conductor("strip", "rect" if t > 0 else "strip", -w / 2, y0, w, t)
     xs = F.CrossSection(("box", -W, 0.0, W, b), [cond], [F.Region("dielectric", "rect", (-W, 0, W, b), er)])
-    base = F.MeshSpec(w / 200, b / 8, w / 20, 2 * w)
+    base = F.with_corner_balls(F.MeshSpec(w / 200, b / 8, w / 20, 2 * w), xs)
     res, rt = _solve_levels(lambda s: F.capacitance_matrix(xs, base.scaled(s)), scales)
     vals = [F.line_parameters(r["C"], r["C0"])["Z0"] for r in res]
     conv = richardson(vals, scales, [r["dofs"] for r in res])
@@ -108,7 +108,7 @@ def coupled_microstrip(w: float, s: float, h: float, t: float, er: float, *, mas
     c2 = F.Conductor("line2", kind, s / 2, h, w, t)
     regs = [F.Region("substrate", "rect", (-W, 0, W, h), er)] + _mask_regions(mask, -W, W, h, [c1, c2])
     xs = F.CrossSection(("box", -W, 0.0, W, W), [c1, c2], regs)
-    base = F.MeshSpec(min(s, w) / 20, W / 20, min(s, w) / 4, W / 2)
+    base = F.with_corner_balls(F.MeshSpec(min(s, w) / 20, W / 20, min(s, w) / 4, W / 2), xs)
     res, rt = _solve_levels(lambda sc: F.capacitance_matrix(xs, base.scaled(sc)), scales)
     lps = [F.line_parameters(r["C"], r["C0"]) for r in res]
     try:
