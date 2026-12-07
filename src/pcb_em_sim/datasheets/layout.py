@@ -123,6 +123,11 @@ class PageLayout:
     text: str  # plain text of the page (lines joined with newlines), used for LLM citation matching
     body_size: float
 
+    @property
+    def column_text(self) -> str:
+        """The page text in column order (text blocks, then table rows): two-column pages read correctly."""
+        return "\n".join([b.text for b in self.blocks] + [r.text for r in self.rows if r.kind == "table"])
+
 
 def union_bbox(boxes: Iterable[BBox]) -> BBox:
     bs = list(boxes)

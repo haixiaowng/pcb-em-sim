@@ -65,14 +65,18 @@ def _compact(s: str) -> str:
 
 
 def citation_matches(cited: str, page_text: str) -> bool:
-    """Whitespace-normalised containment of the cited text in pdfplumber's page text."""
+    """Whitespace-normalised containment of the cited text in pdfplumber's page text.
+
+    ``page_text`` may hold several reading orders of the same page separated by form feeds (line order and
+    column order); the citation must lie inside one of them, never across the separator."""
     c = normalise_ws(cited)
     if not c:
         return False
-    if c in normalise_ws(page_text):
-        return True
     cc = _compact(c)
-    return len(cc) >= 4 and cc in _compact(page_text)
+    for part in page_text.split("\f"):
+        if c in normalise_ws(part) or (len(cc) >= 4 and cc in _compact(part)):
+            return True
+    return False
 
 
 def locate(cited: str, page: PageLayout):
@@ -152,12 +156,14 @@ def parse_response(resp: Any) -> list[dict]:
         text = _get(block, "text", "") or ""
         cits = list(_get(block, "citations", None) or [])
         pieces = text.split("\n")
+        target = len(lines) - 1  # whitespace-only block: cite the current line
         for k, piece in enumerate(pieces):
             if k > 0:
                 lines.append({"text": "", "citations": []})
             lines[-1]["text"] += piece
-        target = lines[-1] if (pieces[-1].strip() or len(lines) == 1) else lines[-2] if len(lines) > 1 else lines[-1]
-        target["citations"].extend(cits)
+            if piece.strip():
+                target = len(lines) - 1
+        lines[target]["citations"].extend(cits)
     out = []
     for i, L in enumerate(lines):
         m = _PROPOSAL.search(L["text"])

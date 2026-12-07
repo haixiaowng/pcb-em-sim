@@ -18,9 +18,10 @@ from .parts import part_token
 from .units import parse_number, parse_unit
 from .vocab import EXAMPLE_SECTIONS, EXCLUDED_SECTIONS, match_label
 
-_HDR = re.compile(r"^(MIN|MINIMUM|TYP|TYPICAL|NOM|NOMINAL|MAX|MAXIMUM|UNITS?|VALUE)(\(\d\))?$", re.I)
+_HDR = re.compile(r"^(MIN|MINIMUM|TYP|TYPICAL|NOM|NOMINAL|MAX|MAXIMUM|UNITS?|VALUE|RATING|LIMITS?)\.?(\(\d\))?$", re.I)
 _HDR_NAME = {"MIN": "min", "MINIMUM": "min", "TYP": "typ", "TYPICAL": "typ", "NOM": "nom", "NOMINAL": "nom",
-             "MAX": "max", "MAXIMUM": "max", "UNIT": "unit", "UNITS": "unit", "VALUE": "value"}
+             "MAX": "max", "MAXIMUM": "max", "UNIT": "unit", "UNITS": "unit", "VALUE": "value", "RATING": "value",
+             "LIMIT": "value", "LIMITS": "value"}
 VALUE_COLS = ("min", "typ", "nom", "max", "value")
 
 
@@ -95,6 +96,32 @@ def _part_tags(text: str, part_names: set[str]) -> tuple[str, ...]:
     return tuple(t for t in found if not any(o != t and o.startswith(t) for o in found))
 
 
+_MINUS_ONLY = re.compile(r"^[\u2212\u2013\-]$")
+
+
+def _join_signs(words: list[Word]) -> list[Word]:
+    """``−`` and ``5`` printed as two words (onsemi) -> ``−5``."""
+    out: list[Word] = []
+    for w in words:
+        if out and _MINUS_ONLY.match(out[-1].text) and parse_number(w.text) is not None and \
+                0 <= w.x0 - out[-1].x1 < 0.6 * max(w.size, 4.0) and abs(w.yc - out[-1].yc) < 0.5 * w.size:
+            m = out.pop()
+            out.append(Word("-" + w.text.lstrip("+"), m.x0, min(m.top, w.top), w.x1, max(m.bottom, w.bottom), w.size,
+                            w.bold))
+        else:
+            out.append(w)
+    return out
+
+
+def _value_range(words: list[Word], hdr: Header):
+    """``4.5 to 20`` written in one value cell (onsemi "Rating" column) -> ((4.5, w), (20, w))."""
+    vals = [w for w in words if w.xc >= hdr.left - 20]
+    for a, t, b in zip(vals, vals[1:], vals[2:]):
+        if t.text.lower() == "to" and parse_number(a.text) is not None and parse_number(b.text) is not None:
+            return (parse_number(a.text), a), (parse_number(b.text), b)
+    return None
+
+
 def row_candidates(page: PageLayout, row: Row, hdr: Header, unit_rows: list[tuple[float, str]],
                    section: str | None, part_names: set[str]) -> list[Candidate]:
     """Candidates from one data row under header ``hdr`` (updates the header's continuation state)."""
@@ -103,7 +130,9 @@ def row_candidates(page: PageLayout, row: Row, hdr: Header, unit_rows: list[tupl
     label_words: list[Word] = []
     cond_words: list[Word] = []
     unit_x = hdr.cols.get("unit")
-    for w in row.words:
+    words = _join_signs(row.words)
+    range_pair = _value_range(words, hdr)
+    for w in words:
         if w.xc >= hdr.left:
             if unit_x is not None and w.xc >= hdr.unit_left - 2 and parse_unit(w.text):
                 unit_word = unit_word or w
@@ -162,7 +191,12 @@ def row_candidates(page: PageLayout, row: Row, hdr: Header, unit_rows: list[tupl
                     symbol = s
                     break
     out: list[Candidate] = []
+    if any(m[0].name == "v_supply" for m in matches) and any(re.match(r"^v\(?in\)?$", x, re.I) for x in symbols):
+        from .vocab import SPEC_BY_NAME
+        matches = [(SPEC_BY_NAME["v_in"], 0, 0, False) if m[0].name == "v_supply" else m for m in matches]
     cols = {c: (v, w) for c, v, w in value_words}
+    if range_pair and "min" not in cols and "max" not in cols:
+        cols = {"min": range_pair[0], "max": range_pair[1]}
     text = (f"{label} | " if inherited else "") + row.text
     for spec, _a, _b, by_symbol in matches:
         if spec.dim != base:
@@ -210,12 +244,18 @@ def table_candidates(page: PageLayout, section_at, part_names: set[str]) -> tupl
     line_hdr: Header | None = None
     # units present per table (for merged unit cells)
     unit_rows: dict[int | None, list[tuple[float, str]]] = {}
-    # first pass: headers per table so unit rows can be classified
+    # first pass: a header per table - its own header row, else the last header above it on the page
+    # (onsemi / ST split one parameter table into several ruled tables under a single header)
+    last_hdr: Header | None = None
     for r in page.rows:
-        if r.kind == "table" and r.table not in headers:
-            h = detect_header(r)
-            if h:
+        h = detect_header(r)
+        if h:
+            last_hdr = h
+            if r.kind == "table" and r.table not in headers:
                 headers[r.table] = h
+            continue
+        if r.kind == "table" and r.table not in headers and last_hdr is not None:
+            headers[r.table] = Header(dict(last_hdr.cols), last_hdr.cond_x0, last_hdr.top, table=r.table).finish()
     for r in page.rows:
         if r.kind == "table" and r.table in headers:
             h = headers[r.table]
@@ -229,12 +269,7 @@ def table_candidates(page: PageLayout, section_at, part_names: set[str]) -> tupl
         if r.kind == "table":
             h = headers.get(r.table)
             if h is None:
-                # header written as a text line just above the table
-                if line_hdr is not None and 0 <= r.top - line_hdr.top < 60:
-                    h = headers[r.table] = Header(dict(line_hdr.cols), line_hdr.cond_x0, line_hdr.top,
-                                                  table=r.table).finish()
-                else:
-                    continue
+                continue
             if r.table not in seen_hdr and detect_header(r):
                 seen_hdr.add(r.table)
                 continue

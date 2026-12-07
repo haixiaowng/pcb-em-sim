@@ -31,6 +31,8 @@ from .vocab import CANONICAL, section_kind
 
 SCHEMA = "pcbem.datasheet_values/1"
 DEFAULT_THRESHOLD = 0.8
+CONFLICT_REL = 0.10  # values closer than this are condition variants, not conflicts
+CONFLICT_SUPPORT = 0.4  # a rival cluster with at least this share of the winner's support makes it ambiguous
 _DOT_LEADER = re.compile(r"\.{4,}|(\.\s){4,}")
 _NUMBERED = re.compile(r"^(\d+(\.\d+){0,4}\.?|Table\s+\d+[\-.]?\d*\.?)\s+[A-Z]")
 
@@ -78,7 +80,7 @@ class FileResult:
     candidates: list[Candidate]
     sections: list[Section]
     pins: list[dict]
-    page_text: dict[int, str] = field(default_factory=dict)
+    page_text: dict[int, str] = field(default_factory=dict)  # line order + "\f" + column order, per page
     layouts: dict[int, PageLayout] = field(default_factory=dict)
     seconds: float = 0.0
 
@@ -186,7 +188,7 @@ def extract_file(path: str | Path, board_values: list[tuple[str, str]] | None = 
         c.key = k
     _fill_sections(sections, layouts)
     res = FileResult(path, _sha256(path), len(layouts), title, info, cands, sections, pins,
-                     page_text={L.number: L.text for L in layouts})
+                     page_text={L.number: L.text + "\n\f\n" + L.column_text for L in layouts})
     if keep_layouts:
         res.layouts = {L.number: L for L in layouts}
     res.seconds = time.perf_counter() - t0
@@ -308,7 +310,7 @@ def select(res: FileResult, threshold: float = DEFAULT_THRESHOLD) -> list[dict]:
                 return sum(pages.values()) + tagged_bonus
 
             # tables beat text (report: exact table cell > labelled line > free text); then support
-            clusters.sort(key=lambda cl: (-max(c.rank for c in cl), -support(cl)))
+            clusters.sort(key=lambda cl: (-max(c.rank for c in cl), -round(support(cl), 6), -len(cl)))
             for cl in clusters:
                 npages = len({c.page for c in cl})
                 for c in cl:
@@ -319,8 +321,11 @@ def select(res: FileResult, threshold: float = DEFAULT_THRESHOLD) -> list[dict]:
             win = clusters[0]
             best = max(win, key=lambda c: (conf[c.key], c.rank, -c.page))
             win_rank = max(c.rank for c in win)
+            # a real conflict: an equally reliable source (same method rank) with a clearly different value
+            # (> 10 %: 27 ns vs 29 ns turn-off/turn-on delays are conditions, not a conflict) and comparable support
             rivals = [cl for cl in clusters[1:] if max(c.rank for c in cl) >= win_rank
-                      and support(cl) >= 0.8 * support(win)]
+                      and not same_value(cl[0].value, win[0].value, CONFLICT_REL)
+                      and support(cl) >= CONFLICT_SUPPORT * support(win)]
             if rivals:
                 conf[best.key] = max(0.0, conf[best.key] - CONFLICT_PENALTY)
                 best.notes.append(

@@ -16,13 +16,17 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
-_PART_RE = re.compile(r"\b([A-Z]{2,6}[0-9][A-Z0-9]{2,15})\b")
-_PART_RE_CASE = re.compile(r"\b([A-Z]{2,6}[0-9][A-Za-z0-9]{2,15})\b")
+_PART_RE = re.compile(r"\b([A-Z]{1,6}[0-9][A-Z0-9]{2,15})\b")
+_PART_RE_CASE = re.compile(r"\b([A-Z]{1,6}[0-9][A-Za-z0-9]{2,15})\b")
+#: document numbers that look like part numbers (TI literature numbers, ST "DS13554", revisions)
+_DOC_NUMBER = re.compile(r"^(DS\d{4,}|SN[A-Z]{2}\d{3}|SL[A-Z]{2}\d{3}|SB[A-Z]{2}\d{3}|SC[A-Z]{2}\d{3}|AN\d{3,}|UG\d+|REV\d+)", re.I)
 
 
 def part_token(tok: str) -> str:
     """Canonical form of a part token: upper case, except a lower-case ``x`` after a digit or capital, which
     datasheets use as a wildcard (``TPS62A02xDRL`` = TPS62A02 in DRL package, any option)."""
+    if not any(c.isupper() for c in tok):
+        return tok.upper()  # an all-lower-case token (file name) has no wildcard convention
     out = []
     for i, ch in enumerate(tok):
         if ch == "x" and i > 0 and (tok[i - 1].isdigit() or tok[i - 1].isupper()) and \
@@ -40,7 +44,7 @@ def tag_matches(tag: str, name: str) -> bool:
     wildcard (``TPS62A02xDRL`` covers ``TPS62A02ADRLR``)."""
     rx = "".join("[A-Z0-9]?" if ch == "x" else re.escape(ch) for ch in tag)
     return re.match(rx, name.upper()) is not None
-_TITLE_TOKEN = re.compile(r"\b([A-Z]{2,6}[0-9][A-Za-z0-9]{2,15})\b")
+_TITLE_TOKEN = re.compile(r"\b([A-Z]{1,6}[0-9][A-Za-z0-9]{2,15})\b")
 
 
 @dataclass
@@ -77,21 +81,25 @@ def normalise_value(v: str) -> str:
 def identify(title: str, stem: str, page_texts: list[str], header_texts: list[str]) -> PartInfo:
     """Find the part family and its member names in a datasheet."""
     stems: list[str] = []
+    counts: Counter = Counter()
+    for t in page_texts:
+        counts.update(part_token(x) for x in _PART_RE_CASE.findall(t))
+    st = stem.upper()
+    if _PART_RE.fullmatch(st) and st in counts and not _DOC_NUMBER.match(st):
+        stems.append(st)  # the file is named after the part
     for tok in _TITLE_TOKEN.findall(title or ""):
+        if _DOC_NUMBER.match(tok):
+            continue
         core = re.split(r"x", tok, maxsplit=1)[0] if re.search(r"[0-9]x", tok) else tok
         core = core.upper()
         if len(core) >= 4 and core not in stems:
             stems.append(core)
     if not stems and page_texts:
-        first = Counter(_PART_RE.findall(page_texts[0]))
+        first = Counter(t for t in _PART_RE.findall(page_texts[0]) if not _DOC_NUMBER.match(t))
         if first:
             stems = [first.most_common(1)[0][0]]
-    st = stem.upper()
     if not stems and _PART_RE.fullmatch(st):
         stems = [st]
-    counts: Counter = Counter()
-    for t in page_texts:
-        counts.update(part_token(x) for x in _PART_RE_CASE.findall(t))
     names = {n for n in counts if any(n.upper().startswith(s) for s in stems)}
     names |= {s for s in stems if s in counts}
     dev: set[str] = set()
