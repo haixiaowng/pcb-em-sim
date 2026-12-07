@@ -260,6 +260,44 @@ def cmd_export_reference(a: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------------------------
+# analyse
+# ---------------------------------------------------------------------------------------------
+def cmd_analyse(a: argparse.Namespace) -> int:
+    from .analysis.orchestrator import analyse
+
+    code, run = analyse(a.board, datasheets=a.datasheets, stackup=a.stackup, overrides=a.overrides,
+                        thresholds=a.thresholds, analyses=a.analyses, profile=a.profile, refine=a.refine,
+                        out=a.out, workers=a.workers)
+    if code == 0:
+        print_run_summary(run)
+    else:
+        print(f"run {run.name}: {'cancelled' if code == 3 else 'failed'} (see {run / 'log.txt'})", file=sys.stderr)
+    return code
+
+
+def print_run_summary(run: Path, out=None) -> None:
+    out = out or sys.stdout
+    res = json.loads((run / "results.json").read_text())
+    man = json.loads((run / "manifest.json").read_text())
+    print(f"\nRun {res['run_id']} ({man['settings']['profile']} profile): {man['status']} in "
+          f"{man['wall_time_s']:.1f} s -> {run}", file=out)
+    for s in man["steps"]:
+        print(f"  {s['name']:<15} {s['status']:<9} {s['elapsed_s']:7.2f} s  {s.get('message', '')[:90]}", file=out)
+    fs = res["findings"]
+    print(f"Findings ({len(fs)}):", file=out)
+    for f in fs[:15]:
+        sug = f.get("suggestion") or {}
+        ba = ""
+        if sug.get("after"):
+            ba = f"  [re-simulated: {sug['before']['value']:.4g} -> {sug['after']['value']:.4g} {sug['after']['unit']}]"
+        print(f"  {f['rank']:>2}. [{f['severity']:<6}] {f['title'][:110]}{ba}", file=out)
+    for r in res.get("refinements", []):
+        print(f"Refinement {r['loop']}: tier 1 {r['tier1']['value'] * 1e9:.3f} nH, tier 2 "
+              f"{r['tier2']['value'] * 1e9:.3f} nH ({r['difference_pct']:+.2f} %)", file=out)
+    print(f"Report: {run / 'report.html'}", file=out)
+
+
+# ---------------------------------------------------------------------------------------------
 # commands filled by later jobs
 # ---------------------------------------------------------------------------------------------
 def _not_implemented(name: str) -> Callable[[argparse.Namespace], int]:
@@ -311,18 +349,29 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--quiet", "-q", action="store_true")
     s.set_defaults(func=cmd_datasheets)
 
-    s = sub.add_parser("analyse", aliases=["analyze"], help="run the field analysis on a board and write a run folder")
-    s.add_argument("board", type=Path)
-    s.add_argument("--datasheets", type=Path)
-    s.add_argument("--stackup", type=Path)
-    s.add_argument("--overrides", type=Path)
-    s.add_argument("--thresholds", type=Path)
-    s.add_argument("--analyses", default="dc,loops,clearance,impedance,acr")
-    s.add_argument("--profile", choices=["smoke", "full"], default="full")
-    s.add_argument("--smoke", action="store_const", dest="profile", const="smoke")
-    s.add_argument("--refine", action="append", default=[], metavar="REGION")
-    s.add_argument("--out", type=Path)
-    s.set_defaults(func=_not_implemented("analyse"))
+    s = sub.add_parser("analyse", aliases=["analyze"], help="run the field analysis on a board and write a run folder",
+                       description="First-pass field analysis: tier-0 closed forms on everything, tier-1 2D/2.5D FEM "
+                                   "and PEEC where it matters (power nets, hot loops, high-voltage gaps, fast-edge "
+                                   "trace classes), tier-2 DOLFINx on --refine regions; ranked findings with "
+                                   "re-simulated suggestions and a self-contained report.html in the run folder.")
+    s.add_argument("board", type=Path, help=".kicad_pcb, Gerber/Excellon folder or .zip, ODB++, IPC-2581")
+    s.add_argument("--datasheets", type=Path, help="folder (or PDF) with the datasheets of the board's parts")
+    s.add_argument("--stackup", type=Path, help="stackup.yaml overriding the board's stackup")
+    s.add_argument("--overrides", type=Path, help="datasheet_overrides.yaml (confirmed/overridden values; optional "
+                                                  "net_voltages: {net: V})")
+    s.add_argument("--thresholds", type=Path, help="YAML with thresholds:/defaults: entries overriding "
+                                                   "config/thresholds.yaml")
+    s.add_argument("--analyses", default="dc,loops,clearance,impedance,acr",
+                   help="comma-separated subset of dc,loops,clearance,impedance,acr")
+    s.add_argument("--profile", choices=["smoke", "full"], default="full",
+                   help="smoke: coarse meshes, commutation loops only (about a minute); full: the first pass (default)")
+    s.add_argument("--smoke", action="store_const", dest="profile", const="smoke", help="= --profile smoke")
+    s.add_argument("--refine", action="append", default=[], metavar="REGION",
+                   help="tier-2 region x0,y0,x1,y1 in mm (board frame) or finding:<id> (repeatable)")
+    s.add_argument("--out", type=Path, help="run folder (default runs/<board>_<date-time>)")
+    s.add_argument("--workers", type=int, help="worker processes for the 2D cross-section solves (default: half "
+                                               "the cores, at most 4; 0 = none)")
+    s.set_defaults(func=cmd_analyse)
 
     s = sub.add_parser("benchmarks", help="run the verification benchmark suite V1-V8",
                        description="Run the verification benchmarks (report Verification plan): every case is solved "

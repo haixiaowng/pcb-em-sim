@@ -1,0 +1,178 @@
+"""Findings: threshold checks on the finding candidates, severity, ranking by impact; tier-2 refinements."""
+from __future__ import annotations
+
+import math
+import time
+
+from .physics import Context, run_loop
+from .results import loc, slug
+
+# how much a violation of each physics matters for this kind of board review (safety first)
+PHYSICS_WEIGHT = {"clearance": 1.6, "dc": 1.3, "loops": 1.2, "acr": 0.8, "impedance": 0.6, "thermal": 1.0,
+                  "pdn": 0.7}
+SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
+NEAR_THRESHOLD = 0.8
+
+
+def severity(ratio: float) -> str | None:
+    if ratio >= 2.0:
+        return "high"
+    if ratio >= 1.0:
+        return "medium"
+    if ratio >= NEAR_THRESHOLD:
+        return "low"
+    return None
+
+
+def build_findings(ctx: Context) -> list[dict]:
+    """Ranked findings (1..n) from the candidates: value over threshold -> medium (>= 2x: high), within 80 % of
+    it -> low. Impact = physics weight x ratio; ties broken by severity."""
+    out = []
+    for c in ctx.candidates:
+        sev = severity(c["ratio"])
+        if sev is None:
+            continue
+        sug = c.get("suggestion")
+        if sug is None:
+            sug = {"text": _default_text(c, sev), "action": "review", "before": {"value": c["value"], "unit": c["unit"],
+                                                                               "result_id": c["result_id"]},
+                   "after": None, "improvement_pct": None}
+        if sev == "low" and not sug.get("after"):
+            sug["text"] = (f"Within {100 * c['ratio']:.0f} % of the threshold {c['threshold']['name']} "
+                           f"(no change required; watch it if the design changes). ") + sug["text"]
+        f = {"id": f"{c['physics']}:{slug(c['result_id'])}", "severity": sev, "physics": c["physics"],
+             "title": c["title"], "nets": list(c["nets"]), "location": c["location"], "value": c["value"],
+             "unit": c["unit"], "threshold": dict(c["threshold"]), "result_id": c["result_id"],
+             "ratio_to_threshold": c["ratio"], "impact": PHYSICS_WEIGHT.get(c["physics"], 1.0) * c["ratio"],
+             "suggestion": sug}
+        if "metric" in c:
+            f["threshold_metric"] = c["metric"]
+        if c.get("loop"):
+            f["loop"] = c["loop"]
+        bb = (c["location"] or {}).get("bbox_m")
+        if bb:
+            f["refine_region_mm"] = ",".join(f"{v * 1e3:.3f}" for v in bb)
+        out.append(f)
+    out.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], -f["impact"]))
+    for k, f in enumerate(out, 1):
+        f["rank"] = k
+    return out
+
+
+def _default_text(c: dict, sev: str) -> str:
+    th = c["threshold"]
+    if c["physics"] == "acr":
+        return (f"Rac/Rdc {c['value']:.2f} exceeds {th['value']:g}: split the current over parallel traces on two "
+                "layers or use a wider, thinner path; the skin depth is below the copper half-thickness here.")
+    if c["physics"] == "dc":
+        return (f"Lower the drop on {', '.join(c['nets'])}: widen the narrowest section between source and load or "
+                "add a parallel path on another layer.")
+    return f"Value {c['value']:.4g} {c['unit']} against {th['name']} = {th['value']:g} {th['unit']}."
+
+
+# ---------------------------------------------------------------------------------------------
+# refinement (tier 2)
+# ---------------------------------------------------------------------------------------------
+def parse_region(spec: str, findings: list[dict]) -> tuple[list[float], dict | None]:
+    """``x0,y0,x1,y1`` in mm or ``finding:<id>`` -> (bbox in m, finding or None)."""
+    from ..errors import PcbEmError
+    if spec.startswith("finding:"):
+        fid = spec[len("finding:"):]
+        f = next((f for f in findings if f["id"] == fid or str(f.get("rank")) == fid), None)
+        if f is None:
+            raise PcbEmError(f"--refine {spec}: no finding {fid!r} in this run (ids: "
+                             + ", ".join(f["id"] for f in findings[:8]) + ")")
+        bb = (f.get("location") or {}).get("bbox_m")
+        if not bb:
+            x, y = f["location"]["x_m"], f["location"]["y_m"]
+            bb = [x - 5e-3, y - 5e-3, x + 5e-3, y + 5e-3]
+        return list(bb), f
+    try:
+        v = [float(t) * 1e-3 for t in spec.split(",")]
+    except ValueError:
+        v = []
+    if len(v) != 4 or v[2] <= v[0] or v[3] <= v[1]:
+        raise PcbEmError(f"--refine {spec!r}: expected x0,y0,x1,y1 in mm (x1 > x0, y1 > y0) or finding:<id>")
+    return v, None
+
+
+def loops_in(ctx: Context, bb: list[float], finding: dict | None):
+    if finding is not None and finding.get("loop"):
+        return [lp for lp in ctx.rec.loops if lp.name == finding["loop"]]
+    out = []
+    tol = 1e-6
+    for lp in ctx.rec.loops:
+        pads = [ctx.board.pad(lp.port[0], n) for n in lp.port[1:]] + \
+               [ctx.board.pad(s[0], n) for s in lp.shorts for n in s[1:]]
+        if all(bb[0] - tol <= p.at[0] <= bb[2] + tol and bb[1] - tol <= p.at[1] <= bb[3] + tol for p in pads):
+            out.append(lp)
+    return out
+
+
+def refine_region(ctx: Context, spec: str, findings: list[dict], *, auto: bool = False) -> dict:
+    """Run the tier-2 DOLFINx solver on the hot loop(s) inside the region; returns the refinement record."""
+    from ..solvers.fem3d_region import refine_loop
+    from ..solvers.peec_board import HotLoop
+    bb, finding = parse_region(spec, findings)
+    lps = loops_in(ctx, bb, finding)
+    rec = {"id": f"refine_{len(ctx.tables.setdefault('_refinements', [])) + 1}", "spec": spec, "auto": auto,
+           "region": {"bbox_m": bb, "layers": ctx.board.copper_layer_names}, "quantity": "loop_L",
+           "finding_id": finding["id"] if finding else None}
+    if not lps:
+        rec.update(status="no_hot_loop", message="no recognised hot loop has all its port and switch pads inside the "
+                   "region; tier 2 needs a loop (port + closed switches) to drive", tier1=None, tier2=None,
+                   difference_pct=None)
+        ctx.run.log(f"refine {spec}: {rec['message']}")
+        return rec
+    lp = max(lps, key=lambda l: (l.kind == "commutation", -(l.bbox_m[2] - l.bbox_m[0])))
+    if lp.name not in ctx.loop_out:
+        ctx.run.log(f"refine: tier-1 PEEC of loop {lp.name} first")
+        run_loop(ctx, lp)
+        out1 = ctx.loop_out[lp.name]
+        cx, cy = (lp.bbox_m[0] + lp.bbox_m[2]) / 2, (lp.bbox_m[1] + lp.bbox_m[3]) / 2
+        ctx.results.add(f"loop_L:{lp.name}:dc", "loop_L", out1["L_h"][0], "H",
+                        dict(out1["provenance"], frequency_hz=0.0), nets=lp.nets,
+                        location=loc(cx, cy, ctx.board.copper_layer_names[0], lp.bbox_m), frequency_hz=0.0)
+    out1 = ctx.loop_out[lp.name]
+    t1_id = next((r["id"] for r in ctx.results.items if r["quantity"] == "loop_L" and r["id"].startswith(
+        f"loop_L:{lp.name}:dc") and r.get("scenario") is None), None)
+    t0 = time.perf_counter()
+    loop = HotLoop(lp.name, tuple(lp.port), [tuple(s) for s in lp.shorts])
+    region_bb = bb if not auto else None
+    out2 = refine_loop(ctx.board, loop, bbox=region_bb, profile=ctx.P["tier2_profile"],
+                       maps_dir=ctx.run.path / "maps")
+    rt = time.perf_counter() - t0
+    prov = dict(out2["provenance"])
+    prov.setdefault("runtime_s", rt)
+    cx, cy = (lp.bbox_m[0] + lp.bbox_m[2]) / 2, (lp.bbox_m[1] + lp.bbox_m[3]) / 2
+    location = loc(cx, cy, ctx.board.copper_layer_names[0], lp.bbox_m)
+    t2_id = ctx.results.add(f"loop_L:{lp.name}:tier2", "loop_L", out2["L_dc"], "H", dict(prov, frequency_hz=0.0),
+                            tier=2, nets=lp.nets, location=location, frequency_hz=0.0, region_m=out2.get("region_m"))
+    r2_id = ctx.results.add(f"loop_R:{lp.name}:tier2", "loop_R", out2["R_dc"], "ohm", dict(prov, frequency_hz=0.0),
+                            tier=2, nets=lp.nets, location=location)
+    e_id = None
+    if out2.get("E_peak_v_per_m"):
+        el = out2.get("E_peak_location_m") or [cx, cy]
+        e_id = ctx.results.add(f"E_peak:{lp.name}:tier2_per_volt", "E_peak", out2["E_peak_v_per_m"], "V/m",
+                               dict(prov, method=prov.get("method", "") + "; electrostatics, 1 V on the port's plus "
+                                    "net (screening value: staircase corners are sharp)"), tier=2, nets=lp.nets,
+                               location=loc(el[0], el[1], ctx.board.copper_layer_names[0]), per_volt=True)
+    L1 = out1["L_h"][0]
+    L2 = out2["L_dc"]
+    R1 = out1["R_ohm"][0]
+    rec.update(status="ok", loop=lp.name, port=list(lp.port), shorts=[list(s) for s in lp.shorts],
+               tier1={"value": L1, "unit": "H", "result_id": t1_id, "provenance": out1["provenance"]},
+               tier2={"value": L2, "unit": "H", "result_id": t2_id, "provenance": ctx.results.get(t2_id)["provenance"]},
+               difference_pct=100 * (L2 - L1) / L1, runtime_s=rt,
+               also=[{"quantity": "loop_R", "tier1": {"value": R1, "unit": "ohm"},
+                      "tier2": {"value": out2["R_dc"], "unit": "ohm", "result_id": r2_id},
+                      "difference_pct": 100 * (out2["R_dc"] - R1) / R1 if R1 else None,
+                      "R_dc_check": out2.get("R_dc_check")}]
+               + ([{"quantity": "E_peak_per_volt", "tier2": {"value": out2["E_peak_v_per_m"], "unit": "V/m",
+                                                            "result_id": e_id}}] if e_id else []),
+               tier2_map=(out2.get("map") or {}).get("file"))
+    ctx.run.log(f"refine {spec}: loop {lp.name}: L_dc tier 1 {L1 * 1e9:.3f} nH, tier 2 {L2 * 1e9:.3f} nH "
+                f"({rec['difference_pct']:+.2f} %), R_dc {R1 * 1e3:.3f} / {out2['R_dc'] * 1e3:.3f} mOhm [{rt:.1f} s]")
+    if math.isfinite(rec["difference_pct"]):
+        ctx.tables.setdefault("_refinements", []).append(rec)
+    return rec

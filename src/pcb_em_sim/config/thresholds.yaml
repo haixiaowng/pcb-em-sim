@@ -1,0 +1,71 @@
+# pcb-em-sim finding thresholds (SI units). `analyse --thresholds FILE` overrides any entry: a user file may
+# give only the entries it changes (same keys). Every threshold is printed in results.json and report.html.
+thresholds:
+  ir_drop_pct_of_rail:
+    value: 2.0
+    unit: "%"
+    description: IR drop from the net's source pad to its load pad, in % of the rail voltage
+  current_density_max_outer:
+    value: 5.0e+7
+    unit: A/m^2
+    description: >-
+      peak in-plane current density on an outer copper layer (50 A/mm^2; points within 0.5 mm of a terminal pad
+      or via barrel excluded, where the 2.5D model has a contact singularity)
+  current_density_max_inner:
+    value: 2.5e+7
+    unit: A/m^2
+    description: peak in-plane current density on an inner copper layer (25 A/mm^2; no convection inside the board)
+  loop_L_max:
+    value: 5.0e-9
+    unit: H
+    description: >-
+      commutation (input-capacitor - switches) loop inductance at 1 MHz, the tier-1 value closest to the
+      switching-edge spectrum
+  gate_loop_L_max:
+    value: 1.0e-8
+    unit: H
+    description: gate-drive loop inductance (driver output - gate path - source return) at 1 MHz
+  overshoot_pct_of_rail:
+    value: 10.0
+    unit: "%"
+    description: switch-node overshoot estimate L di/dt (L at 1 MHz, di/dt = I / t_rise) in % of the rail voltage
+  E_peak_max_outer:
+    value: 1.0e+6
+    unit: V/m
+    description: >-
+      peak |E| at a copper edge on an outer layer (1 kV/mm: a third of the 3 kV/mm uniform-field breakdown of
+      air, margin for humidity, contamination and surface discharge)
+  E_peak_max_inner:
+    value: 1.0e+7
+    unit: V/m
+    description: "peak |E| at a copper edge inside the laminate (10 kV/mm: half of a 20 kV/mm FR-4 dielectric strength)"
+  impedance_deviation_pct:
+    value: 10.0
+    unit: "%"
+    description: "|Z0 - target| / target for electrically long (critical) fast-edge nets"
+  z0_target_ohm:
+    value: 50.0
+    unit: ohm
+    description: single-ended impedance target for critical nets
+  crosstalk_next_pct:
+    value: 5.0
+    unit: "%"
+    description: saturated backward (near-end) crosstalk coefficient |NEXT| of the closest coupled fast-edge pair
+  Rac_Rdc_max:
+    value: 1.5
+    unit: "1"
+    description: AC/DC resistance ratio of a power trace class at a switching harmonic
+
+# values the tool assumes when neither the board nor the datasheets state them; each use is listed as an
+# assumption with its reason in results.json and the report
+defaults:
+  power_stage_current_a: 10.0       # discrete (driver + MOSFET) power stage current, no datasheet states it
+  logic_edge_time_s: 2.0e-9         # rise time of logic nets whose driver has no datasheet value
+  high_voltage_net_v: 100.0         # net name contains HV: voltage class of 100 V MOSFETs / drivers
+  battery_net_v: 30.0               # net name contains BAT: 24 V battery at full charge (about 29 V)
+  battery_cell_net_v: 4.2           # small BAT net without a power connector: one Li-ion cell
+  poe_net_v: 57.0                   # IEEE 802.3 PoE maximum
+  unknown_net_v_near_hv: 0.0        # neighbour of a high-voltage net with no known voltage: worst case 0 V
+  clearance_hv_min_v: 30.0          # nets at or above this voltage get the clearance analysis
+  clearance_search_m: 1.0e-3        # gaps up to this width are examined
+  critical_length_fraction: 0.1667  # a net is electrically long when its delay exceeds t_rise x this
