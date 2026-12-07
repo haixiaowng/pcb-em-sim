@@ -12,3 +12,4 @@ docs/research/trials/**/src/
 .pytest_cache/
 build/
 dist/
+scripts/dev/

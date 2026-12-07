@@ -79,9 +79,11 @@ def select(only: str | None) -> tuple[list[Case], list[str]]:
 # rows
 # ---------------------------------------------------------------------------------------------
 def exact_row(case_id: str, quantity: str, value: float, unit: str, prov: dict, *,
-              location: list[float] | None = None, map_file: str | None = None) -> dict:
-    """A row compared against the pinned reference: PASS/FAIL within the pinned tolerance."""
-    ref = reference(case_id, quantity)
+              location: list[float] | None = None, map_file: str | None = None,
+              ref_quantity: str | None = None) -> dict:
+    """A row compared against the pinned reference: PASS/FAIL within the pinned tolerance (``ref_quantity``:
+    compare against another quantity's pinned value, e.g. V5a ``L_dc_tier2`` against ``L_dc``)."""
+    ref = reference(case_id, ref_quantity or quantity)
     if ref is None:
         raise KeyError(f"no pinned reference for {case_id} {quantity}")
     tol = float(ref["tolerance_pct"])
