@@ -1,0 +1,146 @@
+{
+ "board": "mppt-2420-hc",
+ "board_file": "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+ "profile": "full",
+ "wall_time_s": 349.07,
+ "wall_time_outer_s": null,
+ "steps": [
+  {
+   "name": "import",
+   "status": "done",
+   "elapsed_s": 1.596,
+   "message": "4 copper layers, 99 nets, 172 footprints, 13 stackup assumptions"
+  },
+  {
+   "name": "datasheets",
+   "status": "done",
+   "elapsed_s": 0.105,
+   "message": "3 datasheets, 19 selected values, 0 need review"
+  },
+  {
+   "name": "recognize",
+   "status": "done",
+   "elapsed_s": 0.236,
+   "message": "2 switching stages, 4 hot loops, 7 IR-drop paths, 112 high-voltage gaps, 7 trace classes"
+  },
+  {
+   "name": "dc",
+   "status": "done",
+   "elapsed_s": 90.803,
+   "message": "18 results"
+  },
+  {
+   "name": "loops",
+   "status": "done",
+   "elapsed_s": 167.042,
+   "message": "10 results"
+  },
+  {
+   "name": "clearance",
+   "status": "done",
+   "elapsed_s": 0.25,
+   "message": "60 results, 10 cross-section solves queued"
+  },
+  {
+   "name": "impedance",
+   "status": "done",
+   "elapsed_s": 0.001,
+   "message": "5 results, 15 cross-section solves queued"
+  },
+  {
+   "name": "acr",
+   "status": "done",
+   "elapsed_s": 0.0,
+   "message": "0 results, 24 cross-section solves queued"
+  },
+  {
+   "name": "cross-sections",
+   "status": "done",
+   "elapsed_s": 84.495,
+   "message": "29 2D FEM solves (24 queued before this step, the rest re-simulations)"
+  },
+  {
+   "name": "re-simulate",
+   "status": "done",
+   "elapsed_s": 0.0,
+   "message": "0 loop change(s) re-simulated (DC, clearance and impedance changes run in their steps)"
+  },
+  {
+   "name": "findings",
+   "status": "done",
+   "elapsed_s": 0.0,
+   "message": "13 findings (0 high, 7 medium), 6 with a re-simulated after value"
+  },
+  {
+   "name": "refine",
+   "status": "done",
+   "elapsed_s": 0.0,
+   "message": "no finding needs tier 2"
+  },
+  {
+   "name": "report",
+   "status": "done",
+   "elapsed_s": 4.367,
+   "message": "report.html 3.4 MB"
+  }
+ ],
+ "cpu": "Apple M3",
+ "cores": 8,
+ "ram_gb": 16.0,
+ "os": "Darwin 25.6.0 (arm64)",
+ "python": "3.12.16",
+ "date": "2026-12-07",
+ "tool_version": "0.2.0",
+ "settings": {
+  "profile": "full",
+  "analyses": [
+   "dc",
+   "loops",
+   "clearance",
+   "impedance",
+   "acr"
+  ],
+  "thresholds": "packaged config/thresholds.yaml",
+  "refine": [],
+  "stackup": null,
+  "overrides": null,
+  "datasheets": "/Users/haixi/mimiteam-projects/pcb-em-sim/examples/datasheets"
+ },
+ "run_id": "pcbem_timing_full2",
+ "results": {
+  "n_results": 127,
+  "n_findings": 13,
+  "n_refinements": 0,
+  "n_field_maps": 10
+ },
+ "comparison_to_j1_machine": "Like-for-like step: the J1 trial B14 (coupled 4-layer 100 x 100 mm sheet DC, 50 via links, h = 0.4 mm) takes 16.94 s here with the package's sheet-DC solver (388,987 DOFs) vs 4.98 s (349,887 DOFs, the trial script) on J1's 9800X3D: 3.40x the J1 time for this step (the package meshes each layer with finer elements near barrels and terminals, so it solves 1.11x the DOFs; per DOF Apple M3 + package solver is 3.06x the J1 time). This ratio mixes machine and software (the package solver builds per-layer meshes with via and terminal refinement and couples layers through via links; the trial script used one structured mesh), so it is an upper bound on the machine ratio for this step, not a pure CPU comparison. The report estimated 2-6 min (100-345 s) for the first pass on the 9800X3D; the measured full first pass on this Apple M3 is 349 s (5.8 min, 58 % of the 10-minute budget), with more physics than the estimate (two-level PEEC per loop at 12k filaments: [75.6, 90.1] s per loop, sheet DC at h = 0.4 mm on every power net with 0.3 mm field maps, re-simulated suggestions, and an automatic tier-2 refinement when a loop exceeds its threshold). The 10-minute budget holds on this machine with 251 s to spare; on the 9800X3D the same run should take at most about 103-349 s (lower end if every step scaled like B14 (multi-threaded dense PEEC LU and the parallel 2D solves scale with cores and memory bandwidth rather than with this single-solve ratio)).",
+ "j1_comparable_step": {
+  "name": "J1 trial B14 4-layer sheet DC, h = 0.4 mm",
+  "j1": {
+   "runtime_s": 4.976714061000166,
+   "ndofs_total": 349887,
+   "t_mesh_s": 1.7742673760003527,
+   "t_solve_s": 2.047575356999914,
+   "machine": "AMD Ryzen 7 9800X3D (8 cores / 16 threads), 15 GiB, Linux/WSL2"
+  },
+  "here": {
+   "runtime_s": 16.936564125004224,
+   "ndofs_total": 388987,
+   "load_drop_mV": [
+    5.476710425328853,
+    5.06325903438358,
+    5.067007707518826,
+    4.771936472005359
+   ],
+   "timings": {
+    "mesh_s": 12.182805499061942,
+    "assemble_s": 0.9446690420154482,
+    "solve_s": 3.63166191696655,
+    "total_s": 16.93445833300939
+   }
+  },
+  "ratio_here_over_j1": 3.403161989499653
+ },
+ "budget_s": 600,
+ "within_budget": true
+}

@@ -283,7 +283,18 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
     with run.step("report") as st:
         from ..report.html import write_report
         atomic_write_json(run.path / "results.json", doc)
-        write_report(run.path, doc, run.manifest, board)
+        # the report is the run's last step: render it with the run as it will finish (status done, this
+        # step done, wall time so far) instead of the live 'running' state
+        import copy as _copy
+        snap = _copy.deepcopy(run.manifest)
+        snap["status"] = "done"
+        snap["current_step"] = None
+        for s_ in snap.get("steps", []):
+            if s_.get("name") == "report":
+                s_["status"] = "done"
+                s_["message"] = "this report"
+        snap["wall_time_s"] = round(time.perf_counter() - run.t0, 2)
+        write_report(run.path, doc, snap, board)
         st["message"] = f"report.html {(run.path / 'report.html').stat().st_size / 1e6:.1f} MB"
 
 

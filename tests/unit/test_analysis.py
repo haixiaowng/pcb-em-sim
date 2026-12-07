@@ -190,6 +190,8 @@ def test_analyse_impedance_only(tmp_path):
     for r in res["results"]:
         assert {"tier", "method", "solver", "solver_version", "boundary_conditions"} <= set(r["provenance"])
     assert res["tables"]["impedance"] and len(res["thresholds"]) >= 5
+    page = (run / "report.html").read_text()
+    assert ">running<" not in page and ">done<" in page        # rendered as finished, not mid-step
     assert (run / "report.html").exists() and (run / "board.json").exists() and (run / "geometry.json").exists()
     m = json.loads((run / "manifest.json").read_text())
     assert m["status"] == "done" and {s["name"] for s in m["steps"]} >= {"import", "impedance", "report"}

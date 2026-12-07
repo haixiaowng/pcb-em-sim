@@ -86,23 +86,26 @@ def main() -> int:
     steps = [{"name": s["name"], "status": s["status"], "elapsed_s": s["elapsed_s"], "message": s.get("message", "")}
              for s in man["steps"]]
     loops = res["tables"]["loop_inductance"]
-    per_loop = [round(r_["runtime_s"], 1) for r_ in loops]
+    per_loop = [round(r_["runtime_s"], 1) for r_ in loops if r_.get("runtime_s") is not None]
     note = (
         f"Like-for-like step: the J1 trial B14 (coupled 4-layer 100 x 100 mm sheet DC, 50 via links, h = 0.4 mm) "
         f"takes {b14['runtime_s']:.2f} s here with the package's sheet-DC solver ({b14['ndofs_total']:,} DOFs) vs "
         f"{J1_B14['runtime_s']:.2f} s ({J1_B14['ndofs_total']:,} DOFs, the trial script) on J1's 9800X3D: "
         f"{ratio:.2f}x the J1 time for this step (the package meshes each layer with finer elements near "
         f"barrels and terminals, so it solves {b14['ndofs_total'] / J1_B14['ndofs_total']:.2f}x the DOFs; per DOF "
-        f"this M3 is {ratio * J1_B14['ndofs_total'] / b14['ndofs_total']:.2f}x the J1 time). "
+        f"{mi['cpu']} + package solver is {ratio * J1_B14['ndofs_total'] / b14['ndofs_total']:.2f}x the J1 time). "
+        f"This ratio mixes machine and software (the package solver builds per-layer meshes with via and terminal "
+        f"refinement and couples layers through via links; the trial script used one structured mesh), so it is "
+        f"an upper bound on the machine ratio for this step, not a pure CPU comparison. "
         f"The report estimated 2-6 min ({J1_ESTIMATE_S[0]}-{J1_ESTIMATE_S[1]} s) for the first pass on the "
         f"9800X3D; the measured full first pass on this {mi['cpu']} is {wall:.0f} s "
         f"({wall / 60:.1f} min, {wall / 600 * 100:.0f} % of the 10-minute budget), with more physics than the "
         f"estimate (two-level PEEC per loop at 12k filaments: {per_loop} s per loop, sheet DC at h = 0.4 mm on "
         f"every power net with 0.3 mm field maps, re-simulated suggestions, and an automatic tier-2 refinement "
         f"when a loop exceeds its threshold). The 10-minute budget holds on this machine with "
-        f"{600 - wall:.0f} s to spare; on the 9800X3D the same run should take about {wall / max(ratio, 1e-9):.0f} s "
-        f"if every step scaled like B14 (multi-threaded dense PEEC LU and the parallel 2D solves scale with cores "
-        f"and memory bandwidth rather than with this single-solve ratio).")
+        f"{600 - wall:.0f} s to spare; on the 9800X3D the same run should take at most about {wall / max(ratio, 1e-9):.0f}-{wall:.0f} s "
+        f"(lower end if every step scaled like B14 (multi-threaded dense PEEC LU and the parallel 2D solves scale with cores "
+        f"and memory bandwidth rather than with this single-solve ratio)).")
     doc = {"board": "mppt-2420-hc", "board_file": str(BOARD.relative_to(ROOT)), "profile": "full",
            "wall_time_s": wall, "wall_time_outer_s": wall_outer, "steps": steps,
            "cpu": mi["cpu"], "cores": mi["cores"], "ram_gb": mi["ram_gb"], "os": mi["os"], "python": mi["python"],

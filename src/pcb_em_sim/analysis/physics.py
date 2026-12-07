@@ -221,7 +221,7 @@ def step_dc(ctx: Context) -> None:
             th = ctx.th("current_density_max_outer" if outer else "current_density_max_inner")
             cand = {"physics": "dc", "nets": [path.net], "result_id": jid, "value": jl[1]["J_max"],
                     "unit": "A/m^2", "ratio": jl[1]["J_max"] / th["value"], "threshold": th,
-                    "title": f"Current density {jl[1]['J_max'] / 1e6:.0f} A/mm^2 on {path.net} ({jl[0]}) at "
+                    "title": f"Current density {jl[1]['J_max'] / 1e6:.0f} A/mm^2 on {path.net} (layer {jl[0]}) at "
                              f"{_xy(jl[1]['J_loc'])}, {path.current_a:g} A",
                     "location": loc(*jl[1]["J_loc"], jl[0], [jl[1]["J_loc"][0] - 2e-3, jl[1]["J_loc"][1] - 2e-3,
                                                             jl[1]["J_loc"][0] + 2e-3, jl[1]["J_loc"][1] + 2e-3])}
@@ -239,8 +239,10 @@ def step_dc(ctx: Context) -> None:
                     if sug.get("after") and (sug.get("improvement_pct") or 0) <= 0:
                         a = sug["after"]["value"]
                         cand["suggestion"]["text"] += (
-                            f" Re-simulated alternative: {sug['action'].replace('_', ' ')} here would raise |J| to "
-                            f"{a / 1e6:.0f} A/mm^2 (result {sug['after']['result_id']}), so it is not recommended; "
+                            f" Re-simulated alternative: {sug['action'].replace('_', ' ')} here gives |J| "
+                            f"{jl[1]['J_max'] / 1e6:.0f} -> {a / 1e6:.0f} A/mm^2 "
+                            f"({-(sug.get('improvement_pct') or 0):+.0f} %, result {sug['after']['result_id']}), "
+                            "so it is not recommended; "
                             "the neck needs more copper cross-section on this layer.")
                         cand["suggestion"]["rejected_alternative"] = sug
                         resim_left += 1

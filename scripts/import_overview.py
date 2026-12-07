@@ -111,7 +111,8 @@ def _job_status() -> str:
         ("J6", "full benchmark record, COMSOL / Maxwell reference scripts, verify",
          "<code>export-reference</code>, <code>verify</code>", "done", "verification/full.html",
          "full benchmarks"),
-        ("J7", "board analysis pipeline", "<code>analyse</code>", "not built yet", "", ""),
+        ("J7", "board analysis pipeline: recognition, tiered physics, findings, report", "<code>analyse</code>",
+         "done", "analysis/index.html", "example reports"),
         ("J8", "web UI", "<code>ui</code>", "not built yet", "", ""),
     ]
     rows = "".join(
@@ -142,6 +143,21 @@ def _project_cards() -> str:
             "border-radius:6px;padding:8px 12px;margin:0 10px 10px 0;width:{w}px;min-height:96px'>{body}</div>")
     full = ver / "benchmarks_full.json"
     cards = []
+    ana = OUT / "analysis" / "summary.json"
+    if ana.exists():
+        try:
+            a_ = json.loads(ana.read_text())
+            rows_ = "".join(f"<br>{html.escape(b_['board'])} ({b_['profile']}): <b>{b_['n_findings']} findings</b> "
+                            f"({b_['n_after']} re-simulated), {b_['wall_time_s']:.0f} s" for b_ in a_["runs"])
+            tm_ = a_.get("timing")
+            tline = (f"<br>full first pass on {html.escape(str(tm_['cpu']))}: <b>{tm_['wall_time_s']:.0f} s</b> "
+                     f"of the 600 s budget" if tm_ else "")
+            cards.append(card.format(w=330, body=(
+                "<a href='analysis/index.html'><b>J7: board analysis (<code>analyse</code>)</b></a><br>net and "
+                "loop recognition, sheet DC, PEEC loops, clearance / impedance / AC-R cross-sections, ranked "
+                "findings with re-simulated suggestions" + rows_ + tline)))
+        except (ValueError, KeyError):
+            pass
     if full.exists():
         try:
             d_ = json.loads(full.read_text())
@@ -248,7 +264,8 @@ def main() -> None:
     (OUT / "index.html").write_text(page, encoding="utf-8")
     # the project root page (served by the review gate) is the same page with paths relative to the root
     (ROOT / "index.html").write_text(page.replace("src='import/", "src='docs/import/").replace("src='verification/", "src='docs/verification/").replace("href='verification/", "href='docs/verification/")
-                                  .replace("href='datasheets/", "href='docs/datasheets/"), encoding="utf-8")
+                                  .replace("href='datasheets/", "href='docs/datasheets/")
+                                  .replace("href='analysis/", "href='docs/analysis/"), encoding="utf-8")
     print(f"wrote {OUT / 'index.html'} and {ROOT / 'index.html'}")
 
 
