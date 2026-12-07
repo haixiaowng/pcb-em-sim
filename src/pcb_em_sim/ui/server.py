@@ -32,6 +32,9 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
 from ..errors import InputFileError, PcbEmError
@@ -400,10 +403,6 @@ def write_overrides_yaml(path: Path, rows: list[dict]) -> int:
 # app
 # ------------------------------------------------------------------------------------------------
 def create_app(runs: Path):
-    from fastapi import FastAPI, File, Request, UploadFile
-    from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
-    from fastapi.staticfiles import StaticFiles
-
     st = State(runs)
     app = FastAPI(title="pcb-em-sim UI", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.st = st
@@ -667,8 +666,16 @@ def create_app(runs: Path):
                 args += [opt, str(d / fn)]
         for r in body.get("refine") or []:
             args += ["--refine", str(r)]
-        st.spawn(rid, args, f"{rid}.out")
-        return ok(run_id=rid)
+        proc = st.spawn(rid, args, f"{rid}.out")
+        # wait (briefly) for the run's manifest so the page can show the planned steps at once
+        man = None
+        t0 = time.time()
+        while time.time() - t0 < 15 and proc.poll() is None:
+            man = _read_json(st.runs / rid / "manifest.json")
+            if man and man.get("steps"):
+                break
+            time.sleep(0.1)
+        return ok(run_id=rid, status=(man or {}).get("status", "queued"), steps=(man or {}).get("steps", []))
 
     def _run_or_404(run_id: str) -> Path | None:
         try:

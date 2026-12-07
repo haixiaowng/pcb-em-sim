@@ -557,8 +557,10 @@ $("#start-run").addEventListener("click", async () => {
   const btn = $("#start-run"); btn.disabled = true;
   $("#run-msg").textContent = "";
   try {
+    $("#run-msg").textContent = "starting…";
     const d = await post("/api/runs", { upload_id: S.upload.upload_id, profile: $("#profile-select").value, analyses });
-    watchRun(d.run_id);
+    $("#run-msg").textContent = "";
+    watchRun(d.run_id, d.steps, d.status);
   } catch (e) { $("#run-msg").textContent = e.message; btn.disabled = false; }
 });
 $("#cancel-run").addEventListener("click", async () => {
@@ -572,13 +574,14 @@ $("#cancel-run").addEventListener("click", async () => {
 });
 $("#open-run-btn").addEventListener("click", () => { openRun(S.activeRun).then(() => switchTab("board")); });
 
-function watchRun(id) {
+function watchRun(id, steps = [], status = "queued") {
   S.activeRun = id;
-  $("#progress-card").hidden = false;
-  $("#progress-run-id").textContent = id;
   $("#open-run-btn").hidden = true;
-  const st = $("#run-status"); st.textContent = "queued"; st.className = "status queued";
+  const st = $("#run-status"); st.textContent = status; st.className = "status " + status;
   $("#step-progress-list").innerHTML = ""; $("#run-log").textContent = "";
+  renderSteps(steps || []);
+  $("#progress-run-id").textContent = id;
+  $("#progress-card").hidden = false;
   $("#cancel-run").disabled = false;
   $("#start-run").disabled = true;
   clearTimeout(S.pollTimer);
@@ -1039,6 +1042,7 @@ $("#help-close").addEventListener("click", () => { $("#help").hidden = true; });
 // ------------------------------------------------------------------------------------------------ start
 (async function init() {
   try { S.info = await api("/api/info"); $("#version").textContent = "v" + S.info.version; } catch (e) { /* offline server? */ }
+  loadRuns();          // the runs list is ready before the first click on the Runs tab
   await initConfig();
   const m = location.hash.match(/run=([^&]+)/);
   if (m) { try { await openRun(decodeURIComponent(m[1])); } catch (e) { /* run gone */ } }
