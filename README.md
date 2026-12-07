@@ -104,7 +104,8 @@ What it does (run folder layout and JSON fields: `docs/design/interfaces.md` sec
 The run is cancellation-safe: `manifest.json` is updated at every step (status and elapsed time, for the UI to poll);
 SIGTERM gives `status: cancelled` and exit code 3, failures `status: failed` with the error; `results.json` and
 `report.html` appear only when a run completes. Timing of the full first pass on this machine:
-`docs/timing/first_pass_mppt-2420-hc.json` (written by `scripts/timing_first_pass.py`).
+`docs/timing/first_pass_mppt-2420-hc.json` (written by `scripts/timing_first_pass.py`; 349 s on an Apple M3, budget
+600 s). The smoke profile takes about 20 s on the MPPT board on an idle M3; on a shared, loaded machine expect 2-3x.
 
 Known limits: working voltages from name hints are defaults (override `net_voltages:` in the overrides file);
 interface edge times are typical values, not datasheet values (findings on them are capped at medium); crosstalk
