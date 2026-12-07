@@ -107,3 +107,80 @@ def test_tier2_wire_loop_coarse():
     ref = _grover_rect_loop(a, b, r)
     assert out["L"] == pytest.approx(ref, rel=0.1)
     assert out["dofs_octant"] > 0
+
+
+# ---------------------------------------------------------------------------------------------
+# tier-2 board regions (fem3d_region)
+# ---------------------------------------------------------------------------------------------
+def test_tet_grid_mesh_volume():
+    pytest.importorskip("dolfinx")
+    import ufl
+    from dolfinx import fem
+    from pcb_em_sim.solvers import fem3d_region as FR
+    xl, yl, zl = np.array([0, 1e-3, 3e-3]), np.array([0, 2e-3]), np.array([0, 0.5e-3, 1e-3])
+    msh, nhex = FR.tet_grid_mesh(xl, yl, zl)
+    assert nhex == 4 and msh.topology.index_map(3).size_local == 24
+    vol = fem.assemble_scalar(fem.form(fem.Constant(msh, 1.0) * ufl.dx(domain=msh)))
+    assert vol == pytest.approx(3e-3 * 2e-3 * 1e-3, rel=1e-12)
+
+
+def test_region_nets_never_touch_at_corners():
+    """Two nets meeting at a corner must be separated (P1 conduction couples cells sharing a vertex)."""
+    from shapely.geometry import box
+    from pcb_em_sim.solvers import fem3d_region as FR
+    port = box(0, 0, 1e-3, 1e-3)
+    body = FR.Body("P", "port", [(port, 17.5e-6, 0.4e-3)], (port, 17.5e-6), (port, 17.5e-6))
+    geom = FR.RegionGeometry(layers={"top": (0.0, 35e-6)},
+                             copper={("top", "A"): box(0, 0, 2e-3, 2e-3), ("top", "B"): box(2e-3, 2e-3, 6e-3, 6e-3)},
+                             vias=[], port=body, region=(0, 0, 6e-3, 6e-3))
+    xl, yl, zl, area = FR._grid(geom, 1e-3, 1e-3, 1.8)
+    role, netc, net_id, lay_tag, stats, _ = FR._classify(geom, xl, yl, zl, area)
+    assert stats["corner_separation_cells"] >= 1
+    import itertools
+    for off in [o for o in itertools.product((-1, 0, 1), repeat=3) if o > (0, 0, 0)]:
+        a_ = tuple(slice(max(0, -o), n - max(0, o)) for o, n in zip(off, netc.shape))
+        b_ = tuple(slice(max(0, o), n - max(0, -o)) for o, n in zip(off, netc.shape))
+        A, B = np.abs(netc[a_]), np.abs(netc[b_])
+        assert not np.any((A > 0) & (B > 0) & (A != B))
+
+
+def test_tier2_u_loop_against_tier1():
+    """V5b U-loop through the same tier-2 code path as analyse --refine: within 5 % of tier-1 PEEC, < 60 s."""
+    pytest.importorskip("dolfinx")
+    import time
+    from pcb_em_sim.solvers import fem3d_region as FR
+    from pcb_em_sim.verification.cases_magnetic import V5B, v5b_solve
+    t0 = time.perf_counter()
+    out = FR.solve_region(FR.u_loop_geometry(V5B), "smoke", map_height=None)
+    rt = time.perf_counter() - t0
+    ref = float(v5b_solve(1.0, (0.0,))[0].L[0])
+    assert out["L_dc"] == pytest.approx(ref, rel=0.05)
+    # R: the trace dominates (40 mm of 1 mm x 35 um copper)
+    assert out["R_dc"] == pytest.approx(0.040 * 1.72e-8 / (1e-3 * 35e-6), rel=0.05)
+    prov = out["provenance"]
+    assert prov["tier"] == 2 and "dolfinx" in prov["solver"].lower() and prov["dofs"] > 0
+    assert prov["convergence"]["levels"] and len(prov["convergence"]["levels"]) == 2
+    assert rt < 60
+
+
+@pytest.mark.skipif(not _BOARDS, reason="example board not present")
+def test_tier2_board_region_smoke(tmp_path):
+    pytest.importorskip("dolfinx")
+    import time
+    from pcb_em_sim.board.loader import load_board
+    from pcb_em_sim.solvers import fem3d
+    from pcb_em_sim.solvers.peec_board import HotLoop
+    b = load_board(_BOARDS[0])
+    loop = HotLoop("buck", ("C4", "1", "2"), [("Q1", "2", "3"), ("Q2", "2", "3")])
+    t0 = time.perf_counter()
+    out = fem3d.refine_loop(b, loop, profile="smoke", maps_dir=tmp_path)
+    rt = time.perf_counter() - t0
+    # tier 1 (PEEC, same loop, fine grid): 6.1-6.4 nH
+    assert 5.8e-9 < out["L_dc"] < 6.8e-9
+    assert 1.0e-3 < out["R_dc"] < 2.5e-3
+    v = {t["terminal"]: t["V_per_A"] for t in out["terminals"]}
+    assert v["C4.1"] == pytest.approx(out["R_dc"], rel=1e-6) and v["C4.2"] == pytest.approx(0.0, abs=1e-9)
+    assert 0 < v["Q2.3"] < v["Q2.2"] <= v["Q1.3"] < v["Q1.2"] < v["C4.1"]      # IR drop falls along the loop
+    assert out["E_peak_v_per_m"] > 0 and out["map"]["file"] and Path(out["map"]["file"]).exists()
+    assert out["provenance"]["separation"]["corner_separation_cells"] >= 0
+    assert rt < 60
