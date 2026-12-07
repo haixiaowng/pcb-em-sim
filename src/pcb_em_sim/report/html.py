@@ -648,7 +648,10 @@ def _findings(ctx: _Ctx) -> str:
                 f'({fmt_num(100 * (sv.get("ratio_low") or 0), 3)} … {fmt_num(100 * (sv.get("ratio_high") or 0), 3)} % '
                 f'of the threshold: {e(str(sv.get("severity_low")))} … {e(str(sv.get("severity_high")))})'
                 f'{_errbar(sv)}</p>')
-        if x.get("refine_region_mm") and x.get("physics") == "loops":
+        if x.get("refine_region_mm") and x.get("physics") == "loops" and x.get("loop_kind") == "gate_drive":
+            parts.append('<p class="muted">Tier 2 is not offered for this loop: its 0.25-0.3 mm gate traces are '
+                         'below the tier-2 grid; the tier-1 value above uses a 0.25 mm cut-cell PEEC grid.</p>')
+        elif x.get("refine_region_mm") and x.get("physics") == "loops":
             parts.append(f'<p class="muted">Tier-2 check: <code>--refine finding:{e(str(x.get("id")))}</code> or '
                          f'<code>--refine {e(str(x["refine_region_mm"]))}</code></p>')
         parts.append(_prov_details(ctx, x.get("result_id"), "Provenance"))

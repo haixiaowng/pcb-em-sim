@@ -59,6 +59,8 @@ def build_findings(ctx: Context) -> list[dict]:
             f["threshold_metric"] = c["metric"]
         if c.get("loop"):
             f["loop"] = c["loop"]
+            if c.get("loop_kind"):
+                f["loop_kind"] = c["loop_kind"]
         bb = (c["location"] or {}).get("bbox_m")
         if bb:
             f["refine_region_mm"] = ",".join(f"{v * 1e3:.3f}" for v in bb)

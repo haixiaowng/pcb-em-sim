@@ -563,7 +563,7 @@ def step_loops(ctx: Context) -> None:
               "ratio": L1 / th["value"], "threshold": th, "location": location,
               "title": f"{'Commutation' if lp.kind == 'commutation' else 'Gate-drive'} loop "
                        f"{lp.description}: {L1 * 1e9:.2f} nH at 1 MHz ({L0 * 1e9:.2f} nH DC)",
-              "suggestion": sug, "loop": lp.name, "loop_L": True}
+              "suggestion": sug, "loop": lp.name, "loop_L": True, "loop_kind": lp.kind}
         ctx.candidates.append(lc)
         if ov is not None:
             th = ctx.th("overshoot_pct_of_rail")
@@ -575,7 +575,7 @@ def step_loops(ctx: Context) -> None:
                         before={"value": ov, "unit": "V", "result_id": ov_id})
             oc = {"physics": "loops", "nets": lp.nets, "result_id": ov_id, "value": ov,
                   "unit": "V", "ratio": pct / th["value"], "threshold": th, "metric": pct,
-                  "location": location, "loop": lp.name, "suggestion": osug,
+                  "location": location, "loop": lp.name, "suggestion": osug, "loop_kind": lp.kind,
                   "overshoot": {"L_h": L1, "current_a": lp.current_a, "t_rise_s": lp.t_rise_s, "rail_v": lp.rail_v},
                   "title": f"Switch-node overshoot estimate {ov:.1f} V ({pct:.1f} % of "
                            f"{lp.rail_v:g} V) for loop {lp.name} (L di/dt, {lp.current_a:g} A in "
@@ -642,7 +642,10 @@ def _loop_suggestion(ctx: Context, lp: LoopSpec, L1: float, rid: str) -> dict:
     else:
         fet = lp.shorts[-1][0]
         drive = [n for n in lp.nets[:2] if n in ctx.rec.nets]
-        ln = sum(ctx.rec.nets[n].track_length_m for n in drive)
+        from shapely.geometry import LineString, box as _box
+        W = _box(*gate_window(board, lp))
+        ln = sum(LineString([t.start, t.end]).intersection(W).length for n in drive for t in board.tracks_of_net(n)
+                 if hasattr(t, "end") and not hasattr(t, "mid"))
         ret = lp.nets[2] if len(lp.nets) > 2 else "the source net"
         gpad = board.pad(fet, lp.shorts[-1][1])
         dg = math.dist(pa.at, gpad.at)
@@ -693,20 +696,21 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> bool:
     from shapely.geometry import LineString
     from shapely.strtree import STRtree
     loop_nets = set(lp.nets) | {pa.net, pb.net}
+    other_loop_nets = {n for l_ in ctx.rec.loops for n in l_.nets} - loop_nets   # e.g. a gate resistor's nets
     obst = []                                    # (polygon, net, owner, relocatable)
     for f in board.footprints:
         if f.ref == ref:
             continue
         nets_f = {q.net for q in f.pads if q.net}
         small = (_ref_prefix_any(f.ref) in ("R", "C", "L", "FB") and len([q for q in f.pads if q.net]) <= 2
-                 and not (nets_f & loop_nets))
+                 and not (nets_f & (loop_nets | other_loop_nets)))
         for p in f.pads:
             if len(p.outline) >= 3 and layer in _board_layer_names(board, p.layers):
                 obst.append((Polygon(p.outline), p.net, f.ref, small))
     for t in board.tracks:
         if t.net not in (pa.net, pb.net) and _is_layer(board, t.layer) and board.layer(t.layer).name == layer:
             obst.append((LineString([t.start, t.end]).buffer(t.width / 2), t.net, f"track {t.net}",
-                         t.net not in loop_nets))
+                         t.net not in loop_nets and t.net not in other_loop_nets))
     tree = STRtree([o[0] for o in obst]) if obst else None
     best = None
     for frac in (0.7, 0.6, 0.5, 0.4, 0.3, 0.2):
@@ -748,7 +752,7 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> bool:
         parts_ = [o for o in relocated if not o.startswith("track ")]
         tr_ = sorted({o[len("track "):] for o in relocated if o.startswith("track ")})
         reloc_txt = (" after moving " + ", ".join(parts_ + [f"the {n} tracks" for n in tr_][:3])
-                     + " out of the way (not on the loop's nets; a feedback / signal part can sit further away)")
+                     + " out of the way (small parts and tracks not on any hot loop's nets)")
     b2 = copy.copy(board)
     b2._cache = dict(board._cache)
     geo2 = dict(geo)
@@ -774,11 +778,22 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> bool:
                           runtime_s=time.perf_counter() - t0)
     imp = 100 * (before - L1b) / before
     s = cand["suggestion"]
-    s["text"] = (f"Move {ref} {shift * 1e3:.1f} mm towards {s0.footprint}/{sl.footprint} (to "
-                 f"{_xy((cap_c[0] + dx, cap_c[1] + dy))}, onto the same {pa.net} / {pb.net} copper){reloc_txt}. "
-                 + s["text"]
-                 + f" Re-simulated (tier-1 PEEC, {ref} moved): {before * 1e9:.2f} -> {L1b * 1e9:.2f} nH at 1 MHz "
-                   f"({imp:.0f} % lower).")
+    integrated = s0.footprint == sl.footprint
+    sw = s0.footprint if integrated else f"{s0.footprint}/{sl.footprint}"
+    where = (f"{ref} moved {shift * 1e3:.1f} mm towards {sw} (to {_xy((cap_c[0] + dx, cap_c[1] + dy))}, onto the same "
+             f"{pa.net} / {pb.net} copper){reloc_txt}")
+    if integrated:
+        dominant = (f"what remains is {sw}'s internal switch path and the ground return from {ref}.{b} to "
+                    f"{sl.footprint}.{sl.number}: add a 100 nF 0402 directly across the {sw} VIN/GND pins (the "
+                    f"shortest loop) and ground vias at both GND pads")
+    else:
+        dominant = (f"what remains is set by the switch packages and their spacing ({s0.footprint} to "
+                    f"{sl.footprint}) and the return path under them, not by the capacitor position")
+    small = imp < 3
+    move_gain = (f"Re-simulated (tier-1 PEEC, {where}): {before * 1e9:.2f} -> {L1b * 1e9:.2f} nH at 1 MHz "
+                 + (f"({imp:.0f} % lower)." if not small else f"({imp:+.1f} %): only {shift * 1e3:.1f} mm of the "
+                    f"move is free of other pads, and {dominant}."))
+    s["text"] = ((f"Move {where}. " if not small else "") + s["text"] + " " + move_gain)
     s["after"] = {"value": L1b, "unit": "H", "result_id": aid}
     s["improvement_pct"] = imp
     s["action"] = "move_component"
@@ -795,11 +810,11 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> bool:
             entities=[{"loop": lp.name, "L_result": aid, "current_a": o["current_a"], "t_rise_s": o["t_rise_s"]}]),
             nets=lp.nets, location=cand["location"], scenario="after")
         os_ = oc["suggestion"]
-        os_["text"] = (f"Move {ref} {shift * 1e3:.1f} mm towards {s0.footprint}/{sl.footprint}{reloc_txt}. "
-                       + os_["text"]
-                       + f" Re-simulated (tier-1 PEEC, {ref} moved): L {before * 1e9:.2f} -> {L1b * 1e9:.2f} nH, "
-                         f"overshoot {oc['value']:.2f} -> {ov2:.2f} V ({100 * ov2 / o['rail_v']:.1f} % of "
-                         f"{o['rail_v']:g} V).")
+        os_["text"] = ((f"Move {where}. " if not small else "") + os_["text"]
+                       + f" Re-simulated (tier-1 PEEC, {ref} moved {shift * 1e3:.1f} mm): L {before * 1e9:.2f} -> "
+                         f"{L1b * 1e9:.2f} nH, overshoot {oc['value']:.2f} -> {ov2:.2f} V ({100 * ov2 / o['rail_v']:.1f} "
+                         f"% of {o['rail_v']:g} V)"
+                       + (f"; the move alone does not get there: {dominant}." if small else "."))
         os_.update(after={"value": ov2, "unit": "V", "result_id": oid}, action="move_component",
                    improvement_pct=100 * (oc["value"] - ov2) / oc["value"], modification=s["modification"])
     return True
