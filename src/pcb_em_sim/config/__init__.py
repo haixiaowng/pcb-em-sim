@@ -58,5 +58,6 @@ def load_thresholds(user: str | Path | None = None) -> tuple[dict[str, dict], di
             if k not in de:
                 raise InputFileError(p, f"unknown default {k!r}", "valid names: " + ", ".join(sorted(de)))
             de[k] = v
+            de.setdefault("_user_keys", []).append(k)
             notes.append(f"default {k} = {v} from {p.name}")
     return th, de, notes

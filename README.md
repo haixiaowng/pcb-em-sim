@@ -59,37 +59,55 @@ What it does (run folder layout and JSON fields: `docs/design/interfaces.md` sec
    name hints, datasheet input ranges, propagated through fuses, shunts, filter inductors and diodes), switching stages
    (MOSFET half bridges sharing an inductor net with the gate driver from its datasheet pin table; integrated bucks from
    their VIN/SW/GND pins, or from the board topology without a datasheet), their hot loops (nearest ceramic input
-   capacitor - switches - ground; LM5107 gate-drive loops in the full profile), source -> load paths with currents
-   (input rail, output chain through shunts and fuses, ground return), high-voltage gaps per layer, trace classes
-   (layer, width) with edge times and electrical length.
+   capacitor - switches - ground; gate-drive loops driver -> gate resistor -> gate -> source -> driver return in the
+   full profile), source -> load paths with currents (input rail, output chain through shunts and fuses, ground
+   return), high-voltage gaps per layer, trace classes (layer, width) with edge times and electrical length, and
+   controlled-impedance interfaces by net name (RMII and SD 50 ohm, USB 90 ohm / Ethernet MDI 100 ohm / CAN 120 ohm
+   differential pairs).
+   - **Topology voltages**: the switch node swings 0..V_rail; the high-side drive nets (HO, HB, high-side gate) float
+     `v_drive` above it (driver supply maximum from the datasheet, e.g. LM5107 14 V), the low-side ones sit at
+     `v_drive`; a gap's voltage is the worst case over the switching cycle of the two nets' ranges (HO to SW is
+     14 V, HO to ground 114 V, SW to the rail 100 V).
+   - **Stage current**: user value, else the board's power fuse rating / `fuse_derating` (1.25; MPPT 2420 HC: F1 25 A
+     -> 20 A), else `power_stage_current_a`; integrated regulators use their datasheet `i_out_max`.
 2. **Tier 0 everywhere, tier 1 where it matters**: V/gap screen with the conservative edge bound on every
    high-voltage gap, 2D FEM per flagged gap class; Hammerstad-Jensen / Cohn on every trace class, 2D FEM on the
-   classes with fast nets; 2.5D sheet DC on the power nets (all layers, via barrels), PEEC + Biot-Savart |H| per hot
-   loop; 2D eddy-current AC R per power trace class at the switching harmonics. The 2D solves run in worker processes
-   in parallel with the sheet DC and PEEC.
+   classes with fast nets; Kirschning-Jansen + 2D FEM coupled microstrip (Zdiff = 2 Z0_odd) for the differential
+   pairs; 2.5D sheet DC on the power nets (all layers, via barrels), PEEC + Biot-Savart |H| per hot loop (gate-drive
+   loops on a 0.25 mm cut-cell grid in a tight window: their traces open in the default grid); 2D eddy-current AC R
+   per power trace class at the switching harmonics. The 2D solves run in worker processes in parallel with the
+   sheet DC and PEEC.
 3. **Findings** against `src/pcb_em_sim/config/thresholds.yaml` (`--thresholds FILE` overrides any entry): IR drop %
    of rail, current density (outer / inner), commutation and gate loop L, overshoot L di/dt, peak E (outer / inner),
-   impedance deviation, NEXT, Rac/Rdc. Ranked by severity and impact; each names nets, location, layer, value,
-   threshold and the result id with full provenance. Suggestions are concrete and, where cheap, **re-simulated**:
-   widen the hot-spot track or add stitching vias (sheet DC re-solve), widen a gap (2D FEM), change a trace width
-   (2D FEM), move the loop capacitor towards the switches (PEEC with the copper re-poured).
-4. **Refinement** (`--refine x0,y0,x1,y1` in mm or `finding:<id>`; automatic for the top loop finding in the full
-   profile): DOLFINx tier 2 on the hot loop inside the region, `refinements[]` with tier-1 / tier-2 values,
-   `difference_pct` and both provenances.
+   impedance deviation against the interface target, Rac/Rdc. Severity high (>= 2x the threshold), medium (>= 1x),
+   low (>= 0.8x), info (notes: logic nets with only a default edge time and no impedance requirement, electrically
+   short pairs, below-threshold loop improvements). Ranked by severity and impact; each names nets, location, layer,
+   value, threshold, the result id with full provenance and, where an assumed input enters, its **sensitivity**
+   (stage current, gap voltage) as a value range and error bar. Suggestions are concrete and, where cheap,
+   **re-simulated**: widen the hot-spot track, fill free copper or add stitching vias (sheet DC re-solve; a change
+   that does not help is reported as a rejected alternative), widen a gap (2D FEM), change a trace width or pair gap
+   (2D FEM), move the loop capacitor towards the switches (PEEC with the copper re-poured, small signal parts in
+   the way named; the overshoot finding follows); in the full profile the commutation loops are re-simulated even
+   below their threshold.
+4. **Refinement** (`--refine x0,y0,x1,y1` in mm or `finding:<id>`; automatic for the top commutation-loop finding
+   in the full profile): DOLFINx tier 2 on the hot loop inside the region, `refinements[]` with tier-1 / tier-2
+   values, `difference_pct` and both provenances. Gate-drive loops are not sent to tier 2 (its 0.4 mm hex grid
+   opens 0.25 mm traces; listed in `refinements_not_run` with the reason), and a tier-2 solve that does not connect
+   the loop is rejected instead of reported.
 5. **report.html**: one self-contained file (no external resources) with per-layer |J| / IR-drop maps, |H| maps,
-   findings, suggestions with before/after, tables, assumptions, thresholds, verification status (SELF-REF rows
-   labelled converged, not validated), accuracy limits and per-number provenance.
+   findings, suggestions with before/after and sensitivity bars, tables (impedance, differential pairs, IR drop,
+   loops with the after-change L, clearance, AC R), assumptions, thresholds, verification status (SELF-REF rows
+   labelled converged, not validated), accuracy limits and per-number provenance; A4 print stylesheet (provenance
+   details expanded when printing).
 
 The run is cancellation-safe: `manifest.json` is updated at every step (status and elapsed time, for the UI to poll);
 SIGTERM gives `status: cancelled` and exit code 3, failures `status: failed` with the error; `results.json` and
 `report.html` appear only when a run completes. Timing of the full first pass on this machine:
 `docs/timing/first_pass_mppt-2420-hc.json` (written by `scripts/timing_first_pass.py`).
 
-Known limits: stage currents of discrete power stages are not in any datasheet (default 10 A, override
-`defaults: {power_stage_current_a: ...}` in a thresholds file); working voltages from name hints are defaults
-(override `net_voltages:` in the overrides file); the tier-1 PEEC grid (0.2-1 mm cells) does not resolve 0.25 mm gate
-traces, so gate-drive loops are listed as "not analysed" with the reason; impedance targets are single-ended (pairs
-are excluded from the 50 ohm check).
+Known limits: working voltages from name hints are defaults (override `net_voltages:` in the overrides file);
+interface edge times are typical values, not datasheet values (findings on them are capped at medium); crosstalk
+(NEXT) is not computed on boards yet; the overshoot is the L di/dt estimate, not a transient simulation.
 
 ## Field solvers and verification (`pcb-em-sim benchmarks`)
 

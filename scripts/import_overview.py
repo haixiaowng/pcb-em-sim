@@ -147,8 +147,17 @@ def _project_cards() -> str:
     if ana.exists():
         try:
             a_ = json.loads(ana.read_text())
-            rows_ = "".join(f"<br>{html.escape(b_['board'])} ({b_['profile']}): <b>{b_['n_findings']} findings</b> "
-                            f"({b_['n_after']} re-simulated), {b_['wall_time_s']:.0f} s" for b_ in a_["runs"])
+            def _lab(b_):
+                parts_ = [b_["profile"]]
+                if len(b_.get("analyses") or []) < 5:
+                    parts_.append(" + ".join(b_["analyses"]) + " only")
+                if b_.get("refine"):
+                    parts_.append("--refine")
+                return ", ".join(parts_)
+            rows_ = "".join(f"<br>{html.escape(b_['board'])} ({html.escape(_lab(b_))}): <b>{b_['n_findings']} "
+                            f"findings</b> ({b_['n_after']} re-simulated"
+                            + (f", {b_['n_refinements']} tier-2 refinement" if b_.get("n_refinements") else "")
+                            + f"), {b_['wall_time_s']:.0f} s" for b_ in a_["runs"])
             tm_ = a_.get("timing")
             tline = (f"<br>full first pass on {html.escape(str(tm_['cpu']))}: <b>{tm_['wall_time_s']:.0f} s</b> "
                      f"of the 600 s budget" if tm_ else "")

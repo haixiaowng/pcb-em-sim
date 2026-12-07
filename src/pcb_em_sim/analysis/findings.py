@@ -30,21 +30,31 @@ def build_findings(ctx: Context) -> list[dict]:
     out = []
     for c in ctx.candidates:
         sev = severity(c["ratio"])
+        if sev is None and c.get("min_severity") == "info" and (c.get("suggestion") or {}).get("after"):
+            sev = "info"            # below the threshold, but a re-simulated improvement worth knowing
         if sev is None:
             continue
+        if c.get("severity_cap") == "info":
+            sev = "info"
         sug = c.get("suggestion")
         if sug is None:
             sug = {"text": _default_text(c, sev), "action": "review", "before": {"value": c["value"], "unit": c["unit"],
                                                                                "result_id": c["result_id"]},
                    "after": None, "improvement_pct": None}
-        if sev == "low" and not sug.get("after"):
+        if sev == "low" and not sug.get("after") and sug.get("action") not in ("none",):
             sug["text"] = (f"Within {100 * c['ratio']:.0f} % of the threshold {c['threshold']['name']} "
                            f"(no change required; watch it if the design changes). ") + sug["text"]
+        elif sev == "info" and c["ratio"] < NEAR_THRESHOLD and sug.get("after"):
+            sug["text"] = (f"Below the threshold {c['threshold']['name']} ({100 * c['ratio']:.0f} % of it): "
+                           "optional improvement. ") + sug["text"]
         f = {"id": f"{c['physics']}:{slug(c['result_id'])}", "severity": sev, "physics": c["physics"],
              "title": c["title"], "nets": list(c["nets"]), "location": c["location"], "value": c["value"],
              "unit": c["unit"], "threshold": dict(c["threshold"]), "result_id": c["result_id"],
              "ratio_to_threshold": c["ratio"], "impact": PHYSICS_WEIGHT.get(c["physics"], 1.0) * c["ratio"],
              "suggestion": sug}
+        sens = _sensitivity(ctx, c)
+        if sens:
+            f["sensitivity"] = sens
         if "metric" in c:
             f["threshold_metric"] = c["metric"]
         if c.get("loop"):
@@ -59,11 +69,64 @@ def build_findings(ctx: Context) -> list[dict]:
     return out
 
 
+def _current_range(i: float, reason: str) -> tuple[float, float, str]:
+    """Plausible range of an assumed current from where it came from."""
+    r = reason.lower()
+    if "user" in r or "override" in r:
+        return i, i, "user value"
+    if "fuse" in r:
+        # a fuse is 1.25-1.6x the continuous current; it never carries more than its rating
+        return i * 1.25 / 1.6, i * 1.25, "fuse-derived: fuse / 1.6 ... fuse rating"
+    if "i_out_max" in r or "datasheet" in r or ".pdf" in r:
+        return 0.5 * i, i, "datasheet rating: 50-100 % load"
+    return 0.5 * i, 1.5 * i, "default current: -50 % / +50 %"
+
+
+def _sensitivity(ctx, c: dict) -> list[dict] | None:
+    """Error bars of a finding from its assumed inputs: values scale linearly with the stage current (DC |J|,
+    IR drop, overshoot) or with the gap voltage (peak E). Returns [{input, assumed, low, high, value_low,
+    value_high, ratio_low, ratio_high, basis}] or None when no assumed input enters."""
+    rec = getattr(ctx, "rec", None)
+    if rec is None:
+        return None
+    out = []
+    if c["physics"] == "dc" or (c["physics"] == "loops" and c.get("overshoot")):
+        if c["physics"] == "dc":
+            ni = rec.nets.get(c["nets"][0]) if c["nets"] else None
+            i, why = (ni.current_a, ni.current_reason) if ni else (None, "")
+        else:
+            i = c["overshoot"]["current_a"]
+            st = next((s for s in rec.stages if any(lp.name == c.get("loop") for lp in s.loops)), None)
+            why = st.current_source if st else ""
+        if i:
+            lo, hi, basis = _current_range(i, why or "")
+            if lo != hi:
+                out.append({"input": "current", "assumed": i, "unit": "A", "low": lo, "high": hi, "basis": basis,
+                            "source": why})
+    elif c["physics"] == "clearance" and c.get("voltage_v"):
+        v = c["voltage_v"]
+        reasons = " ".join(rec.nets[n].voltage_reason for n in c["nets"] if n in rec.nets)
+        if c.get("v_b_assumed") or "default" in reasons:
+            out.append({"input": "gap voltage", "assumed": v, "unit": "V", "low": 0.8 * v, "high": v,
+                        "basis": "voltage from a default / name class (a 100 V class bus normally runs at <= 80 % of "
+                                 "it); the assumed value is the upper end", "source": reasons[:200]})
+    for s_ in out:
+        k_lo, k_hi = s_["low"] / s_["assumed"], s_["high"] / s_["assumed"]
+        s_.update(value_low=c["value"] * k_lo, value_high=c["value"] * k_hi, ratio_low=c["ratio"] * k_lo,
+                  ratio_high=c["ratio"] * k_hi, severity_low=severity(c["ratio"] * k_lo) or "none",
+                  severity_high=severity(c["ratio"] * k_hi) or "none", scaling="linear")
+    return out or None
+
+
 def _default_text(c: dict, sev: str) -> str:
     th = c["threshold"]
     if c["physics"] == "acr":
-        return (f"Rac/Rdc {c['value']:.2f} exceeds {th['value']:g}: split the current over parallel traces on two "
-                "layers or use a wider, thinner path; the skin depth is below the copper half-thickness here.")
+        if c["ratio"] < 1:
+            return (f"Rac/Rdc {c['value']:.2f} against the limit {th['value']:g}: the skin effect adds "
+                    f"{100 * (c['value'] - 1):.0f} % to the DC resistance at this harmonic; acceptable. If the "
+                    "trace heats, split the current over parallel traces on two layers rather than widening it.")
+        return (f"Rac/Rdc {c['value']:.2f} exceeds the limit {th['value']:g}: split the current over parallel traces "
+                "on two layers or use a wider, thinner path; the skin depth is below the copper half-thickness here.")
     if c["physics"] == "dc":
         return (f"Lower the drop on {', '.join(c['nets'])}: widen the narrowest section between source and load or "
                 "add a parallel path on another layer.")
@@ -142,6 +205,16 @@ def refine_region(ctx: Context, spec: str, findings: list[dict], *, auto: bool =
     out2 = refine_loop(ctx.board, loop, bbox=region_bb, profile=ctx.P["tier2_profile"],
                        maps_dir=ctx.run.path / "maps")
     rt = time.perf_counter() - t0
+    L1_ = out1["L_h"][0]
+    if not (math.isfinite(out2["L_dc"]) and 0 < out2["L_dc"] < 1e3 * L1_ and math.isfinite(out2["R_dc"])
+            and 0 < out2["R_dc"] < 1.0):
+        # the region's hex grid does not connect the loop (narrow traces): the solve is singular
+        rec.update(status="not_resolvable", loop=lp.name, tier1=None, tier2=None, difference_pct=None,
+                   message=f"tier 2 did not resolve loop {lp.name}: L {out2['L_dc']:.3g} H, R {out2['R_dc']:.3g} ohm "
+                           "(the hex grid opens the loop's narrowest traces); the tier-1 value stands",
+                   runtime_s=rt)
+        ctx.run.log(f"refine {spec}: {rec['message']}")
+        return rec
     prov = dict(out2["provenance"])
     prov.setdefault("runtime_s", rt)
     cx, cy = (lp.bbox_m[0] + lp.bbox_m[2]) / 2, (lp.bbox_m[1] + lp.bbox_m[3]) / 2

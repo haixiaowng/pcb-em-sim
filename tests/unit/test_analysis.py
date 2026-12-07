@@ -195,3 +195,52 @@ def test_analyse_impedance_only(tmp_path):
     assert (run / "report.html").exists() and (run / "board.json").exists() and (run / "geometry.json").exists()
     m = json.loads((run / "manifest.json").read_text())
     assert m["status"] == "done" and {s["name"] for s in m["steps"]} >= {"import", "impedance", "report"}
+
+
+# ---- review round: topology voltages, stage current, interfaces, finding texts -------------------
+def test_gate_drive_voltages_and_stage_current(mppt_rec):
+    from pcb_em_sim.analysis.recognize import gap_voltage
+    b, rec = mppt_rec
+    st = next(s for s in rec.stages if s.kind == "half_bridge")
+    assert st.current_a == pytest.approx(20.0) and "F1" in st.current_source           # 25 A fuse / 1.25
+    assert next(s for s in rec.stages if s.controller == "U4").current_a == pytest.approx(0.6)   # datasheet
+    hs = rec.nets["/DC/DC/HS_DRV"]
+    assert hs.ref_net == "/DC/DC/SW_NODE" and hs.v_rel == pytest.approx(14.0)              # LM5107 VDD max
+    assert "Net-(D14-Pad2)" in st.drive_nets["high"] and "/DC/DC/LS_DRV" in st.drive_nets["low"]
+    n = rec.nets
+    assert gap_voltage(n, "/DC/DC/SW_NODE", "/DC/DC/HS_DRV")[0] == pytest.approx(14.0)
+    assert gap_voltage(n, "/DC/DC/HS_DRV", "GND")[0] == pytest.approx(114.0)
+    assert gap_voltage(n, "/DC/DC/SW_NODE", "/DCDC_HV+")[0] == pytest.approx(100.0)    # low side on
+    assert gap_voltage(n, "/DC/DC/HS_DRV", "Net-(D14-Pad2)")[0] == pytest.approx(0.0)
+    assert not any({g.net_a, g.net_b} == {"/DC/DC/SW_NODE", "/DC/DC/HS_DRV"} for g in rec.gaps)
+
+
+def test_interfaces_and_pairs():
+    from pcb_em_sim.analysis.recognize import diff_pairs, interface_of
+    assert interface_of("/CAN_H")["target_ohm"] == 120 and interface_of("/CAN/CAN_TX") is None
+    assert interface_of("/GPIO19\\EMAC_TXD0(RMII)")["interface"] == "RMII"
+    assert interface_of("/GPIO18\\MDIO(RMII)") is None and interface_of("/GPIO32") is None
+    assert interface_of("/D+")["target_ohm"] == 90 and interface_of("/TD-")["interface"] == "Ethernet MDI"
+    pairs = diff_pairs(["/TD+", "/TD-", "/RD+", "/RD-", "/D+", "/D-", "/CAN_H", "/CAN_L", "/GPIO2"])
+    assert {(a, b) for a, b, _ in pairs} == {("/TD+", "/TD-"), ("/RD+", "/RD-"), ("/D+", "/D-"),
+                                             ("/CAN_H", "/CAN_L")}
+
+
+def test_finding_caps_and_texts():
+    from types import SimpleNamespace
+
+    from pcb_em_sim.analysis.findings import build_findings
+    th = {"name": "x", "value": 1.0, "unit": "1"}
+    L = {"x_m": 0.0, "y_m": 0.0, "layer": "Top"}
+    base = {"value": 1.0, "unit": "1", "threshold": th, "nets": [], "location": L}
+    cands = [dict(base, physics="impedance", ratio=5.0, result_id="z", title="z", severity_cap="info",
+                  suggestion={"text": "no change", "action": "none", "after": None}),
+             dict(base, physics="acr", ratio=0.85, result_id="a", title="a", value=1.27),
+             dict(base, physics="loops", ratio=0.5, result_id="l", title="l", min_severity="info",
+                  suggestion={"text": "moved", "action": "move_component", "after": {"value": 0.9}}),
+             dict(base, physics="loops", ratio=0.5, result_id="m", title="m", min_severity="info",
+                  suggestion={"text": "x", "action": "shrink_loop", "after": None})]
+    fs = {f["result_id"]: f for f in build_findings(SimpleNamespace(candidates=cands))}
+    assert fs["z"]["severity"] == "info" and fs["l"]["severity"] == "info" and "m" not in fs
+    assert "exceeds" not in fs["a"]["suggestion"]["text"] and "acceptable" in fs["a"]["suggestion"]["text"]
+    assert fs["l"]["suggestion"]["text"].startswith("Below the threshold")

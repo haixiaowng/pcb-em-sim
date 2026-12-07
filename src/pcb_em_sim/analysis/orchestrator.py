@@ -216,14 +216,25 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
             done = 0
             if "loops" in an:
                 from .findings import NEAR_THRESHOLD
-                for c in sorted([c for c in ctx.candidates if c["physics"] == "loops" and c.get("loop") and
-                                 c.get("suggestion") and c["suggestion"].get("action") == "shrink_loop"
-                                 and c["ratio"] >= NEAR_THRESHOLD],
-                                key=lambda c: -c["ratio"])[: 1 if profile == "smoke" else 2]:
+                def urgency(c):
+                    return max(c["ratio"], (c.get("_peer") or {}).get("ratio", 0.0))
+                kinds = {lp_.name: lp_.kind for lp_ in rec.loops}
+                main = max(rec.stages, key=lambda s_: s_.current_a or 0.0, default=None)
+                main_loop = next((lp_.name for lp_ in main.loops if lp_.kind == "commutation"), None) if main \
+                    else None
+                # commutation loops (the capacitor move is their fix) near / over their L or overshoot threshold;
+                # in the full profile also the main stage's loop (its before/after is the most useful number of
+                # a power board)
+                sel = [c for c in ctx.candidates if c.get("loop_L") and c.get("suggestion")
+                       and c["suggestion"].get("action") == "shrink_loop"
+                       and kinds.get(c["loop"]) == "commutation"
+                       and (urgency(c) >= NEAR_THRESHOLD or (profile == "full" and c["loop"] == main_loop))]
+                for c in sorted(sel, key=lambda c: -urgency(c))[: 1 if profile == "smoke" else 2]:
+                    c["min_severity"] = "info"
                     lp = next(l for l in rec.loops if l.name == c["loop"])
                     try:
-                        PH.resim_loop_move(ctx, lp, c)
-                        done += 1
+                        if PH.resim_loop_move(ctx, lp, c):
+                            done += 1
                     except Exception as e:  # noqa: BLE001
                         run.log(f"re-simulate loop {lp.name}: {type(e).__name__}: {e}")
             st["message"] = f"{done} loop change(s) re-simulated (DC, clearance and impedance changes run in their steps)"
@@ -238,19 +249,32 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
             with run.step("refine") as st:
                 from ..env import tier2_available
                 specs = list(refine)
+                skipped = []
                 if profile == "full" and not refine:
-                    top = next((f for f in findings if f["physics"] == "loops" and f.get("loop") and
-                                f["severity"] in ("high", "medium")), None)
-                    if top is not None:
-                        specs.append(f"finding:{top['id']}")
+                    kinds = {lp_.name: lp_.kind for lp_ in rec.loops}
+                    for f in findings:
+                        if f["physics"] != "loops" or not f.get("loop") or f["severity"] not in ("high", "medium"):
+                            continue
+                        if kinds.get(f["loop"]) == "gate_drive":
+                            skipped.append({"spec": f"finding:{f['id']}", "auto": True, "loop": f["loop"],
+                                            "status": "not_resolvable", "quantity": "loop_L", "tier1": None,
+                                            "tier2": None, "difference_pct": None,
+                                            "message": "gate-drive loop: its 0.25-0.3 mm traces are below the tier-2 "
+                                                       "hex grid (0.4 mm smoke cells) and open the loop there; the "
+                                                       "tier-1 value uses a 0.25 mm cut-cell PEEC grid instead"})
+                            continue
+                        specs.append(f"finding:{f['id']}")
+                        break
                 if specs and not tier2_available():
                     raise PcbEmError("--refine needs tier 2 (DOLFINx), which is not installed in this environment "
                                      "(conda environment.yml)")
                 for spec in specs:
                     refinements.append(refine_region(ctx, spec, findings, auto=spec not in refine))
+                refinements += skipped
                 st["message"] = (f"{len(refinements)} region(s): " + "; ".join(
                     f"{r.get('loop')}: {r['difference_pct']:+.2f} %" if r.get("difference_pct") is not None else
-                    r.get("status", "") for r in refinements)) if specs else "no finding needs tier 2"
+                    f"{r.get('loop') or r.get('spec')}: {r.get('status', '')}" for r in refinements)) \
+                    if refinements else "no loop finding over its threshold needs tier 2"
     finally:
         _shutdown(ctx.pool)
     # ---- results.json -----------------------------------------------------------------------------

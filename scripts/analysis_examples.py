@@ -58,6 +58,7 @@ def main(argv: list[str]) -> int:
             f"({r['difference_pct']:+.1f} %)</li>" for r in refs if r.get("tier1") and r.get("tier2"))
         sections.append(
             f"<h2>{html.escape(board)} &middot; {st['profile']} profile"
+            f"{' &middot; ' + html.escape(' + '.join(st['analyses'])) + ' only' if len(st['analyses']) < 5 else ''}"
             f"{' &middot; refine ' + html.escape(', '.join(st['refine'])) if st.get('refine') else ''}</h2>"
             f"<p><a href='{label}/report.html'><b>open the full report</b></a> (single self-contained file) &middot; "
             f"{man['wall_time_s']:.0f} s on {html.escape(str(man['machine'].get('cpu')))} &middot; "

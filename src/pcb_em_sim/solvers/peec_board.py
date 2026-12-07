@@ -599,7 +599,8 @@ ACCURACY_NOTE = ("Tier-1 PCB loop-L accuracy: about 1-2 % at DC and about 3-5 % 
 
 def analyse_loop(board, loop: HotLoop, freqs: Sequence[float] = (0.0, 1e6), *, profile: str = "smoke",
                  map_height: float | None = 1e-3, map_n: int = 41, maps_dir=None,
-                 max_filaments: int | None = None, map_frequency: float | None = None) -> dict:
+                 max_filaments: int | None = None, map_frequency: float | None = None,
+                 grids: Sequence[GridSpec] | None = None) -> dict:
     """Loop L(f), R(f), current distribution and |H| map of a board hot loop (tier-1 PEEC).
 
     Two grid levels (filament budgets 0.45 x and 1 x the profile's) give a Richardson/mesh-change estimate.
@@ -607,6 +608,10 @@ def analyse_loop(board, loop: HotLoop, freqs: Sequence[float] = (0.0, 1e6), *, p
     "model": PeecModel, "result": PeecResult}`` with values of the finest level. The H map (1 A at the port,
     ``map_frequency`` (the closest listed frequency), default the first non-zero frequency, else DC) is written to ``maps_dir/<loop>_H.csv`` at ``map_height`` above the top
     copper surface.
+
+    ``grids`` (coarse to fine) replaces the filament-budget levels with explicit cell grids, for loops whose
+    narrow traces (gate drive, 0.25 mm) the default 0.2-1 mm grid does not resolve; a coarser level whose grid
+    opens the loop is skipped (the finest level must close it).
     """
     import time as _time
     from pathlib import Path
@@ -621,9 +626,15 @@ def analyse_loop(board, loop: HotLoop, freqs: Sequence[float] = (0.0, 1e6), *, p
     t0 = _time.perf_counter()
     budgets = [int(nmax * 0.7), nmax] if prof["levels"] >= 2 else [nmax]
     sols, models, infos, assumptions = [], [], [], []
-    for b in budgets:
-        m, info, assumptions = loop_from_board(board, loop, max_filaments=b)
-        sols.append(P.solve(m, freqs))
+    levels = [(g, max_filaments or 16000) for g in grids] if grids else [(None, b) for b in budgets]
+    for k, (g, b) in enumerate(levels):
+        m, info, assumptions = loop_from_board(board, loop, max_filaments=b, **({"grid": g} if g else {}))
+        try:
+            sols.append(P.solve(m, freqs))
+        except ValueError as e:
+            if grids and "open" in str(e) and k < len(levels) - 1:
+                continue
+            raise
         models.append(m)
         infos.append(info)
     res, m, info = sols[-1], models[-1], infos[-1]

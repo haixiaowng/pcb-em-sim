@@ -484,7 +484,17 @@ entry point the UI calls; option `--workers N` = processes for the 2D cross-sect
 - `findings[]` extras: `ratio_to_threshold`, `impact` (physics weight x ratio; ranking key after severity),
   `threshold_metric` (e.g. the % value the threshold compares), `loop`, `refine_region_mm` (for `--refine`);
   finding ids are `<physics>:<result id>` (stable between runs of the same board, usable as `finding:<id>`).
-  Severity: >= 2 x threshold high, >= 1 x medium, >= 0.8 x low. `suggestion.also` / `suggestion.modification`
+  Severity: >= 2 x threshold high, >= 1 x medium, >= 0.8 x low; `info` for notes (logic nets with only a
+  default edge time and no impedance requirement, electrically short differential pairs, below-threshold
+  loop improvements with a re-simulated after value). `sensitivity[]` (optional): `{input: current|gap voltage,
+  assumed, unit, low, high, basis, source, value_low, value_high, ratio_low, ratio_high, severity_low,
+  severity_high, scaling: linear}` - the finding's value over the plausible range of an assumed input.
+  `refinements_not_run[].status` adds `not_resolvable` (gate-drive loops; a tier-2 solve that does not connect
+  the loop). Tables add `differential_pairs` ({pair, interface, layer, width_mm, spacing_mm, h_mm, er,
+  coupled_length_mm, critical_length_mm, target_ohm, Zdiff_tier0_ohm, Zdiff_tier1_ohm, result ids}); loop rows add
+  `L_1MHz_after_h`, `result_id_after`, `after_change`. Result quantity `Zdiff` (ohm, `Zdiff:<a>|<b>:<layer>`).
+  Recognition: nets add `ref_net`/`v_rel` (floating gate-drive nets), gaps add `v_pair` (worst-case voltage
+  across the gap) and `v_reason`, stages add `drive_nets`; defaults add `fuse_derating`, `gate_drive_v`. `suggestion.also` / `suggestion.modification`
   describe secondary before/after values and the geometry change.
 - `tables`: `ir_drop` [{net, source, sink, current_a, ir_drop_v, rail_v, ir_drop_pct, R_path_ohm,
   J_max_a_per_m2, J_max_layer, result_id, J_result_id, ...}], `loop_inductance` [{loop, kind, description, port,

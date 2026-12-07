@@ -31,6 +31,56 @@ POWER_NAME_RE = re.compile(r"(VCC|VDD|VIN|VOUT|VBUS|VBAT|BAT|PWR|POWER|HV|LOAD|S
                            r"^[/]?\+|\d+V\d*|V\d+|POE|VPP|VLED)", re.I)
 VOLT_RE = re.compile(r"(?<![A-Za-z0-9.])\+?(\d+)V(\d+)(?![0-9])|(?<![A-Za-z0-9.])\+?(\d+(?:\.\d+)?)V", re.I)
 DIFF_RE = re.compile(r"(_[HLPN]$|[+-]$|_?D[PM]$|_DP|_DN|\bUSB_D|CAN_[HL]|TD[+-]|RD[+-]|_N$|_P$)", re.I)
+# controlled-impedance interfaces recognised by net name: (pattern, interface, single|diff, target ohm, edge s,
+# where the target / edge come from). Management / low-speed signals of the same blocks are excluded first.
+NOT_INTERFACE_RE = re.compile(r"MDIO|MDC\b|MDC\(|_STB|CAN_(TX|RX)|CAN_PWR|CAN_GND|I2C|UART|U\dTXD|U\dRXD", re.I)
+INTERFACES = [
+    (re.compile(r"EMAC_(TXD\d|RXD\d|TX_EN|RX_CRS|CRS_DV|CLK)|RMII_(TXD|RXD|TX_EN|CRS|REF)|REF_CLK", re.I),
+     "RMII", "single", 50.0, 2e-9, "RMII 50 MHz MAC-PHY bus: 50 ohm single-ended is the usual layout target; "
+     "edge about 2 ns (typical RMII driver, not from a datasheet here)"),
+    (re.compile(r"HS2_(CLK|CMD|DATA\d)|\bSD_(CLK|CMD|D\d)|SDIO", re.I),
+     "SD / SDIO", "single", 50.0, 2e-9, "SD high-speed bus (up to 50 MHz): 50 ohm single-ended target; edge about "
+     "2 ns (typical host driver)"),
+    (re.compile(r"(^|/)(USB_?)?D[+-]$|USB_D[PMN]\b", re.I),
+     "USB 2.0", "diff", 90.0, 4e-9, "USB 2.0: 90 ohm differential (USB 2.0 specification); full-speed edges 4-20 ns "
+     "(spec minimum 4 ns used)"),
+    (re.compile(r"(^|/)(TD|RD|TX|RX)[+-]$|MDI\d?[+-_]", re.I),
+     "Ethernet MDI", "diff", 100.0, 3e-9, "10/100BASE-T MDI: 100 ohm differential (IEEE 802.3); 100BASE-TX edges "
+     "3-5 ns (3 ns used)"),
+    (re.compile(r"CAN_?[HL]$", re.I),
+     "CAN bus", "diff", 120.0, 50e-9, "CAN bus: 120 ohm differential cable impedance (ISO 11898-2); transceiver "
+     "edges are slew-limited, about 50 ns (typical)"),
+]
+PAIR_KEY_RE = re.compile(r"([+-]|_?[HLPNM])$", re.I)
+
+
+def interface_of(net: str) -> dict | None:
+    """The controlled-impedance interface a net belongs to (by name), or None."""
+    base = net.rsplit("/", 1)[-1] if not net.endswith(("/D+", "/D-")) else net
+    if NOT_INTERFACE_RE.search(net):
+        return None
+    for rx, name, kind, z, tr, why in INTERFACES:
+        if rx.search(net) or rx.search(base):
+            return {"interface": name, "kind": kind, "target_ohm": z, "t_rise_s": tr, "source": why}
+    return None
+
+
+def diff_pairs(nets) -> list[tuple[str, str, dict]]:
+    """Differential pairs of recognised interfaces: two nets of the same interface whose names differ only in
+    the polarity suffix (+/-, H/L, P/N)."""
+    groups: dict[tuple, list[str]] = {}
+    for n in nets:
+        itf = interface_of(n)
+        if itf and itf["kind"] == "diff":
+            groups.setdefault((itf["interface"], PAIR_KEY_RE.sub("", n)), []).append(n)
+    out = []
+    for (name, _), ns in sorted(groups.items()):
+        if len(ns) == 2:
+            a, b = sorted(ns, key=lambda s: s[-1] in "-LlNnMm")
+            out.append((a, b, interface_of(a)))
+    return out
+
+
 CONNECTOR_REF_RE = re.compile(r"^(J|P|X|CN|CON|BAT|PWR|USB|LAN|EXT|UEXT|TB)", re.I)
 CONNECTOR_LIB_RE = re.compile(r"connector|terminal|mkds|barrel|usb|rj45|8p8c|jst|header|socket|molex|phoenix",
                               re.I)
@@ -73,6 +123,8 @@ class NetInfo:
     layers: list[str] = field(default_factory=list)
     t_rise_s: float | None = None
     t_rise_source: str = ""
+    ref_net: str | None = None           # floating net: its voltage is v_rel above ref_net (high-side drive)
+    v_rel: float | None = None
 
 
 @dataclass
@@ -110,6 +162,7 @@ class Stage:
     t_rise_s: float | None
     t_rise_source: str
     loops: list[LoopSpec] = field(default_factory=list)
+    drive_nets: dict = field(default_factory=dict)     # half bridge: {"high": [...], "low": [...], "VDD": net}
 
 
 @dataclass
@@ -136,10 +189,12 @@ class GapSpec:
     v_a: float
     v_b: float
     v_b_assumed: bool
+    v_pair: float | None = None          # worst-case voltage across the gap (switch swing / floating drive)
+    v_reason: str = ""
 
     @property
     def voltage(self) -> float:
-        return abs(self.v_a - self.v_b)
+        return self.v_pair if self.v_pair is not None else abs(self.v_a - self.v_b)
 
     @property
     def mid(self) -> tuple[float, float]:
@@ -329,6 +384,7 @@ def recognize(board, ds_doc: dict | None, defaults: dict, *, profile: str = "smo
         return next((p for p in fp.pads if p.net == net), None)
 
     i_stage = float(defaults.get("power_stage_current_a", 10.0))
+    user_current = "power_stage_current_a" in defaults.get("_user_keys", ())
     # discrete half bridges
     for sw, lrefs in ind_nets.items():
         on_sw = [r for r, fp in fets.items() if any(p.net == sw for p in fp.pads)]
@@ -361,16 +417,31 @@ def recognize(board, ds_doc: dict | None, defaults: dict, *, profile: str = "smo
         lref = lrefs[0]
         out_net = next((p.net for p in inductors[lref].pads if p.net and p.net != sw), None)
         sid = f"buck_{hs}_{ls}"
-        st = Stage(sid, "half_bridge", drv, part, rail, sw, gnd, out_net, lref, [hs, ls], i_stage,
-                   f"default power_stage_current_a = {i_stage:g} A (no datasheet states the stage current)",
+        i_st, i_src = i_stage, (f"default power_stage_current_a = {i_stage:g} A (no datasheet states the stage "
+                                "current, no power fuse rating on the board)")
+        fuse = None if user_current else _power_fuse(fps)
+        if user_current:
+            i_src = f"power_stage_current_a = {i_stage:g} A (user --thresholds file)"
+        elif fuse:
+            margin = float(defaults.get("fuse_derating", 1.25))
+            i_st = fuse[0] / margin
+            i_src = (f"board power fuse {fuse[1]} rated {fuse[0]:g} A / fuse_derating {margin:g} (a fuse is sized "
+                     f"about {margin:g}x the rated continuous current) = {i_st:g} A")
+        st = Stage(sid, "half_bridge", drv, part, rail, sw, gnd, out_net, lref, [hs, ls], i_st, i_src,
                    fsw, _src_text(fsrc), tr, _src_text(tsrc))
+        if drv:
+            nm = ds.pin_names(drv)
+            hi = [n for n in {nm.get("HO", {}).get("net"), nm.get("HB", {}).get("net"), hs_gate} if n and n != sw]
+            lo = [n for n in {nm.get("LO", {}).get("net"), ls_gate} if n and n != gnd]
+            st.drive_nets = {"high": sorted(hi), "low": sorted(lo), "VDD": nm.get("VDD", {}).get("net")}
         assume(f"stage[{sid}]", f"half bridge {hs} (high side) / {ls} (low side), switch node {sw}, inductor "
                f"{lref}, driver {drv or 'unknown'}", "", f"{hs} and {ls} share net {sw}, which also connects "
                f"inductor {lref}; {ls} connects {gnd}; the {hs} pin with the larger copper ({rail}) is the "
                f"drain/rail, the small net ({hs_gate}) the gate" + (f"; {drv} ({part}) pins HO/HS/LO from its "
                                                                      "datasheet pin table" if drv else ""))
-        assume(f"stage[{sid}].current", i_stage, "A", st.current_source + "; override with power_stage_current_a "
-               "in a --thresholds file (defaults:)", "datasheet")
+        assume(f"stage[{sid}].current", st.current_a, "A", st.current_source + "; override with "
+               "power_stage_current_a in a --thresholds file (defaults:)", "geometry" if fuse else "datasheet",
+               uncertain=not user_current)
         if fsw is not None:
             assume(f"stage[{sid}].f_sw", fsw, "Hz", f"{drv} ({part}): {_src_text(fsrc)}", "datasheet",
                    uncertain=bool(fsrc.get("uncertain")))
@@ -389,7 +460,7 @@ def recognize(board, ds_doc: dict | None, defaults: dict, *, profile: str = "smo
             pts = [pad_of(cap, rail).at, pad_of(cap, gnd).at, hs_d.at, hs_s.at, ls_d.at, ls_s.at]
             st.loops.append(LoopSpec(f"{sid}_commutation", "commutation", sid, port, shorts,
                                      f"input capacitor {cap.ref} ({cap.value}) -> {hs} -> {ls} -> {gnd} return",
-                                     _bbox(pts), [rail, sw, gnd], i_stage, tr, None, fsw))
+                                     _bbox(pts), [rail, sw, gnd], st.current_a, tr, None, fsw))
             assume(f"loop[{sid}_commutation]", f"{cap.ref}:{port[1]}:{port[2]} + {hs}:{hs_d.number}:{hs_s.number}"
                    f" + {ls}:{ls_d.number}:{ls_s.number}", "",
                    f"{cap.ref} is the ceramic capacitor between {rail} and {gnd} closest to {hs} drain and {ls} "
@@ -483,6 +554,7 @@ def recognize(board, ds_doc: dict | None, defaults: dict, *, profile: str = "smo
 
     # ---- voltages ---------------------------------------------------------------------------------
     _infer_voltages(board, ds, fps, nets, stages, defaults, assume, net_voltage_overrides or {})
+    _drive_voltages(ds, nets, stages, defaults, assume, net_voltage_overrides or {})
 
     # ---- currents and IR-drop paths -------------------------------------------------------------
     paths = _ir_paths(board, ds, fps, nets, stages, gnd, assume, profile)
@@ -500,8 +572,11 @@ def recognize(board, ds_doc: dict | None, defaults: dict, *, profile: str = "smo
                         driven[n] = (st.t_rise_s, f"{st.controller} {pin} output rise time ({st.t_rise_source})")
     n_logic = 0
     for ni in nets.values():
+        itf = interface_of(ni.name)
         if ni.name in driven:
             ni.t_rise_s, ni.t_rise_source = driven[ni.name]
+        elif itf and ni.kind == "signal":
+            ni.t_rise_s, ni.t_rise_source = itf["t_rise_s"], f"interface {itf['interface']}: {itf['source']}"
         elif ni.kind == "signal" and any(_ref_prefix(p.footprint) in ("U", "IC") for p in board.pads_of_net(ni.name)):
             ni.t_rise_s, ni.t_rise_source = t_logic, "default logic_edge_time_s (driver without a datasheet edge time)"
             n_logic += 1
@@ -509,6 +584,16 @@ def recognize(board, ds_doc: dict | None, defaults: dict, *, profile: str = "smo
         assume("logic_edge_time", t_logic, "s", f"{n_logic} logic nets connect IC pins whose edge time no datasheet "
                "gives: default logic_edge_time_s", "datasheet", uncertain=True)
 
+    by_itf: dict[str, list[str]] = {}
+    for n in nets:
+        itf = interface_of(n)
+        if itf:
+            by_itf.setdefault(itf["interface"], []).append(n)
+    for name, ns in by_itf.items():
+        itf = interface_of(ns[0])
+        assume(f"interface[{name}]", itf["target_ohm"], "ohm" + (" differential" if itf["kind"] == "diff" else ""),
+               f"{len(ns)} nets recognised by name ({', '.join(sorted(ns)[:4])}{'...' if len(ns) > 4 else ''}): "
+               f"{itf['source']}", "geometry", uncertain=True)
     trace_classes = _trace_classes(board, nets, defaults, assume)
     gaps = _gaps(board, nets, defaults, assume, profile)
     loops = [lp for st in stages for lp in st.loops]
@@ -676,6 +761,89 @@ def _infer_voltages(board, ds, fps, nets, stages, defaults, assume, overrides) -
         if ni.kind in ("power", "switch") and ni.voltage_v is not None:
             assume(f"net_voltage[{n}]", ni.voltage_v, "V", ni.voltage_reason, "datasheet" if "p." in
                    ni.voltage_reason else "geometry", uncertain="default" in ni.voltage_reason)
+
+
+FUSE_A_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*A\b", re.I)
+
+
+def _power_fuse(fps) -> tuple[float, str] | None:
+    """The largest fuse rating on the board (F*/XF* parts whose value is '<n>A') if >= 2 A: the power fuse that
+    sizes the main stage (a fuse placed in a holder is often a pad-less part, so it is not matched by net)."""
+    best = None
+    for fp in fps.values():
+        if _ref_prefix(fp.ref) not in ("F", "XF", "FUSE"):
+            continue
+        m = FUSE_A_RE.match(fp.value or "")
+        if m and float(m.group(1)) >= 2 and (best is None or float(m.group(1)) > best[0]):
+            best = (float(m.group(1)), f"{fp.ref} ({fp.value})")
+    return best
+
+
+def _drive_voltages(ds, nets, stages, defaults, assume, overrides) -> None:
+    """Gate-drive nets of each half bridge: the high-side ones (HO, HB, high-side gate) float on the switch node,
+    ``v_drive`` above it; the low-side ones (LO, low-side gate) sit at ``v_drive`` to ground. ``v_drive`` is the
+    driver's supply maximum (datasheet), else the VDD net voltage, else default gate_drive_v."""
+    for st in stages:
+        if st.kind != "half_bridge" or not st.drive_nets:
+            continue
+        v, src = ds.value(st.controller, "v_supply_max")
+        if v is not None:
+            why = f"{st.controller} ({st.part}) supply maximum, {_src_text(src)}; HB-HS follows VDD"
+            cat = "datasheet"
+        elif st.drive_nets.get("VDD") in nets and nets[st.drive_nets["VDD"]].voltage_v:
+            v = nets[st.drive_nets["VDD"]].voltage_v
+            why, cat = f"driver supply net {st.drive_nets['VDD']}", "geometry"
+        else:
+            v = float(defaults.get("gate_drive_v", 14.0))
+            why, cat = "default gate_drive_v", "geometry"
+        v_sw = nets[st.sw_net].voltage_v or 0.0
+        for n in st.drive_nets["high"]:
+            if n in overrides or n not in nets:
+                continue
+            ni = nets[n]
+            ni.ref_net, ni.v_rel = st.sw_net, v
+            ni.voltage_v = v_sw + v
+            ni.voltage_reason = (f"high-side gate drive of {st.id}: floats {v:g} V above {st.sw_net} ({why}); "
+                                 f"{v_sw:g} + {v:g} V to ground at the top of the swing")
+            assume(f"net_voltage[{n}]", v, "V", f"relative to {st.sw_net}: " + ni.voltage_reason, cat,
+                   uncertain=cat != "datasheet")
+        for n in st.drive_nets["low"]:
+            if n in overrides or n not in nets:
+                continue
+            ni = nets[n]
+            ni.voltage_v = v
+            ni.voltage_reason = f"low-side gate drive of {st.id}: 0-{v:g} V to {st.gnd_net} ({why})"
+            assume(f"net_voltage[{n}]", v, "V", ni.voltage_reason, cat, uncertain=cat != "datasheet")
+
+
+def gap_voltage(nets, a: str, b: str) -> tuple[float | None, str]:
+    """Worst-case voltage between nets ``a`` and ``b``: a switch node swings 0..V; a floating drive net is v_rel
+    above its reference (exactly v_rel to the reference itself, the difference of the offsets to another net on
+    the same reference); otherwise the largest difference of the two voltage ranges."""
+    A, B = nets.get(a), nets.get(b)
+    if A is None or B is None or A.voltage_v is None or B.voltage_v is None:
+        return None, ""
+    if B.ref_net == a:
+        return B.v_rel, f"{b} floats {B.v_rel:g} V above {a}"
+    if A.ref_net == b:
+        return A.v_rel, f"{a} floats {A.v_rel:g} V above {b}"
+    if A.ref_net and A.ref_net == B.ref_net:
+        return abs(A.v_rel - B.v_rel), f"both float on {A.ref_net}"
+
+    def rng(n):
+        ni = nets[n]
+        if ni.ref_net:
+            lo, hi = rng(ni.ref_net)
+            return lo + ni.v_rel, hi + ni.v_rel
+        if ni.kind == "switch":
+            return 0.0, ni.voltage_v
+        return ni.voltage_v, ni.voltage_v
+    la, ha = rng(a)
+    lb, hb = rng(b)
+    v = max(abs(ha - lb), abs(hb - la))
+    swing = [n for n in (a, b) if nets[n].kind == "switch" or nets[n].ref_net]
+    why = f"worst case over the switching cycle ({', '.join(swing)} swings)" if swing else ""
+    return v, why
 
 
 def series_links(fps, nets, sw_nets) -> list[tuple]:
@@ -896,7 +1064,7 @@ def _trace_classes(board, nets, defaults, assume) -> list[TraceClass]:
             if DIFF_RE.search(n.rsplit("/", 1)[-1]):
                 tc.diff_pair_nets.append(n)
                 continue
-            if nets[n].t_rise_source.startswith("default"):
+            if nets[n].t_rise_source.startswith(("default", "interface")):   # typical values, not a datasheet
                 tc.assumed_edge_nets.append(n)
             ee = (er + 1) / 2 if outer else er
             lcrit = frac * nets[n].t_rise_s * C0 / math.sqrt(ee)
@@ -937,7 +1105,10 @@ def _gaps(board, nets, defaults, assume, profile) -> list[GapSpec]:
                 assumed = vb is None
                 if assumed:
                     vb = v_unknown
-                if abs(nets[a].voltage_v - vb) < vmin * 0.5:
+                    vp, vwhy = abs(nets[a].voltage_v - vb), ""
+                else:
+                    vp, vwhy = gap_voltage(nets, a, b)
+                if vp < vmin * 0.5:
                     continue
                 if b in hv and b < a:
                     continue        # pair seen from the other side
@@ -947,7 +1118,7 @@ def _gaps(board, nets, defaults, assume, profile) -> list[GapSpec]:
                 pa, pb = nearest_points(ga, g)
                 n_unknown += assumed
                 out.append(GapSpec(a, b, lay, lay in (layers[0], layers[-1]), d, (pa.x, pa.y), (pb.x, pb.y),
-                                   nets[a].voltage_v, vb, assumed))
+                                   nets[a].voltage_v, vb, assumed, vp, vwhy))
     out.sort(key=lambda g: -g.voltage / g.gap_m)
     if n_unknown:
         assume("clearance_neighbour_voltage", v_unknown, "V", f"{n_unknown} neighbours of high-voltage nets have no "

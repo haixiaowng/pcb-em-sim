@@ -572,6 +572,29 @@ def _header(doc: dict, manifest: dict) -> str:
             f"<h3>Steps</h3>{stab}</section>")
 
 
+def _errbar(sv: dict) -> str:
+    """Inline SVG error bar: the low...high ratio range against the threshold (1.0) on a 0-2.5 x scale."""
+    lo, hi = sv.get("ratio_low"), sv.get("ratio_high")
+    if not isinstance(lo, (int, float)) or not isinstance(hi, (int, float)):
+        return ""
+    W, top = 180.0, 2.5
+
+    def X(r):
+        return 4 + (W - 8) * min(max(r, 0.0), top) / top
+    mid = (sv.get("value_low") and sv.get("assumed") and sv.get("low")) and \
+        (lo * sv["assumed"] / sv["low"] if sv["low"] else None)
+    pts = [f'<line x1="{X(0.8):.1f}" y1="2" x2="{X(0.8):.1f}" y2="14" stroke="#c9a227" stroke-dasharray="2,2"/>',
+           f'<line x1="{X(1.0):.1f}" y1="1" x2="{X(1.0):.1f}" y2="15" stroke="#b42318" stroke-width="1.5"/>',
+           f'<line x1="{X(2.0):.1f}" y1="2" x2="{X(2.0):.1f}" y2="14" stroke="#7a1010" stroke-dasharray="2,2"/>',
+           f'<line x1="4" y1="8" x2="{W - 4:.0f}" y2="8" stroke="#d0d7de"/>',
+           f'<rect x="{X(lo):.1f}" y="5" width="{max(X(hi) - X(lo), 1.5):.1f}" height="6" fill="#3b6ea8" '
+           f'opacity=".75"/>']
+    if isinstance(mid, (int, float)):
+        pts.append(f'<circle cx="{X(mid):.1f}" cy="8" r="3" fill="#1f2328"/>')
+    return (f' <svg class="ebar" width="{W:.0f}" height="16" viewBox="0 0 {W:.0f} 16" role="img" '
+            f'aria-label="ratio to threshold {lo:.2f} to {hi:.2f}">' + "".join(pts) + "</svg>")
+
+
 def _findings(ctx: _Ctx) -> str:
     f = sorted(ctx.doc.get("findings") or [], key=lambda x: (x.get("rank") is None, x.get("rank") or 0))
     if not f:
@@ -613,8 +636,18 @@ def _findings(ctx: _Ctx) -> str:
                 line += (f'; IR drop {e(fmt_value(a0.get("value"), a0.get("unit")))}{ctx.link(a0.get("result_id"))}'
                          f' → {e(fmt_value(a1.get("value"), a1.get("unit")))}{ctx.link(a1.get("result_id"))}')
             parts.append(line + "</p>")
-        elif sug:
+        elif sug and sug.get("action") not in ("none",):
             parts.append('<p class="muted">No re-simulated after value for this suggestion.</p>')
+        for sv in x.get("sensitivity") or []:
+            parts.append(
+                f'<p class="sens"><b>Sensitivity</b> to the assumed {e(str(sv.get("input")))} '
+                f'({e(fmt_value(sv.get("assumed"), sv.get("unit")))}; {e(str(sv.get("basis", "")))}): '
+                f'{e(fmt_value(sv.get("low"), sv.get("unit")))} … {e(fmt_value(sv.get("high"), sv.get("unit")))} '
+                f'gives <b>{e(fmt_value(sv.get("value_low"), x.get("unit")))} … '
+                f'{e(fmt_value(sv.get("value_high"), x.get("unit")))}</b> '
+                f'({fmt_num(100 * (sv.get("ratio_low") or 0), 3)} … {fmt_num(100 * (sv.get("ratio_high") or 0), 3)} % '
+                f'of the threshold: {e(str(sv.get("severity_low")))} … {e(str(sv.get("severity_high")))})'
+                f'{_errbar(sv)}</p>')
         if x.get("refine_region_mm") and x.get("physics") == "loops":
             parts.append(f'<p class="muted">Tier-2 check: <code>--refine finding:{e(str(x.get("id")))}</code> or '
                          f'<code>--refine {e(str(x["refine_region_mm"]))}</code></p>')
@@ -732,6 +765,19 @@ def _tables(ctx: _Ctx) -> str:
                           num=[3, 4, 5, 6, 7, 8, 10, 11, 12]))
     else:
         out.append('<p class="muted">Not run or no trace classes.</p>')
+    dp = t.get("differential_pairs") or []
+    if dp:
+        out.append('<h3 id="t-pairs">Differential pairs (recognised interfaces)</h3>')
+        rows = [[_td(r.get("pair")), _td(r.get("interface")), _td(r.get("layer")),
+                 _td(fmt_num(r.get("width_mm"), 3), "num"), _td(fmt_num(r.get("spacing_mm"), 3), "num"),
+                 _td(fmt_num(r.get("h_mm"), 3), "num"), _td(fmt_value(r.get("target_ohm"), "ohm"), "num"),
+                 ctx.vcell(r.get("Zdiff_tier0_ohm"), "ohm", r.get("result_id_tier0")),
+                 ctx.vcell(r.get("Zdiff_tier1_ohm"), "ohm", r.get("result_id")),
+                 _td(fmt_num(r.get("coupled_length_mm"), 3), "num"),
+                 _td(fmt_num(r.get("critical_length_mm"), 3), "num")] for r in dp]
+        out.append(_table(["Pair", "Interface", "Layer", "Width (mm)", "Gap (mm)", "h (mm)", "Target",
+                           "Zdiff tier 0", "Zdiff tier 1", "Coupled (mm)", "Critical (mm)"], rows,
+                          num=[3, 4, 5, 6, 7, 8, 9, 10]))
 
     ir = t.get("ir_drop") or []
     out.append('<h3 id="t-ir">IR drop per load path</h3>')
@@ -765,9 +811,13 @@ def _tables(ctx: _Ctx) -> str:
                          ctx.vcell(ov, "V", r.get("result_id_overshoot"), e(pct)),
                          _td(fmt_value(r.get("current_a"), "A"), "num"),
                          _td(fmt_value(r.get("t_rise_s"), "s"), "num"),
-                         _td(fmt_value(r.get("error_estimate_pct"), "%"), "num")])
+                         _td(fmt_value(r.get("error_estimate_pct"), "%"), "num"),
+                         (ctx.vcell(r.get("L_1MHz_after_h"), "H", r.get("result_id_after"),
+                                    e(f" ({r.get('after_change')})")) if r.get("L_1MHz_after_h") is not None
+                          else _td(r.get("reason") if r.get("status") == "not analysed" else "–", "small"))])
         out.append(_table(["Loop", "Description", "L DC", "L 1 MHz", "R DC", "|H| peak", "Overshoot",
-                           "Current", "t_rise", "Error est."], rows, num=[2, 3, 4, 5, 6, 7, 8, 9]))
+                           "Current", "t_rise", "Error est.", "L 1 MHz after change / note"], rows,
+                          num=[2, 3, 4, 5, 6, 7, 8, 9]))
     else:
         out.append('<p class="muted">Not run or no hot loops recognised.</p>')
 
@@ -805,7 +855,8 @@ def _tables(ctx: _Ctx) -> str:
         out.append('<p class="muted">Not run or no power trace classes.</p>')
 
     for name, rows_in in t.items():  # any other table (crosstalk, thermal, pdn): generic rendering
-        if name in ("impedance", "ir_drop", "loop_inductance", "clearance", "ac_resistance") or not rows_in:
+        if name in ("impedance", "ir_drop", "loop_inductance", "clearance", "ac_resistance",
+                    "differential_pairs") or not rows_in:
             continue
         keys: list[str] = []
         for r in rows_in:
@@ -1091,8 +1142,17 @@ figure.map .toggle{position:absolute;right:8px;top:6px;background:rgba(255,255,2
 tr.grp th{background:#e3e8ed;text-transform:capitalize}tr.unc td{background:var(--hl)!important}
 .unc-tag{background:#f3d27a;color:#4a3800;border-radius:3px;padding:0 5px;font-size:11px;font-weight:600}
 footer{margin-top:30px;color:var(--mu);font-size:11.5px}
+.sens{font-size:12px;color:#36414b}.ebar{vertical-align:middle;margin-left:6px}
+@page{size:A4;margin:12mm 10mm}
 @media print{
- nav,.toggle,a.pv{display:none!important}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ nav,.toggle,a.pv,.lnav{display:none!important}
+ a{color:inherit;text-decoration:none}
+ details>summary{list-style:none}
+ section{break-before:auto}
+ section#findings,section#maps,section#tables{break-before:page}
+ figure.map{width:48%;display:inline-block;vertical-align:top}
+ pre.log{max-height:none;overflow:visible;white-space:pre-wrap}
  main{max-width:none;padding:0}
  body{font-size:10.5px}
  h2{break-after:avoid;page-break-after:avoid}
@@ -1106,6 +1166,10 @@ footer{margin-top:30px;color:var(--mu);font-size:11.5px}
 _JS = """
 (function(){
   function setLog(fig,on){if(!fig)return;fig.classList.toggle('log',on);var c=fig.querySelector('input.logt');if(c)c.checked=on;}
+  window.addEventListener('beforeprint',function(){var d=document.querySelectorAll('details');
+    for(var i=0;i<d.length;i++){if(!d[i].open){d[i].open=true;d[i].setAttribute('data-po','1');}}});
+  window.addEventListener('afterprint',function(){var d=document.querySelectorAll('details[data-po]');
+    for(var i=0;i<d.length;i++){d[i].open=false;d[i].removeAttribute('data-po');}});
   function init(){
     var boxes=document.querySelectorAll('input.logt');
     for(var i=0;i<boxes.length;i++){boxes[i].addEventListener('change',function(ev){

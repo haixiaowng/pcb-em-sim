@@ -59,7 +59,9 @@ thresholds:
 # values the tool assumes when neither the board nor the datasheets state them; each use is listed as an
 # assumption with its reason in results.json and the report
 defaults:
-  power_stage_current_a: 10.0       # discrete (driver + MOSFET) power stage current, no datasheet states it
+  power_stage_current_a: 10.0       # discrete (driver + MOSFET) power stage current when the board has no power fuse
+  fuse_derating: 1.25               # stage current = largest board fuse rating (>= 2 A) / this (fuse ~1.25x I_cont)
+  gate_drive_v: 14.0                # gate-drive swing when the driver datasheet gives no supply maximum
   logic_edge_time_s: 2.0e-9         # rise time of logic nets whose driver has no datasheet value
   high_voltage_net_v: 100.0         # net name contains HV: voltage class of 100 V MOSFETs / drivers
   battery_net_v: 30.0               # net name contains BAT: 24 V battery at full charge (about 29 V)

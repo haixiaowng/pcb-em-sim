@@ -10,6 +10,7 @@ runs the sheet-DC and PEEC solves.
 from __future__ import annotations
 
 import math
+import re
 import time
 from concurrent.futures import Future
 from dataclasses import dataclass, field
@@ -99,7 +100,11 @@ def _dc_solve(board, net, src, sink, current, h, extra_vias=(), extra_copper=Non
     if extra_copper:
         for L in model.layers:
             if L.name in extra_copper:
-                L.geometry = L.geometry.union(extra_copper[L.name])
+                # same preparation as model_from_board (simplify at h / 20) plus the mesher's clean-up: the
+                # union of a widened track / fill with the pour leaves near-coincident vertices and slivers
+                # on which gmsh's 2D front can stall
+                g = L.geometry.union(extra_copper[L.name]).simplify(h / 20, preserve_topology=True)
+                L.geometry = S.clean_geometry(g, h)
     for v in extra_vias:
         model.vias.append(v)
     model.terminals = [S.pad_terminal(board, model, *src, voltage=0.0),
@@ -231,7 +236,8 @@ def step_dc(ctx: Context) -> None:
                                   "action": "widen_copper", "before": {"value": jl[1]["J_max"], "unit": "A/m^2",
                                                                        "result_id": jid},
                                   "after": None, "improvement_pct": None}
-            big = sum(L.geometry.area for L in model.layers) > 3e-3    # whole-board ground: re-solve too costly
+            # a re-solve costs about the solve time: skip it for slow nets (whole-board ground planes)
+            big = rt > (6.0 if ctx.profile == "smoke" else 20.0)
             if cand["ratio"] > 1 and resim_left > 0 and not big:
                 resim_left -= 1
                 try:
@@ -249,7 +255,11 @@ def step_dc(ctx: Context) -> None:
                     else:
                         cand["suggestion"] = sug
                 except Exception as e:  # noqa: BLE001
-                    ctx.run.log(f"dc {path.net}: re-simulation of the suggestion failed: {type(e).__name__}: {e}")
+                    import traceback
+                    tbs = traceback.extract_tb(e.__traceback__)
+                    tb = next((f for f in reversed(tbs) if "pcb_em_sim" in f.filename), tbs[-1])
+                    ctx.run.log(f"dc {path.net}: re-simulation of the suggestion failed: {type(e).__name__}: {e} "
+                                f"({tb.filename.rsplit('/', 1)[-1]}:{tb.lineno} {tb.name})")
             ctx.candidates.append(cand)
     # ---- maps -----------------------------------------------------------------------------------
     g = ctx.grid
@@ -324,6 +334,9 @@ def _dc_suggestion(ctx: Context, path, model, jl, drop0, rid, jid, zt) -> dict:
             # keep only the parts touching the net's copper (a fill must connect)
             parts = getattr(free, "geoms", [free])
             free = unary_union([q for q in parts if q.distance(own) < 1e-6])
+        # morphological opening (50 um): drops slivers and knife-edge contacts with pads and holes, on which
+        # gmsh's 2D front fails or stalls (MPPT /DC/DC/SHUNT_DCDC_P on Bottom)
+        free = free.buffer(-0.05e-3, quad_segs=4).buffer(0.05e-3, quad_segs=4) if not free.is_empty else free
         if not free.is_empty and free.area > 0.3e-6:
             fill = free
     if best is None and fill is not None:
@@ -414,8 +427,58 @@ def selected_loops(ctx: Context) -> list[LoopSpec]:
     return [lp for lp in ctx.rec.loops if mode == "all" or lp.kind == "commutation"]
 
 
+#: gate-drive loops: explicit fine PEEC grids (coarse, fine) in a tight window; their 0.25 mm traces open in
+#: the default 0.2-1 mm grid (measured on the MPPT LM5107 high-side loop: open at 0.35 mm cells, 18.95 nH at
+#: 0.25 mm in both a 30 mm and the tight window)
+GATE_GRIDS_M = ((0.1e-3, 0.3e-3), (0.08e-3, 0.25e-3))
+
+
+def gate_window(board, lp: LoopSpec, margin: float = 1.5e-3) -> tuple[float, float, float, float]:
+    """Tight PEEC window of a gate-drive loop: its pads plus each pad's small copper island (traces and the vias
+    that take it to a plane; islands larger than 20 mm, i.e. pours and planes, are not followed) plus margin."""
+    from shapely.geometry import Point
+    from ..solvers.sheet_dc import _board_layer_names
+    xs, ys = [], []
+    for ref, *pads in [lp.port] + list(lp.shorts):
+        for n in pads:
+            p = board.pad(ref, n)
+            xs.append(p.at[0])
+            ys.append(p.at[1])
+            for lay in _board_layer_names(board, p.layers):
+                g = board.net_geometry(lay).get(p.net)
+                if g is None or g.is_empty:
+                    continue
+                for part in getattr(g, "geoms", [g]):
+                    if part.distance(Point(p.at)) < 0.05e-3:
+                        b = part.bounds
+                        if max(b[2] - b[0], b[3] - b[1]) < 20e-3:
+                            xs += [b[0], b[2]]
+                            ys += [b[1], b[3]]
+    return (min(xs) - margin, min(ys) - margin, max(xs) + margin, max(ys) + margin)
+
+
 def run_loop(ctx: Context, lp: LoopSpec) -> dict:
-    from ..solvers.peec_board import HotLoop, analyse_loop
+    from ..solvers.peec_board import GridSpec, HotLoop, analyse_loop
+    if lp.kind == "gate_drive":
+        from ..solvers import peec_board as PB
+        loop = HotLoop(lp.name, tuple(lp.port), [tuple(s) for s in lp.shorts], window=gate_window(ctx.board, lp))
+        old = PB.CUT_CELLS
+        PB.CUT_CELLS = True          # partial cells keep diagonal 0.25-0.3 mm traces connected
+        try:
+            out = analyse_loop(ctx.board, loop, [0.0, 1e6], profile=ctx.P["loop_profile"], map_height=1e-3,
+                               map_n=41, maps_dir=ctx.run.path / "maps",
+                               grids=[GridSpec(a, b) for a, b in GATE_GRIDS_M], max_filaments=16000)
+        finally:
+            PB.CUT_CELLS = old
+        out["provenance"]["gate_loop_grid"] = (
+            "gate-drive loop: tight window (pads + their trace islands + 1.5 mm), explicit cell grids "
+            + ", ".join(f"{a * 1e3:g}-{b * 1e3:g} mm" for a, b in GATE_GRIDS_M) + ", cut cells (a cell 25 % "
+            "copper carries a node). Cut cells read 3-6 % lower L than centre sampling (MPPT high-side gate loop: "
+            "17.8 vs 18.9 nH); the default 0.2-1 mm grid and the tier-2 0.4 mm hex grid open these traces.")
+        out["assumptions"].append({"field": f"loop[{lp.name}].grid", "value": "0.25 mm cut-cell grid", "unit": "",
+                                   "category": "solver", "reason": out["provenance"]["gate_loop_grid"]})
+        ctx.loop_out[lp.name] = out
+        return out
     loop = HotLoop(lp.name, tuple(lp.port), [tuple(s) for s in lp.shorts])
     out = analyse_loop(ctx.board, loop, [0.0, 1e6], profile=ctx.P["loop_profile"], map_height=1e-3, map_n=41,
                        maps_dir=ctx.run.path / "maps")
@@ -496,20 +559,29 @@ def step_loops(ctx: Context) -> None:
                     + (f", |H| peak {Hpk:.0f} A/m at {lp.current_a:g} A" if Hpk else "") + f" [{rt:.1f} s]")
         th = ctx.th("loop_L_max" if lp.kind == "commutation" else "gate_loop_L_max")
         sug = _loop_suggestion(ctx, lp, L1, id_hf)
-        ctx.candidates.append({"physics": "loops", "nets": lp.nets, "result_id": id_hf, "value": L1, "unit": "H",
-                               "ratio": L1 / th["value"], "threshold": th, "location": location,
-                               "title": f"{'Commutation' if lp.kind == 'commutation' else 'Gate-drive'} loop "
-                                        f"{lp.description}: {L1 * 1e9:.2f} nH at 1 MHz ({L0 * 1e9:.2f} nH DC)",
-                               "suggestion": sug, "loop": lp.name})
+        lc = {"physics": "loops", "nets": lp.nets, "result_id": id_hf, "value": L1, "unit": "H",
+              "ratio": L1 / th["value"], "threshold": th, "location": location,
+              "title": f"{'Commutation' if lp.kind == 'commutation' else 'Gate-drive'} loop "
+                       f"{lp.description}: {L1 * 1e9:.2f} nH at 1 MHz ({L0 * 1e9:.2f} nH DC)",
+              "suggestion": sug, "loop": lp.name, "loop_L": True}
+        ctx.candidates.append(lc)
         if ov is not None:
             th = ctx.th("overshoot_pct_of_rail")
             pct = 100 * ov / lp.rail_v
-            ctx.candidates.append({"physics": "loops", "nets": lp.nets, "result_id": ov_id, "value": ov,
-                                   "unit": "V", "ratio": pct / th["value"], "threshold": th, "metric": pct,
-                                   "location": location, "loop": lp.name,
-                                   "title": f"Switch-node overshoot estimate {ov:.1f} V ({pct:.1f} % of "
-                                            f"{lp.rail_v:g} V) for loop {lp.name} (L di/dt, {lp.current_a:g} A in "
-                                            f"{lp.t_rise_s * 1e9:.0f} ns)"})
+            osug = dict(sug, text=(f"The overshoot is L di/dt = {L1 * 1e9:.2f} nH x {lp.current_a:g} A / "
+                                   f"{lp.t_rise_s * 1e9:.0f} ns, so it falls in proportion to the loop inductance "
+                                   f"(about {L1 * 1e9 * th['value'] / pct:.2f} nH meets {th['value']:g} % of "
+                                   f"{lp.rail_v:g} V). " + sug["text"]),
+                        before={"value": ov, "unit": "V", "result_id": ov_id})
+            oc = {"physics": "loops", "nets": lp.nets, "result_id": ov_id, "value": ov,
+                  "unit": "V", "ratio": pct / th["value"], "threshold": th, "metric": pct,
+                  "location": location, "loop": lp.name, "suggestion": osug,
+                  "overshoot": {"L_h": L1, "current_a": lp.current_a, "t_rise_s": lp.t_rise_s, "rail_v": lp.rail_v},
+                  "title": f"Switch-node overshoot estimate {ov:.1f} V ({pct:.1f} % of "
+                           f"{lp.rail_v:g} V) for loop {lp.name} (L di/dt, {lp.current_a:g} A in "
+                           f"{lp.t_rise_s * 1e9:.0f} ns)"}
+            lc["_peer"] = oc
+            ctx.candidates.append(oc)
 
 
 def _h_map(ctx: Context, lp: LoopSpec, mp: dict, layer: str) -> None:
@@ -539,6 +611,11 @@ def _h_map(ctx: Context, lp: LoopSpec, mp: dict, layer: str) -> None:
                                           "frequency_hz": mp["frequency_hz"]}})
 
 
+def _ref_prefix_any(ref: str) -> str:
+    from .recognize import _ref_prefix
+    return _ref_prefix(ref)
+
+
 def _is_layer(board, name) -> bool:
     try:
         board.layer(name)
@@ -563,14 +640,23 @@ def _loop_suggestion(ctx: Context, lp: LoopSpec, L1: float, rid: str) -> dict:
                 f"0603/0805 in parallel) directly across the switch pads and return its ground through "
                 f"{'4 vias' if lp.kind == 'commutation' else 'vias'} into the adjacent plane.")
     else:
-        text = (f"Shorten the gate-drive loop of {lp.shorts[-1][0]}: route the {lp.port[0]} output and its return "
-                f"({lp.port[0]}.{lp.port[2]}) as a tight pair (or over each other on adjacent layers) to "
-                f"{lp.shorts[-1][0]}; driver to gate is {d1 * 1e3:.1f} mm.")
+        fet = lp.shorts[-1][0]
+        drive = [n for n in lp.nets[:2] if n in ctx.rec.nets]
+        ln = sum(ctx.rec.nets[n].track_length_m for n in drive)
+        ret = lp.nets[2] if len(lp.nets) > 2 else "the source net"
+        gpad = board.pad(fet, lp.shorts[-1][1])
+        dg = math.dist(pa.at, gpad.at)
+        text = (f"Shorten the gate-drive loop of {fet} ({L1 * 1e9:.1f} nH at 1 MHz): the drive path "
+                f"{lp.port[0]}.{lp.port[1]} -> {' -> '.join(s_[0] for s_ in lp.shorts)} runs on {ln * 1e3:.0f} mm of "
+                f"track ({', '.join(drive)}) for a {dg * 1e3:.1f} mm straight distance, and its return to "
+                f"{lp.port[0]}.{lp.port[2]} is on {ret}. Route the return as a trace directly alongside the drive "
+                f"trace (or under it on the adjacent layer) from the {fet} source pin to the driver, and move the "
+                f"gate resistor next to the {fet} gate pin; the loop L scales with the enclosed area.")
     return {"text": text, "action": "shrink_loop", "before": {"value": L1, "unit": "H", "result_id": rid},
             "after": None, "improvement_pct": None, "distances_m": [d1, d2]}
 
 
-def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> None:
+def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> bool:
     """Re-run the PEEC with the loop's capacitor moved towards the switches (pads translated, the copper under
     the old pads kept as the pour); updates the candidate's suggestion with the after value."""
     import copy
@@ -589,26 +675,39 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> None:
     tgt = ((s0.at[0] + sl.at[0]) / 2, (s0.at[1] + sl.at[1]) / 2)
     d = math.dist(cap_c, tgt)
     if d < 1.5e-3:
-        return
+        note = (f" ({ref} already sits {d * 1e3:.1f} mm from the switch pads, so moving it gains little: the "
+                f"remaining inductance is in the return path; add ground vias right at the {ref} and switch "
+                f"ground pads into the plane.)")
+        cand["suggestion"]["text"] += note
+        if cand.get("_peer"):
+            cand["_peer"]["suggestion"]["text"] += note
+        return False
     layer = board.copper_layer_names[-1] if fp.side == "bottom" else board.copper_layer_names[0]
     geo = board.net_geometry(layer)
     clr = 0.2e-3
     for nc in board.net_classes.values():
         clr = max(clr, nc.get("clearance_m") or 0.0)
-    # obstacles that a re-pour cannot move: pads of other footprints and tracks of other nets on that layer
+    # obstacles: pads of other footprints and tracks of other nets on that layer. Small passives (2-pad R/C/L/FB)
+    # and tracks that are not on the loop's nets can be relocated (e.g. a feedback divider between the input
+    # capacitor and the IC); IC pads and copper of the loop's nets other than the moved pad's own net block.
     from shapely.geometry import LineString
-    from shapely.ops import unary_union
-    obst = []
+    from shapely.strtree import STRtree
+    loop_nets = set(lp.nets) | {pa.net, pb.net}
+    obst = []                                    # (polygon, net, owner, relocatable)
     for f in board.footprints:
         if f.ref == ref:
             continue
+        nets_f = {q.net for q in f.pads if q.net}
+        small = (_ref_prefix_any(f.ref) in ("R", "C", "L", "FB") and len([q for q in f.pads if q.net]) <= 2
+                 and not (nets_f & loop_nets))
         for p in f.pads:
             if len(p.outline) >= 3 and layer in _board_layer_names(board, p.layers):
-                obst.append(Polygon(p.outline))
+                obst.append((Polygon(p.outline), p.net, f.ref, small))
     for t in board.tracks:
         if t.net not in (pa.net, pb.net) and _is_layer(board, t.layer) and board.layer(t.layer).name == layer:
-            obst.append(LineString([t.start, t.end]).buffer(t.width / 2))
-    obst_u = unary_union(obst) if obst else None
+            obst.append((LineString([t.start, t.end]).buffer(t.width / 2), t.net, f"track {t.net}",
+                         t.net not in loop_nets))
+    tree = STRtree([o[0] for o in obst]) if obst else None
     best = None
     for frac in (0.7, 0.6, 0.5, 0.4, 0.3, 0.2):
         dx, dy = (tgt[0] - cap_c[0]) * frac, (tgt[1] - cap_c[1]) * frac
@@ -619,17 +718,37 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> None:
             polys.append((p.net, Polygon([(x + dx, y + dy) for x, y in p.outline])))
         if len(polys) != 2:
             break
-        if obst_u is not None and any(obst_u.intersects(q.buffer(clr)) for _, q in polys):
-            continue
         if math.hypot(dx, dy) < 1.0e-3:
             break
-        best = (frac, dx, dy, polys)
+        blocked, moved = False, set()
+        for net, q in polys:
+            qb = q.buffer(clr)
+            for i in (tree.query(qb, predicate="intersects") if tree is not None else []):
+                og, onet, owner, reloc = obst[int(i)]
+                if onet == net:
+                    continue                     # same net: the pads merge
+                if reloc:
+                    moved.add(owner)
+                else:
+                    blocked = True
+        if blocked:
+            continue
+        best = (frac, dx, dy, polys, sorted(moved))
         break
     if best is None:
-        cand["suggestion"]["text"] += (" (Not re-simulated: moving the capacitor towards the switches would overlap "
-                                       "other pads or tracks.)")
-        return
-    frac, dx, dy, polys = best
+        note = (" (Not re-simulated: moving the capacitor towards the switches would overlap IC pads or loop "
+                "copper; an extra small capacitor directly across the switch pads is the alternative.)")
+        cand["suggestion"]["text"] += note
+        if cand.get("_peer"):
+            cand["_peer"]["suggestion"]["text"] += note
+        return False
+    frac, dx, dy, polys, relocated = best
+    reloc_txt = ""
+    if relocated:
+        parts_ = [o for o in relocated if not o.startswith("track ")]
+        tr_ = sorted({o[len("track "):] for o in relocated if o.startswith("track ")})
+        reloc_txt = (" after moving " + ", ".join(parts_ + [f"the {n} tracks" for n in tr_][:3])
+                     + " out of the way (not on the loop's nets; a feedback / signal part can sit further away)")
     b2 = copy.copy(board)
     b2._cache = dict(board._cache)
     geo2 = dict(geo)
@@ -646,7 +765,7 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> None:
     L1b = out["L_h"][1]
     shift = math.hypot(dx, dy)
     prov = dict(out["provenance"], frequency_hz=1e6, modified_geometry={
-        "moved_component": ref, "dx_m": dx, "dy_m": dy, "note": "pads translated; re-pour approximation: the moved "
+        "moved_component": ref, "dx_m": dx, "dy_m": dy, "relocated": relocated, "note": "pads translated; re-pour approximation: the moved "
         "pads join their nets' copper, other nets' copper is cleared around them by the net-class clearance, the "
         "copper under the old pads stays"})
     before = cand["value"]
@@ -656,13 +775,34 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> None:
     imp = 100 * (before - L1b) / before
     s = cand["suggestion"]
     s["text"] = (f"Move {ref} {shift * 1e3:.1f} mm towards {s0.footprint}/{sl.footprint} (to "
-                 f"{_xy((cap_c[0] + dx, cap_c[1] + dy))}, onto the same {pa.net} / {pb.net} copper). " + s["text"]
+                 f"{_xy((cap_c[0] + dx, cap_c[1] + dy))}, onto the same {pa.net} / {pb.net} copper){reloc_txt}. "
+                 + s["text"]
                  + f" Re-simulated (tier-1 PEEC, {ref} moved): {before * 1e9:.2f} -> {L1b * 1e9:.2f} nH at 1 MHz "
                    f"({imp:.0f} % lower).")
     s["after"] = {"value": L1b, "unit": "H", "result_id": aid}
     s["improvement_pct"] = imp
     s["action"] = "move_component"
     s["modification"] = {"component": ref, "dx_m": dx, "dy_m": dy}
+    for row in ctx.tables.get("loop_inductance", []):
+        if row.get("loop") == lp.name:
+            row.update(L_1MHz_after_h=L1b, result_id_after=aid, after_change=f"{ref} moved {shift * 1e3:.1f} mm")
+    oc = cand.get("_peer")
+    if oc is not None:                    # the overshoot of the same loop follows L
+        o = oc["overshoot"]
+        ov2 = L1b * o["current_a"] / o["t_rise_s"]
+        oid = ctx.results.add(f"V_overshoot:{lp.name}:after_move_{ref}", "V_overshoot", ov2, "V", provenance(
+            0, "closed form L di/dt with L = the re-simulated tier-1 loop L at 1 MHz", boundary_conditions="n/a",
+            entities=[{"loop": lp.name, "L_result": aid, "current_a": o["current_a"], "t_rise_s": o["t_rise_s"]}]),
+            nets=lp.nets, location=cand["location"], scenario="after")
+        os_ = oc["suggestion"]
+        os_["text"] = (f"Move {ref} {shift * 1e3:.1f} mm towards {s0.footprint}/{sl.footprint}{reloc_txt}. "
+                       + os_["text"]
+                       + f" Re-simulated (tier-1 PEEC, {ref} moved): L {before * 1e9:.2f} -> {L1b * 1e9:.2f} nH, "
+                         f"overshoot {oc['value']:.2f} -> {ov2:.2f} V ({100 * ov2 / o['rail_v']:.1f} % of "
+                         f"{o['rail_v']:g} V).")
+        os_.update(after={"value": ov2, "unit": "V", "result_id": oid}, action="move_component",
+                   improvement_pct=100 * (oc["value"] - ov2) / oc["value"], modification=s["modification"])
+    return True
 
 
 # =============================================================================================
@@ -759,10 +899,12 @@ def _clearance_done(ctx: Context, c: dict, kw: dict, r: dict) -> None:
             row["result_id"] = rid
     ratio = v["value"] / th["value"]
     cand = {"physics": "clearance", "nets": [g0.net_a, g0.net_b], "result_id": rid, "value": v["value"],
-            "unit": "V/m", "ratio": ratio, "threshold": th, "location": loc(*g0.mid, g0.layer, _gap_bbox(g0)),
+            "unit": "V/m", "ratio": ratio, "threshold": th, "voltage_v": c["V"], "v_b_assumed": g0.v_b_assumed, "location": loc(*g0.mid, g0.layer, _gap_bbox(g0)),
             "title": f"Peak field {v['value'] / 1e6:.2f} kV/mm in the {c['gap'] * 1e3:.2f} mm gap between {g0.net_a} "
                      f"and {g0.net_b} on {g0.layer} at {_xy(g0.mid)} ({c['V']:g} V"
-                     + (", neighbour voltage assumed" if g0.v_b_assumed else "") + ")"
+                     + (", neighbour voltage assumed" if g0.v_b_assumed else "")
+                     + (", worst case over the switching cycle" if "switching" in (g0.v_reason or "") else "")
+                     + (f", {g0.v_reason}" if "floats" in (g0.v_reason or "") else "") + ")"
                      + (f" and {len(c['gaps']) - 1} more gaps of the same geometry" if len(c["gaps"]) > 1 else "")}
     ctx.candidates.append(cand)
     if ratio > 1:
@@ -854,6 +996,198 @@ def step_impedance(ctx: Context) -> None:
             kw = dict(kind="stripline", w=tc.width_m, b=tc.h_m, t=tc.thickness_m, er=tc.er, offset=tc.offset_m,
                       scales=P["xs_scales"], entities=[{"trace_class": tc.id, "layer": tc.layer}])
         ctx.submit(xs_job, kw, lambda r, tc=tc, kw=kw: _z0_done(ctx, tc, kw, r, target, dev_th))
+    _step_pairs(ctx, dev_th)
+
+
+def _pair_geometry(board, a: str, b: str, layer: str) -> dict | None:
+    """Coupled section of the pair on ``layer``: length-weighted track width of ``a``, edge-to-edge spacing
+    (median over the a-segments that run within 4 widths of b) and the coupled length."""
+    from shapely.geometry import LineString, Point
+    gb = board.net_geometry(layer).get(b)
+    if gb is None or gb.is_empty:
+        return None
+    segs = []
+    for t in board.tracks_of_net(a):
+        if not hasattr(t, "end") or hasattr(t, "mid"):
+            continue
+        try:
+            if board.layer(t.layer).name != layer:
+                continue
+        except KeyError:
+            continue
+        ln = math.dist(t.start, t.end)
+        if ln < 0.3e-3:
+            continue
+        line = LineString([t.start, t.end])
+        # spacing at three points along the segment (ends excluded: pads and fan-out)
+        ds = [Point(line.interpolate(f, normalized=True).coords[0]).distance(gb) - t.width / 2
+              for f in (0.25, 0.5, 0.75)]
+        s = float(np.median(ds))
+        if 0 < s < 4 * t.width:
+            segs.append((ln, t.width, s))
+    if not segs:
+        return None
+    L = sum(x[0] for x in segs)
+    ws = sorted(segs, key=lambda x: x[1])
+    acc, w = 0.0, ws[0][1]
+    for ln, wi, _ in ws:
+        acc += ln
+        if acc >= L / 2:
+            w = wi
+            break
+    ss = sorted(segs, key=lambda x: x[2])
+    acc, sp = 0.0, ss[0][2]
+    for ln, _, si in ss:
+        acc += ln
+        if acc >= L / 2:
+            sp = si
+            break
+    return {"w": w, "s": round(sp * 1e5) / 1e5, "length": L, "n_segments": len(segs)}
+
+
+def _step_pairs(ctx: Context, dev_th: dict) -> None:
+    """Differential pairs of recognised interfaces (USB, Ethernet MDI, CAN): Zdiff = 2 Z0_odd of the coupled
+    microstrip (tier 0 Kirschning-Jansen, tier 1 2D FEM) against the interface target; electrically short
+    pairs (coupled length below the critical length at the interface edge time) are reported as info."""
+    from ..tier0 import closed_forms as T0
+    from .recognize import _neighbours, diff_pairs
+    board, P = ctx.board, ctx.P
+    layers = board.copper_layer_names
+    pairs = diff_pairs(ctx.rec.nets)
+    if not pairs:
+        return
+    rows = ctx.tables.setdefault("differential_pairs", [])
+    n_fem = 0
+    for a, b, itf in pairs:
+        for lay in (layers[0], layers[-1]):
+            g = _pair_geometry(board, a, b, lay)
+            if g is None or g["length"] < 2e-3:
+                continue
+            up, dn, t = _neighbours(board, lay)
+            d = dn if lay == layers[0] else up
+            if d is None:
+                continue
+            h, er, _ = d
+            name = f"{a}|{b}"
+            ents = [{"pair": [a, b], "layer": lay, "w_m": g["w"], "s_m": g["s"], "coupled_length_m": g["length"]}]
+            try:
+                kj = T0.kirschning_jansen_coupled(g["w"], g["s"], h, er, t)
+                z0d, eo = 2 * kj["Z0_odd"].value, kj["eeff_odd"].value
+                p0 = dict(kj["Z0_odd"].provenance, entities=ents, note="Zdiff = 2 Z0_odd")
+            except (ValueError, ZeroDivisionError, KeyError):
+                continue
+            pt = _pair_point(board, a, lay)
+            location = loc(pt[0], pt[1], lay)
+            rid0 = ctx.results.add(f"Zdiff:{name}:{lay}:tier0", "Zdiff", z0d, "ohm", p0, tier=0, nets=[a, b],
+                                   location=location, interface=itf["interface"])
+            lcrit = float(ctx.defaults.get("critical_length_fraction", 1 / 6)) * itf["t_rise_s"] * 299792458.0 / \
+                math.sqrt(eo)
+            row = {"pair": name, "interface": itf["interface"], "layer": lay, "width_mm": g["w"] * 1e3,
+                   "spacing_mm": g["s"] * 1e3, "h_mm": h * 1e3, "er": er, "coupled_length_mm": g["length"] * 1e3,
+                   "critical_length_mm": lcrit * 1e3, "target_ohm": itf["target_ohm"], "Zdiff_tier0_ohm": z0d,
+                   "Zdiff_tier1_ohm": None, "result_id_tier0": rid0, "result_id": None}
+            rows.append(row)
+            if n_fem >= max(2, P["impedance_fem"]):
+                continue
+            n_fem += 1
+            kw = dict(kind="coupled", w=g["w"], s=g["s"], h=h, t=t, er=er, scales=P["xs_scales"][-2:],
+                      entities=ents)
+            ctx.submit(xs_job, kw, lambda r, a=a, b=b, lay=lay, g=g, itf=itf, row=row, lcrit=lcrit, kw=kw,
+                       location=location, h=h, er=er, t=t:
+                       _pair_done(ctx, a, b, lay, g, itf, row, lcrit, kw, r, location, dev_th, h, er, t))
+
+
+def _pair_point(board, net, layer):
+    for t in board.tracks_of_net(net):
+        if hasattr(t, "end") and not hasattr(t, "mid"):
+            try:
+                if board.layer(t.layer).name == layer:
+                    return ((t.start[0] + t.end[0]) / 2, (t.start[1] + t.end[1]) / 2)
+            except KeyError:
+                continue
+    p = board.pads_of_net(net)
+    return p[0].at if p else (0.0, 0.0)
+
+
+def _spacing_for_zdiff(w, h, er, t, target):
+    """Edge spacing giving ``target`` differential ohms at width ``w`` (Kirschning-Jansen, bisection); None
+    when the target is out of reach with spacings 0.05-5 mm."""
+    from ..tier0 import closed_forms as T0
+    lo, hi = 0.05e-3, 5e-3
+
+    def zd(s):
+        return 2 * T0.kirschning_jansen_coupled_raw(w, s, h, er)["Z0_odd"]
+    try:
+        if not (zd(lo) <= target <= zd(hi)):
+            return None
+        for _ in range(50):
+            mid = math.sqrt(lo * hi)
+            if zd(mid) < target:
+                lo = mid
+            else:
+                hi = mid
+    except (ValueError, ZeroDivisionError):
+        return None
+    return math.sqrt(lo * hi)
+
+
+def _pair_done(ctx, a, b, lay, g, itf, row, lcrit, kw, r, location, dev_th, h, er, t):
+    zo = r["Z0_odd"]
+    zd = 2 * zo["value"]
+    name = f"{a}|{b}"
+    rid = ctx.results.add(f"Zdiff:{name}:{lay}", "Zdiff", zd, "ohm", dict(zo["provenance"], note="Zdiff = 2 Z0_odd"),
+                          nets=[a, b], location=location, interface=itf["interface"])
+    row.update(Zdiff_tier1_ohm=zd, result_id=rid)
+    target = itf["target_ohm"]
+    dev = 100 * (zd - target) / target
+    ratio = abs(dev) / dev_th["value"]
+    short = g["length"] < lcrit
+    th_ = dict(dev_th, target_ohm=target)
+    title = (f"{itf['interface']} pair {a} / {b} on {lay}: Zdiff {zd:.0f} ohm, {dev:+.0f} % from {target:g} ohm "
+             f"(w {g['w'] * 1e3:.2f} mm, gap {g['s'] * 1e3:.2f} mm, coupled {g['length'] * 1e3:.0f} mm)")
+    cand = {"physics": "impedance", "nets": [a, b], "result_id": rid, "value": zd, "unit": "ohm", "ratio": ratio,
+            "threshold": th_, "metric": dev, "location": location, "pair": [a, b]}
+    if short:
+        cand["severity_cap"] = "info"
+        cand["title"] = title + " - electrically short"
+        cand["suggestion"] = {
+            "text": f"No change needed on the board: the coupled run ({g['length'] * 1e3:.0f} mm) is below the "
+                    f"critical length {lcrit * 1e3:.0f} mm at the {itf['interface']} edge time "
+                    f"({itf['t_rise_s'] * 1e9:.0f} ns), so the {target:g} ohm target matters for the cable / "
+                    "connector, not for this trace. Keep the pair together and symmetric.",
+            "action": "none", "before": {"value": zd, "unit": "ohm", "result_id": rid}, "after": None,
+            "improvement_pct": None}
+        ctx.candidates.append(cand)
+        return
+    cand["title"] = title
+    ctx.candidates.append(cand)
+    if abs(dev) <= dev_th["value"]:
+        return
+    s2 = _spacing_for_zdiff(g["w"], h, er, t, target)
+    if s2 is None:
+        cand["suggestion"] = {"text": f"Re-design the pair geometry for {target:g} ohm differential: at "
+                                      f"{g['w'] * 1e3:.2f} mm width no spacing between 0.05 and 5 mm reaches it; "
+                                      "change the width (and spacing) with the stackup's impedance calculator.",
+                              "action": "review", "before": {"value": zd, "unit": "ohm", "result_id": rid},
+                              "after": None, "improvement_pct": None}
+        return
+    s2 = max(round(s2 * 2e4) / 2e4, 0.1e-3)
+    cand["suggestion"] = {"text": "", "action": "change_spacing", "before": {"value": zd, "unit": "ohm",
+                                                                             "result_id": rid},
+                          "after": None, "improvement_pct": None, "new_spacing_m": s2}
+
+    def done(r2):
+        z2 = 2 * r2["Z0_odd"]["value"]
+        aid = ctx.results.add(f"Zdiff:{name}:{lay}:after_s{s2 * 1e6:.0f}um", "Zdiff", z2, "ohm",
+                              r2["Z0_odd"]["provenance"], nets=[a, b], location=location, scenario="after")
+        d2 = 100 * (z2 - target) / target
+        cand["suggestion"].update(
+            text=f"Route {a} / {b} on {lay} with a {s2 * 1e3:.2f} mm gap instead of {g['s'] * 1e3:.2f} mm (width "
+                 f"{g['w'] * 1e3:.2f} mm kept) for the {target:g} ohm {itf['interface']} target. Re-simulated "
+                 f"(2D FEM coupled microstrip): Zdiff {zd:.0f} -> {z2:.0f} ohm ({d2:+.1f} % from {target:g} ohm).",
+            after={"value": z2, "unit": "ohm", "result_id": aid},
+            improvement_pct=100 * (abs(dev) - abs(d2)) / abs(dev))
+    ctx.submit(xs_job, dict(kw, s=s2, entities=kw["entities"] + [{"modification": f"spacing -> {s2} m"}]), done)
 
 
 def _z0_done(ctx: Context, tc, kw, r, target, dev_th) -> None:
@@ -867,19 +1201,62 @@ def _z0_done(ctx: Context, tc, kw, r, target, dev_th) -> None:
     for row in ctx.tables["impedance"]:
         if row["class"] == tc.id:
             row.update(Z0=v["value"], eeff=r.get("eeff", {}).get("value"), result_id=rid, result_id_eeff=eid)
+    from .recognize import interface_of
     crit = [n for n in tc.critical_nets if n not in tc.diff_pair_nets]
+    itfs = {n: interface_of(n) for n in crit}
+    crit = [n for n in crit if not (itfs[n] and itfs[n]["kind"] == "diff")]      # judged as pairs
     if not crit:
         return
-    assumed = all(n in tc.assumed_edge_nets for n in crit)
+    single = [n for n in crit if itfs[n]]
+    loc_ = loc(*tc.example, tc.layer)
+    if single:
+        # nets of a controlled-impedance interface: judged against that interface's target
+        itf = itfs[single[0]]
+        nets_ = single
+        target = itf["target_ohm"]
+        label = f"{itf['interface']} nets"
+        cap = None
+    else:
+        nets_ = crit
+        label = "fast nets"
+        assumed = all(n in tc.assumed_edge_nets for n in nets_)
+        # plain logic / GPIO nets: no impedance requirement is known; with only a default edge time this is a
+        # note (info), not a layout change
+        cap = ("info" if assumed else None)
     dev = 100 * (v["value"] - target) / target
     ratio = abs(dev) / dev_th["value"]
-    cand = {"physics": "impedance", "nets": crit[:6], "result_id": rid, "value": v["value"],
-            "unit": "ohm", "ratio": min(ratio, 1.99) if assumed else ratio, "threshold": dev_th, "metric": dev,
-            "location": loc(*tc.example, tc.layer), "assumed_edges": assumed,
+    th_ = dict(dev_th, target_ohm=target)
+    if cap == "info":
+        ln = max(nets_, key=lambda n: ctx.rec.nets[n].track_length_m)
+        L = ctx.rec.nets[ln].track_length_m
+        ee = r.get("eeff", {}).get("value") or ((tc.er + 1) / 2 if tc.outer else tc.er)
+        td = L * math.sqrt(ee) / 299792458.0
+        tr = tc.t_rise_s or 2e-9
+        kinds = sorted({_net_kind_label(n) for n in nets_})
+        cand = {"physics": "impedance", "nets": nets_[:6], "result_id": rid, "value": v["value"], "unit": "ohm",
+                "ratio": ratio, "threshold": th_, "metric": dev, "location": loc_, "assumed_edges": True,
+                "severity_cap": "info",
+                "title": f"Trace class {tc.width_m * 1e3:.3g} mm on {tc.layer} ({tc.kind}): Z0 {v['value']:.1f} ohm "
+                         f"on {len(nets_)} {'/'.join(kinds)} nets ({', '.join(nets_[:3])}"
+                         f"{'...' if len(nets_) > 3 else ''}) - no controlled-impedance interface, edge time assumed",
+                "suggestion": {
+                    "text": f"No change needed for {'/'.join(kinds)} signalling: these nets belong to no "
+                            f"controlled-impedance interface, and their {tr * 1e9:.0f} ns edge is the default "
+                            f"logic_edge_time_s, not a datasheet value. The longest ({ln}, {L * 1e3:.0f} mm) has a "
+                            f"one-way delay of {td * 1e9:.2f} ns; only if its driver really switches in under "
+                            f"{6 * td * 1e9:.1f} ns does Z0 {v['value']:.0f} ohm matter, and then a 22-33 ohm series "
+                            "resistor at the driver is the fix (no re-routing).",
+                    "action": "none", "before": {"value": v["value"], "unit": "ohm", "result_id": rid},
+                    "after": None, "improvement_pct": None}}
+        ctx.candidates.append(cand)
+        return
+    assumed = all(n in tc.assumed_edge_nets for n in nets_)
+    cand = {"physics": "impedance", "nets": nets_[:6], "result_id": rid, "value": v["value"],
+            "unit": "ohm", "ratio": min(ratio, 1.99) if assumed else ratio, "threshold": th_, "metric": dev,
+            "location": loc_, "assumed_edges": assumed,
             "title": f"Trace class {tc.width_m * 1e3:.3g} mm on {tc.layer} ({tc.kind}): Z0 {v['value']:.1f} ohm, "
-                     f"{dev:+.0f} % from {target:g} ohm, on {len(crit)} electrically long fast nets ("
-                     + ", ".join(crit[:3]) + ("..." if len(crit) > 3 else "") + ")"
-                     + (" - edge times assumed (no datasheet)" if assumed else "")}
+                     f"{dev:+.0f} % from the {target:g} ohm target of {len(nets_)} electrically long {label} ("
+                     + ", ".join(nets_[:3]) + ("..." if len(nets_) > 3 else "") + ")"}
     ctx.candidates.append(cand)
     if abs(dev) > dev_th["value"]:
         w2 = _width_for_z0(tc, target)
@@ -892,15 +1269,32 @@ def _z0_done(ctx: Context, tc, kw, r, target, dev_th) -> None:
         def done(r2, cand=cand, w2=w2):
             z2 = r2["Z0"]["value"]
             aid = ctx.results.add(f"Z0:{tc.id}:after_w{w2 * 1e6:.0f}um", "Z0", z2, "ohm", r2["Z0"]["provenance"],
-                                  nets=crit[:6], location=loc(*tc.example, tc.layer), scenario="after")
+                                  nets=nets_[:6], location=loc_, scenario="after")
             d2 = 100 * (z2 - target) / target
             cand["suggestion"].update(
-                text=f"Route {', '.join(crit[:4])} on {tc.layer} at {w2 * 1e3:.2f} mm instead of "
-                     f"{tc.width_m * 1e3:.2f} mm (or terminate them in series at the driver: 22-33 ohm). "
-                     f"Re-simulated (2D FEM): Z0 {v['value']:.1f} -> {z2:.1f} ohm ({d2:+.1f} % from {target:g} ohm).",
+                text=f"Route {', '.join(nets_[:4])}{'...' if len(nets_) > 4 else ''} on {tc.layer} at {w2 * 1e3:.2f} "
+                     f"mm instead of {tc.width_m * 1e3:.2f} mm for the {target:g} ohm {label.replace(' nets', '')} "
+                     f"target (where the routing allows; otherwise keep these nets short and series-terminate "
+                     f"at the driver, 22-33 ohm). Re-simulated (2D FEM): Z0 {v['value']:.1f} -> {z2:.1f} ohm "
+                     f"({d2:+.1f} % from {target:g} ohm).",
                 after={"value": z2, "unit": "ohm", "result_id": aid},
                 improvement_pct=100 * (abs(dev) - abs(d2)) / abs(dev))
         ctx.submit(xs_job, kw2, done)
+
+
+NET_KIND_RES = [(re.compile(p, re.I), k) for p, k in (
+    (r"SPI|SCK|MOSI|MISO|_CS\b|SSEL", "SPI"), (r"UART|USART|TXD|RXD|U\dTX|U\dRX", "UART"),
+    (r"I2C|SCL|SDA", "I2C"), (r"CAN_(TX|RX|STB)", "CAN logic"), (r"SWD|SWCLK|SWDIO|JTAG", "debug"),
+    (r"RESET|_EN\b|ESP_EN", "reset/enable"), (r"OSC|XTAL|CLK", "clock"), (r"TIM|PWM", "PWM"),
+    (r"ADC|DAC|COMP", "analog"), (r"GPI|GPIO", "GPIO"))]
+
+
+def _net_kind_label(net: str) -> str:
+    base = net.rsplit("/", 1)[-1]
+    for rx, k in NET_KIND_RES:
+        if rx.search(base):
+            return k
+    return "logic"
 
 
 # =============================================================================================
