@@ -185,7 +185,7 @@ class State:
         logf = open(self.ui / "jobs" / log_name, "w", encoding="utf-8")
         env = dict(os.environ, PCBEM_QUIET="1", PYTHONUNBUFFERED="1")
         p = subprocess.Popen([sys.executable, "-m", "pcb_em_sim", *args], stdout=logf, stderr=subprocess.STDOUT,
-                             stdin=subprocess.DEVNULL, start_new_session=True, env=env, cwd=str(self.runs))
+                             stdin=subprocess.DEVNULL, start_new_session=True, env=env, cwd=os.getcwd())
         logf.close()
         with self.lock:
             self.procs[key] = p
@@ -869,15 +869,17 @@ def create_app(runs: Path):
             k += 1
         rid = f"{run_id}__refine{k}"
         settings = man.get("settings") or {}
-        args = ["analyse", board, "--out", str(st.runs / rid), "--profile", "smoke", "--analyses", "loops",
-                "--refine", spec]
-        for opt, key in (("--datasheets", "datasheets"), ("--stackup", "stackup"), ("--overrides", "overrides")):
+        args = ["analyse", str(Path(board).resolve()), "--out", str(st.runs / rid), "--profile", "smoke",
+                "--analyses", "loops", "--refine", spec]
+        # datasheets: the parent's absolute PDF paths (its settings may hold a path relative to the CLI's cwd)
+        pdfs = [Path(x["path"]) for x in man.get("datasheets") or [] if x.get("path") and Path(x["path"]).is_file()]
+        dirs = {q.parent for q in pdfs}
+        if len(dirs) == 1:
+            args += ["--datasheets", str(dirs.pop())]
+        for opt, key in (("--stackup", "stackup"), ("--overrides", "overrides"), ("--thresholds", "thresholds")):
             v = settings.get(key)
-            if v and Path(v).exists():
-                args += [opt, v]
-        th = settings.get("thresholds")
-        if th and Path(str(th)).exists():
-            args += ["--thresholds", str(th)]
+            if v and Path(str(v)).is_file():
+                args += [opt, str(Path(str(v)).resolve())]
         st.spawn(rid, args, f"{rid}.out")
         return ok(run_id=rid, region=spec)
 

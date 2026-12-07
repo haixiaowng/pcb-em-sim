@@ -243,3 +243,5 @@ td.stc { white-space: nowrap; }
 .cellrow { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .cellrow .src { min-width: 44px; text-align: left; }
 table.grid td.ovr input { width: 110px; text-align: left; }
+.desc { min-width: 220px; white-space: normal; }
+.results-wrap { align-items: start; }

@@ -75,7 +75,7 @@ export class BoardView {
   constructor(container, glCanvas, overlay, cb = {}) {
     this.el = container; this.cv = glCanvas; this.ov = overlay; this.cb = cb;
     this.ctx = overlay.getContext("2d");
-    const gl = glCanvas.getContext("webgl", { antialias: true, alpha: false, preserveDrawingBuffer: true });
+    const gl = glCanvas.getContext("webgl", { antialias: true, alpha: false, preserveDrawingBuffer: false });
     if (!gl) throw new Error("WebGL is not available in this browser");
     this.gl = gl;
     this.prog = compile(gl, VS, FS);

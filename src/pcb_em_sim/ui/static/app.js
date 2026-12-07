@@ -339,6 +339,7 @@ function drawXs() {
   if (data.plane_y_m !== undefined && data.plane_y_m !== null) {
     c.strokeStyle = "#c9a227"; c.lineWidth = 2; c.beginPath(); c.moveTo(X(x0 - dx / 2), Y(data.plane_y_m)); c.lineTo(X(x0 - dx / 2 + wx), Y(data.plane_y_m)); c.stroke();
   }
+  c.save(); c.beginPath(); c.rect(X(x0 - dx / 2), Y(y0 - dy / 2 + wy), wx * k, wy * k); c.clip();
   for (const cd of data.conductors || []) {
     const rr = (cd.r_m || 0) * k;
     const x = X(cd.x_m), y = Y(cd.y_m + cd.t_m), w = cd.w_m * k, h = cd.t_m * k;
@@ -346,8 +347,10 @@ function drawXs() {
     if (c.roundRect) c.roundRect(x, y, w, h, Math.min(rr, h / 2, w / 2)); else c.rect(x, y, w, h);
     c.fillStyle = "#b87333"; c.fill(); c.strokeStyle = "#f0c090"; c.lineWidth = 1; c.stroke();
     c.fillStyle = "#fff"; c.font = "10px ui-monospace, Menlo, monospace"; c.textAlign = "center";
-    c.fillText(`${cd.name} ${cd.voltage_v ?? ""} V`, x + w / 2, y - 4);
+    const lx = Math.min(Math.max(x + w / 2, X(x0 - dx / 2) + 40), X(x0 - dx / 2) + wx * k - 40);
+    c.fillText(`${cd.name} ${cd.voltage_v ?? ""} V`, lx, y - 4);
   }
+  c.restore();
   if (meta.provenance?.peak_location_m || data.peak_location_m) {
     const p = data.peak_location_m || meta.provenance.peak_location_m;
     if (Array.isArray(p) && p.length >= 2) { c.strokeStyle = "#ff5d5d"; c.lineWidth = 2; c.beginPath(); c.arc(X(p[0]), Y(p[1]), 5, 0, 2 * Math.PI); c.stroke(); }
@@ -626,7 +629,7 @@ async function openRun(id) {
   const [man, res] = await Promise.all([api(`/api/runs/${encodeURIComponent(id)}/manifest`).catch(() => null),
     fetch(`/api/runs/${encodeURIComponent(id)}/results`).then((r) => r.json()).catch(() => null)]);
   if (!man) { toast(`run ${id} not found`, true); return; }
-  S.runId = id; S.manifest = man; S.results = res && res.ok !== false ? res : null;
+  S.runId = id; S.manifest = man; S.results = res && res.ok !== false ? res : null; S.childRefs = []; S.children = [];
   S.mapCache.clear(); S.currentMap = null; S.selectedFinding = null; S.region = null;
   history.replaceState(null, "", `#run=${encodeURIComponent(id)}`);
   $("#run-label").textContent = `${man.board?.name || ""} · ${id} · ${man.settings?.profile || ""} · ${man.status}`;
@@ -652,6 +655,12 @@ async function loadChildren() {
   try {
     const d = await api("/api/runs");
     S.children = d.runs.filter((r) => r.parent === S.runId);
+    S.childRefs = [];
+    for (const c of S.children.filter((x) => x.status === "done")) {
+      const res = await fetch(`/api/runs/${encodeURIComponent(c.run_id)}/results`).then((r) => r.json()).catch(() => null);
+      for (const r of res?.refinements || []) S.childRefs.push({ ...r, run: c.run_id });
+      for (const r of res?.refinements_not_run || []) S.childRefs.push({ quantity: "—", note: r.reason || r.status, run: c.run_id, region: r.region });
+    }
     if (S.children.length) renderResultsTab();
   } catch (e) { /* runs list unavailable */ }
 }
@@ -890,8 +899,9 @@ function renderResultsTab() {
   cards.push(tableCard("IR drop per load", [{ t: "net" }, { t: "source → sink" }, { t: "I", num: 1 }, { t: "IR drop", num: 1 }, { t: "% of rail", num: 1 }, { t: "R path", num: 1 }, { t: "|J| max", num: 1 }, { t: "layer" }],
     (T.ir_drop || []).map((r) => ({ rid: r.result_id, cells: [r.net, `${r.source} → ${r.sink}`, V(r.current_a, "A"), V(r.ir_drop_v, "V"), sig(r.ir_drop_pct, 3), V(r.R_path_ohm, "ohm"), V(r.J_max_a_per_m2, "A/m^2"), r.J_max_layer || ""] })), go));
   cards.push(tableCard("Loop inductance per hot loop", [{ t: "loop" }, { t: "kind" }, { t: "description" }, { t: "L (DC)", num: 1 }, { t: "L (1 MHz)", num: 1 }, { t: "R dc", num: 1 }, { t: "|H| peak", num: 1 }, { t: "overshoot", num: 1 }, { t: "after change", num: 1 }],
-    (T.loop_inductance || []).map((r) => ({ rid: r.result_id, cells: [r.loop, r.kind, { h: `<span class="small">${esc(r.description || "")}</span>` }, V(r.L_dc_h, "H"), V(r.L_1MHz_h, "H"), V(r.R_dc_ohm, "ohm"), V(r.H_peak_a_per_m, "A/m"), V(r.V_overshoot_v, "V"), r.L_1MHz_after_h ? V(r.L_1MHz_after_h, "H") : "—"] })), go, "PEEC tier 1"));
-  const cl = [...(T.clearance || [])].sort((a, b) => (b.E_peak ?? b.E_bound ?? 0) - (a.E_peak ?? a.E_bound ?? 0));
+    (T.loop_inductance || []).map((r) => ({ rid: r.result_id, cells: [r.loop, r.kind, { h: `<div class="small desc">${esc(r.description || "")}</div>` }, V(r.L_dc_h, "H"), V(r.L_1MHz_h, "H"), V(r.R_dc_ohm, "ohm"), V(r.H_peak_a_per_m, "A/m"), V(r.V_overshoot_v, "V"), r.L_1MHz_after_h ? V(r.L_1MHz_after_h, "H") : "—"] })), go, "PEEC tier 1"));
+  const hasFem = (r) => (r.E_peak !== undefined && r.E_peak !== null ? 1 : 0);
+  const cl = [...(T.clearance || [])].sort((a, b) => hasFem(b) - hasFem(a) || (b.E_peak ?? b.E_bound ?? 0) - (a.E_peak ?? a.E_bound ?? 0));
   cards.push(tableCard("Peak E per clearance", [{ t: "nets" }, { t: "layer" }, { t: "gap (mm)", num: 1 }, { t: "V", num: 1 }, { t: "V/gap", num: 1 }, { t: "E bound (tier 0)", num: 1 }, { t: "E peak (2D FEM)", num: 1 }, { t: "flag" }],
     cl.map((r) => ({ rid: r.result_id || r.screen_result_id, cells: [(r.nets || []).join(" | "), r.layer, mm(r.gap_m, 3), sig(r.voltage_v, 3), V(r.v_over_gap, "V/m"), V(r.E_bound, "V/m"), r.E_peak !== undefined && r.E_peak !== null ? V(r.E_peak, "V/m") : "—", r.flag ? { h: `<span class="flagcell">flagged</span>` } : ""] })), go, "sorted by field; FEM where flagged"));
   if ((T.ac_resistance || []).length) cards.push(tableCard("AC resistance", [{ t: "class" }, { t: "layer" }, { t: "f", num: 1 }, { t: "harmonic", num: 1 }, { t: "Rac/Rdc", num: 1 }, { t: "Rac", num: 1 }],
@@ -899,9 +909,9 @@ function renderResultsTab() {
   if ((T.differential_pairs || []).length) cards.push(tableCard("Differential pairs", [{ t: "pair" }, { t: "interface" }, { t: "layer" }, { t: "w/s (mm)" }, { t: "Zdiff tier 0", num: 1 }, { t: "Zdiff tier 1", num: 1 }, { t: "target", num: 1 }, { t: "coupled / critical (mm)", num: 1 }],
     T.differential_pairs.map((r) => ({ rid: r.result_id, cells: [r.pair, r.interface, r.layer, `${sig(r.width_mm, 3)} / ${sig(r.spacing_mm, 3)}`, V(r.Zdiff_tier0_ohm, "ohm"), V(r.Zdiff_tier1_ohm, "ohm"), V(r.target_ohm, "ohm"), `${sig(r.coupled_length_mm, 3)} / ${sig(r.critical_length_mm, 3)}`] })), go));
   // refinements: this run's and those of its refine child runs
-  const refs = (R.refinements || []).map((r) => ({ ...r, run: S.runId }));
+  const refs = [...(R.refinements || []).map((r) => ({ ...r, run: S.runId })), ...(S.childRefs || [])];
   cards.push(tableCard("Tier-1 vs tier-2 refinements", [{ t: "region / loop" }, { t: "quantity" }, { t: "tier 1", num: 1 }, { t: "tier 2", num: 1 }, { t: "difference", num: 1 }, { t: "run" }],
-    refs.map((r) => ({ rid: r.tier2?.result_id, cells: [r.loop || (r.region?.bbox_m || []).map((v) => mm(v, 1)).join(", "), r.quantity, V(r.tier1?.value, r.tier1?.unit, 4), V(r.tier2?.value, r.tier2?.unit, 4), r.difference_pct !== undefined && r.difference_pct !== null ? `${r.difference_pct >= 0 ? "+" : ""}${sig(r.difference_pct, 3)} %` : "—", r.run] })),
+    refs.map((r) => ({ rid: r.run === S.runId ? r.tier2?.result_id : null, cells: [r.loop || (r.region?.bbox_m || []).map((v) => mm(v, 1)).join(", "), r.quantity, r.note ? { h: `<span class="small muted">not run: ${esc(r.note)}</span>` } : V(r.tier1?.value, r.tier1?.unit, 4), r.note ? "" : V(r.tier2?.value, r.tier2?.unit, 4), r.difference_pct !== undefined && r.difference_pct !== null ? `${r.difference_pct >= 0 ? "+" : ""}${sig(r.difference_pct, 3)} %` : "—", { h: `<a href="#" data-open="${esc(r.run)}">${esc(r.run === S.runId ? "this run" : r.run.split("__").pop())}</a>` }] })),
     go, (S.children || []).length ? `refine runs of this run: ${S.children.map((c) => `<a href="#" data-open="${esc(c.run_id)}">${esc(c.run_id.split("__").pop())} (${esc(c.status)})</a>`).join(", ")}` : "press refine on a finding or draw a region"));
   const as = R.assumptions || [];
   cards.push(tableCard("Assumptions, defaults and uncertain inputs", [{ t: "category" }, { t: "field" }, { t: "value", num: 1 }, { t: "reason" }],
