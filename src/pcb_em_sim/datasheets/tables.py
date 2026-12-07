@@ -322,14 +322,14 @@ def _merge_value_only_rows(rows: list[Row], headers: dict[int | None, Header]) -
 # ---------------------------------------------------------------------------------------------------------
 _PKG = re.compile(r"(SOIC|WSON|QFN|DFN|SOT|TSOT|MSOP|SSOP|TSSOP|VSON|WQFN|BGA|LGA|DIP|DRL|DDC|DDA|NGT|HSOIC|"
                   r"PDIP|SON|CSP|\d+-?PIN|^[A-Z]{2,4}\d?$)", re.I)
-_PIN_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_/+\-#]{0,15}( [A-Za-z0-9]+){0,2}$")
+_PIN_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_/+\-\u2212#]{0,15}( [A-Za-z0-9]+){0,2}$")
 
 
 def _roles(header_texts: list[str]) -> dict[int, str]:
     roles: dict[int, str] = {}
     for i, t in enumerate(header_texts):
         lt = t.lower()
-        if "name" in lt:
+        if "name" in lt or re.search(r"\bsymbol\b|\bsignal\b|mnemonic", lt):
             roles[i] = "name"
         elif re.search(r"i/o|\btype\b", lt):
             roles[i] = "type"
@@ -382,6 +382,7 @@ def pin_rows(page: PageLayout, section_at, part: str, file: str) -> list[dict]:
                 return r.cell_text(boxes[i]) if i is not None and i < len(boxes) else ""
 
             name = re.sub(r"\(\d\)", "", cell(name_col)).strip()
+            name = re.sub(r"\s*([+\-\u2212/])\s*", r"\1", name)  # "IN −" -> "IN−", "VOUT / FB" -> "VOUT/FB"
             fn = " ".join(t for t in (cell(i).strip() for i in fn_cols) if t)
             if not name:
                 if last is not None and fn:

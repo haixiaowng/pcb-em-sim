@@ -1,7 +1,10 @@
 """Top-level datasheet API used by the CLI, ``analyse`` and the UI."""
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import pickle
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,9 +12,9 @@ from typing import Iterable
 
 from .. import __version__
 from ..errors import InputFileError
-from .extract import DEFAULT_THRESHOLD, SCHEMA, extract_file, file_record, section_records, select
+from .extract import DEFAULT_THRESHOLD, SCHEMA, FileResult, _sha256, extract_file, file_record, section_records, select
 from .overrides import apply_overrides, read_overrides, write_overrides
-from .parts import board_parts, missing_datasheet_assumptions
+from .parts import board_parts, choose_primary, missing_datasheet_assumptions
 from .vocab import CANONICAL, SPEC_BY_NAME
 
 PARAM_UNITS = {p: SPEC_BY_NAME[p.rsplit("_", 1)[0] if p.endswith(("_min", "_max")) and p.rsplit("_", 1)[0] in SPEC_BY_NAME
@@ -46,15 +49,74 @@ def find_pdfs(inputs: Iterable[str | Path]) -> list[Path]:
     return uniq
 
 
+_CODE_HASH: str | None = None
+
+
+def _code_hash() -> str:
+    """Hash of the extractor's source: a cache entry is reused only by the code that wrote it."""
+    global _CODE_HASH
+    if _CODE_HASH is None:
+        h = hashlib.sha256(__version__.encode())
+        for f in sorted(Path(__file__).parent.glob("*.py")):
+            h.update(f.read_bytes())
+        _CODE_HASH = h.hexdigest()[:16]
+    return _CODE_HASH
+
+
+def cache_dir() -> Path:
+    """``$PCBEM_CACHE_DIR/datasheets`` (default ``~/.cache/pcb-em-sim/datasheets``)."""
+    base = os.environ.get("PCBEM_CACHE_DIR") or str(Path.home() / ".cache" / "pcb-em-sim")
+    return Path(base).expanduser() / "datasheets"
+
+
+def extract_cached(pdf: Path, board_values, use_cache: bool = True) -> FileResult:
+    """:func:`extract_file` with a content-addressed cache (PDF sha256 + extractor code hash).
+
+    The cached extraction is board-independent; the part/variant choice for the board is redone each time.
+    """
+    if not use_cache or os.environ.get("PCBEM_NO_CACHE"):
+        return extract_file(pdf, board_values)
+    t0 = time.perf_counter()
+    path = cache_dir() / f"{_sha256(pdf)}-{_code_hash()}.pickle"
+    res = None
+    if path.exists():
+        try:
+            with open(path, "rb") as f:
+                res = pickle.load(f)
+            res.path = Path(pdf)
+            res.cached = True
+            res.seconds = time.perf_counter() - t0
+        except Exception:  # noqa: BLE001 - a broken cache entry is just re-extracted
+            res = None
+    if res is None:
+        res = extract_file(pdf, None)
+        res.layouts = {}
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(f".tmp{os.getpid()}")
+            with open(tmp, "wb") as f:
+                pickle.dump(res, f, protocol=pickle.HIGHEST_PROTOCOL)
+            os.replace(tmp, path)
+        except OSError:
+            pass
+    info = res.info
+    info.primary, info.generic, info.board_refs, info.source = "", "", [], ""
+    choose_primary(info, Path(pdf).stem, board_values)
+    for p in res.pins:
+        p["part"] = info.primary
+    return res
+
+
 def extract_datasheets(inputs: Iterable[str | Path], board=None, overrides: str | Path | None = None,
                        threshold: float = DEFAULT_THRESHOLD, llm: bool | None = None, llm_client=None,
-                       progress=None) -> dict:
+                       progress=None, use_cache: bool = True) -> dict:
     """Extract every PDF in ``inputs`` and return the ``pcbem.datasheet_values/1`` document.
 
     ``board`` is a path or a loaded :class:`~pcb_em_sim.board.model.Board`; when given, each datasheet's part is
     matched to the board's footprint values (variant selection) and board ICs without a datasheet are listed
     as assumptions. ``llm=None`` runs the optional Anthropic layer only if ``ANTHROPIC_API_KEY`` is set (or a
-    client is passed). ``progress(msg)`` receives one line per file.
+    client is passed). ``progress(msg)`` receives one line per file. ``use_cache=False`` re-parses every PDF
+    (the cache is also skipped when the LLM layer runs, which needs the page layouts).
     """
     from .llm import llm_enabled, model_name, propose
 
@@ -74,7 +136,7 @@ def extract_datasheets(inputs: Iterable[str | Path], board=None, overrides: str 
     files, values, sections, pins, llm_logs = [], [], [], [], []
     matched_refs: set[str] = set()
     for pdf in pdfs:
-        res = extract_file(pdf, bvalues, keep_layouts=use_llm)
+        res = extract_file(pdf, bvalues, keep_layouts=True) if use_llm else extract_cached(pdf, bvalues, use_cache)
         if use_llm:
             found = sorted({c.parameter for c in res.candidates
                             if not c.tags or any(res.info.applies(t, res.info.primary) for t in c.tags)})
@@ -92,7 +154,8 @@ def extract_datasheets(inputs: Iterable[str | Path], board=None, overrides: str 
         matched_refs |= {b["ref"] for b in res.info.board_refs}
         if progress:
             sel = [v for v in vals if v["role"] == "selected"]
-            progress(f"{res.name}: {res.info.primary} ({res.pages} pages, {res.seconds:.1f} s): {len(sel)} parameters, "
+            how = "cached" if getattr(res, "cached", False) else f"{res.seconds:.1f} s"
+            progress(f"{res.name}: {res.info.primary} ({res.pages} pages, {how}): {len(sel)} parameters, "
                      f"{len(vals)} values, {sum(v['status'] == 'needs_review' for v in sel)} to review")
     override_log = apply_overrides(values, ov, PARAM_UNITS) if ov else []
 

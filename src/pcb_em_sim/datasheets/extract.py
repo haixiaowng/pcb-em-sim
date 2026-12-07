@@ -83,6 +83,7 @@ class FileResult:
     page_text: dict[int, str] = field(default_factory=dict)  # line order + "\f" + column order, per page
     layouts: dict[int, PageLayout] = field(default_factory=dict)
     seconds: float = 0.0
+    cached: bool = False
 
     @property
     def name(self) -> str:
@@ -395,4 +396,4 @@ def file_record(res: FileResult) -> dict:
     return {"file": res.name, "path": str(res.path), "sha256": res.sha256, "pages": res.pages, "part": i.primary,
             "generic_part": i.generic, "part_source": i.source, "family": i.family,
             "variants": sorted(i.names), "board_refs": i.board_refs, "title": res.title,
-            "extraction_s": round(res.seconds, 3)}
+            "extraction_s": round(res.seconds, 3), "cached": bool(res.cached)}

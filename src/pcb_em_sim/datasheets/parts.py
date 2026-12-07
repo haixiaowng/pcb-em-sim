@@ -105,8 +105,10 @@ def identify(title: str, stem: str, page_texts: list[str], header_texts: list[st
     dev: set[str] = set()
     for t in [title.upper()] + header_texts + page_texts[:1]:
         dev |= {n for n in _PART_RE.findall(t.upper()) if n in names}
-    family = [s for s in stems if s in names]
-    return PartInfo(family=family or stems, names=names, device_names=dev or set(family))
+    # the family comes from the title / first page, not from the file name (tps62a02a.pdf covers TPS62A0x)
+    title_stems = [x for x in stems if x != st] or stems
+    family = [x for x in title_stems if x in names]
+    return PartInfo(family=family or title_stems, names=names, device_names=dev or set(family))
 
 
 def choose_primary(info: PartInfo, stem: str, board_values: list[tuple[str, str]] | None) -> None:

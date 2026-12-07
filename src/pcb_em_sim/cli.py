@@ -98,8 +98,9 @@ def print_datasheet_summary(doc: dict, out=sys.stdout) -> None:
 
     for f in doc["files"]:
         refs = ", ".join(f"{b['ref']} ({b['value']})" for b in f["board_refs"]) or "-"
-        print(f"{f['file']}: part {f['part']} (from {f['part_source']}; board {refs}; {f['pages']} pages, "
-              f"{f['extraction_s']:.1f} s)", file=out)
+        how = "from cache" if f.get("cached") else f"{f['extraction_s']:.1f} s"
+        print(f"{f['file']}: part {f['part']} (from {f['part_source']}; board {refs}; {f['pages']} pages, {how})",
+              file=out)
         sel = [v for v in doc["values"] if v["file"] == f["file"] and v["role"] == "selected"]
         for v in sel:
             page = f"p.{v['page']}" if v.get("page") else "user"
@@ -152,7 +153,7 @@ def cmd_datasheets(a: argparse.Namespace) -> int:
     llm = False if a.no_llm else None
     progress = None if a.quiet else (lambda m: print(m, file=sys.stderr, flush=True))
     doc = extract_datasheets(a.pdfs, board=a.board, overrides=a.overrides, threshold=a.threshold, llm=llm,
-                             progress=progress)
+                             progress=progress, use_cache=not a.no_cache)
     out_dir = a.out if a.out is not None else (None if a.json else Path("."))
     written = write_outputs(doc, out_dir, a.json)
     if a.html:
@@ -237,6 +238,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--threshold", type=float, default=0.8, help="confidence below which values need review (0.8)")
     s.add_argument("--no-llm", action="store_true", help="never call the Anthropic API, even if ANTHROPIC_API_KEY is set")
     s.add_argument("--html", type=Path, help="also write a review page: every value next to a crop of its PDF page")
+    s.add_argument("--no-cache", action="store_true", help="re-parse every PDF (default: reuse ~/.cache/pcb-em-sim "
+                                                           "results for unchanged PDFs and extractor code)")
     s.add_argument("--quiet", "-q", action="store_true")
     s.set_defaults(func=cmd_datasheets)
 

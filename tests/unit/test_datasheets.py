@@ -29,6 +29,12 @@ ESP = ROOT / "examples" / "boards" / "esp32-poe-m1" / "ESP32-PoE_Rev_M1.kicad_pc
 needs_pdfs = pytest.mark.skipif(not LMR.exists(), reason="example datasheets not present")
 
 
+@pytest.fixture(autouse=True)
+def _private_cache(tmp_path_factory, monkeypatch):
+    """Keep the extraction cache of the tests out of ~/.cache."""
+    monkeypatch.setenv("PCBEM_CACHE_DIR", str(tmp_path_factory.getbasetemp() / "pcbem-cache"))
+
+
 # ---------------------------------------------------------------------------------------------------------
 # units
 # ---------------------------------------------------------------------------------------------------------
@@ -444,3 +450,34 @@ def test_cli_datasheets(tmp_path, capsys):
 
 def test_no_agpl_pdf_libraries():
     assert [m for m in ("fitz", "pymupdf", "marker") if importlib.util.find_spec(m)] == []
+
+
+@needs_pdfs
+def test_cache_reuses_extraction_and_redoes_board_choice():
+    a = extract_datasheets([LMR], board=None)
+    b = extract_datasheets([LMR], board=None)
+    assert b["files"][0]["cached"]  # the second run reads the cache written by the first (or an earlier test)
+    strip = lambda d: [(v["part"], v["parameter"], v["value"], v["page"], v["status"], v["role"]) for v in d["values"]]
+    assert strip(a) == strip(b)
+    from pcb_em_sim.datasheets.api import extract_cached
+    res = extract_cached(LMR, [("U4", "LMR16006X")])
+    assert res.cached and res.info.primary == "LMR16006X" and all(p["part"] == "LMR16006X" for p in res.pins)
+    res2 = extract_cached(LMR, None)
+    assert res2.info.primary == "LMR16006" and res2.info.board_refs == []
+
+
+def test_pin_table_with_symbol_column():
+    from pcb_em_sim.datasheets.tables import pin_rows
+    def row(i, cells, y):
+        ws, boxes, x = [], [], 50.0
+        for c in cells:
+            boxes.append((x, y, x + 90, y + 12))
+            for k, t in enumerate(c.split()):
+                ws.append(W(t, x + 2 + 20 * k, y + 2, 7.0, 15))
+            x += 90
+        return Row(ws, "table", 0, i, boxes)
+    rows = [row(0, ["Pin No.", "Symbol", "Description"], 100), row(1, ["1", "IN +", "Non inverting input"], 114),
+            row(2, ["2", "GND", "Ground"], 128), row(3, ["3", "OUTH", "Source pin"], 142)]
+    page = SimpleNamespace(number=3, rows=rows)
+    pins = pin_rows(page, lambda p, t: "pin_functions", "NCP81074", "x.pdf")
+    assert [(p["pin"], p["name"]) for p in pins] == [("1", "IN+"), ("2", "GND"), ("3", "OUTH")]
