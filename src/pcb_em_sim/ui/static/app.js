@@ -965,11 +965,11 @@ async function loadVerification() {
     const sref = r.status === "SELF-REF";
     const st = `<span class="status-chip ${esc(r.status)}">${esc(r.status)}</span>${sref ? ` <span class="small ${r.self_ref_ok ? "okcell" : "flagcell"}">${r.self_ref_ok ? "converged" : "NOT CONVERGED"}</span>` : ""}`;
     return `<tr title="${esc(r.provenance?.method || "")} · ${esc(r.provenance?.solver || "")}"><td class="mono">${esc(r.benchmark)}</td><td class="mono">${esc(r.quantity)}</td>
-      <td class="num">${esc(sig(r.tool_value, 5))}</td><td class="num">${r.reference_value === null || r.reference_value === undefined ? "—" : esc(sig(r.reference_value, 5))}</td><td>${esc(prettyUnit(r.unit || ""))}</td>
+      <td class="num" title="${esc(String(r.tool_value))} ${esc(r.unit || "")}">${esc(fmt(r.tool_value, r.unit || "", 5))}</td><td class="num">${r.reference_value === null || r.reference_value === undefined ? "—" : esc(fmt(r.reference_value, r.unit || "", 5))}</td>
       <td class="num">${r.error_pct === null || r.error_pct === undefined ? "—" : (r.error_pct >= 0 ? "+" : "") + sig(r.error_pct, 2)}</td><td class="num">${esc(sig(r.tolerance_pct, 2))}${r.tolerance_source === "tool" ? "†" : ""}</td>
       <td class="stc">${st}</td><td class="num">${r.peak_location_error_mm === null || r.peak_location_error_mm === undefined ? "" : sig(r.peak_location_error_mm, 2)}</td><td class="small muted refsrc" title="${esc(r.reference_source || "")}">${esc(r.reference_source || "")}</td></tr>`;
   });
-  $("#verification-table").innerHTML = `<thead><tr><th>case</th><th>quantity</th><th class="num">tool</th><th class="num">reference</th><th>unit</th><th class="num">error %</th><th class="num">tol. %</th><th>status</th><th class="num">peak loc. (mm)</th><th>reference source</th></tr></thead><tbody>${rows.join("")}</tbody>`;
+  $("#verification-table").innerHTML = `<thead><tr><th>case</th><th>quantity</th><th class="num">tool</th><th class="num">reference</th><th class="num">error %</th><th class="num">tol. %</th><th>status</th><th class="num">peak loc. (mm)</th><th>reference source</th></tr></thead><tbody>${rows.join("")}</tbody>`;
   const ids = [...new Set(d.rows.map((r) => r.benchmark))];
   const sel = $("#export-bench");
   if (!sel.options.length) sel.innerHTML = `<option value="all">all benchmarks</option>` + ids.map((i) => `<option>${esc(i)}</option>`).join("");
@@ -1006,8 +1006,8 @@ $("#refs-input").addEventListener("change", async (e) => {
     if (!v) { $("#verify-out").innerHTML = `<pre class="log short">${esc(d.text)}</pre>`; return; }
     const sm = v.summary || {};
     $("#verify-out").innerHTML = `<div class="small" style="margin:8px 0"><span class="status-chip PASS">${sm.passed ?? 0} passed</span> <span class="status-chip FAIL">${sm.failed ?? 0} failed</span> · exit code ${d.exit_code}${v.nothing_compared_reason ? ` · ${esc(v.nothing_compared_reason)}` : ""}</div>
-      <div class="table-wrap"><table class="grid"><thead><tr><th>case</th><th>quantity</th><th class="num">tool</th><th class="num">reference</th><th>unit</th><th class="num">error %</th><th class="num">tol. %</th><th>status</th><th>reference</th></tr></thead><tbody>
-      ${(v.rows || []).map((r) => `<tr><td class="mono">${esc(r.benchmark)}</td><td class="mono">${esc(r.quantity)}</td><td class="num">${esc(sig(r.tool_value, 5))}</td><td class="num">${esc(sig(r.reference_value, 5))}</td><td>${esc(prettyUnit(r.unit || ""))}</td><td class="num">${r.error_pct === null || r.error_pct === undefined ? "—" : sig(r.error_pct, 3)}</td><td class="num">${esc(sig(r.tolerance_pct, 2))}</td><td><span class="status-chip ${esc(r.status)}">${esc(r.status)}</span></td><td class="small muted">${esc(r.reference_file || r.reference_source || "")}</td></tr>`).join("")}
+      <div class="table-wrap"><table class="grid"><thead><tr><th>case</th><th>quantity</th><th class="num">tool</th><th class="num">reference</th><th class="num">error %</th><th class="num">tol. %</th><th>status</th></tr></thead><tbody>
+      ${(v.rows || []).map((r) => `<tr title="${esc(r.reference_file || r.reference_source || "")}"><td class="mono">${esc(r.benchmark)}</td><td class="mono">${esc(r.quantity)}</td><td class="num">${esc(fmt(r.tool_value, r.unit || "", 5))}</td><td class="num">${esc(fmt(r.reference_value, r.unit || "", 5))}</td><td class="num">${r.error_pct === null || r.error_pct === undefined ? "—" : sig(r.error_pct, 3)}</td><td class="num">${esc(sig(r.tolerance_pct, 2))}</td><td><span class="status-chip ${esc(r.status)}">${esc(r.status)}</span></td></tr>`).join("")}
       </tbody></table></div>${(v.errors || []).length ? `<div class="error">${v.errors.map(esc).join("\n")}</div>` : ""}<details><summary>verify output</summary><pre class="log">${esc(d.text)}</pre></details>`;
   } catch (e2) { err.textContent = e2.message; err.hidden = false; } finally { $("#verify-busy").hidden = true; }
 });

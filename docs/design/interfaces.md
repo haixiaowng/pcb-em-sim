@@ -557,6 +557,23 @@ DOM hooks (`data-testid`) the Playwright tests use:
 | `refine-button` | on a selected finding: runs tier 2 on its region and shows tier-1 and tier-2 side by side |
 | `compare-view` | (J11) side-by-side/diff view of two runs |
 
+**J8 additions** (nothing renamed). Extra CLI option `--host` (loopback names only; anything else is an error).
+Extra DOM hooks: `step-progress` rows carry `data-step` and `data-status`; `colorbar` carries `data-scale`
+(`linear|log`); the board-view `data-zoom` is CSS pixels per mm. HTTP API (JSON unless noted; user errors answer
+200 with `{"ok": false, "error"}`): `GET /api/info`, `POST /api/upload` (multipart `files`, optional `?upload_id=` to
+add datasheets), `GET /api/uploads/<id>`, `/scene` (binary), `/pdf/<name>`, `POST /api/uploads/<id>/stackup |
+overrides | thresholds`, `GET /api/thresholds`, `GET|POST /api/runs`, `GET /api/runs/<id>/status | manifest |
+results | board | datasheets | scene | map/<map id> | pdf/<name> | report.html | zip`, `POST /api/runs/<id>/cancel
+| refine` (`{"finding_id"}` or `{"region_mm": [x0, y0, x1, y1]}` -> child run `<id>__refine<N>`),
+`GET /api/verification`, `POST /api/benchmarks` (`{"profile": "quick|full"}`), `GET /api/benchmarks/status`,
+`POST /api/benchmarks/cancel`, `POST /api/verify` (multipart reference files), `POST /api/export-reference`
+(`{"benchmark"}` or `{"run_id", "region_mm"}` -> `{"url"}` of a zip). Scene blob (`pcb_em_sim.ui.scene`):
+`[u32 header length][header JSON][float32 x, y in mm relative to header.origin_mm]`, triangles grouped per layer and
+net (`layers[].nets = [[net index, first vertex, count]]`), then drill triangles, outline and courtyard line
+segments. Uploads live in `RUNS/.ui/uploads/<id>/`, child-process logs in `RUNS/.ui/jobs/`; the runs list
+ignores dot-folders and `benchmarks/`. A run whose manifest says `running` but whose process is gone is listed as
+`stale`; cancelling it marks it `cancelled`.
+
 ## 10. Nice-to-have extensions (J10, J11)
 
 - Benchmarks `T1` (2.5D heat spreading against an exact solution, e.g. a uniformly heated disc/strip with fixed-temperature edge) and

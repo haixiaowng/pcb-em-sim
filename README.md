@@ -117,6 +117,71 @@ Known limits: working voltages from name hints are defaults (override `net_volta
 interface edge times are typical values, not datasheet values (findings on them are capped at medium); crosstalk
 (NEXT) is not computed on boards yet; the overshoot is the L di/dt estimate, not a transient simulation.
 
+## Local web UI (`pcb-em-sim ui`)
+
+```bash
+~/opt/envs/pcbem/bin/pcb-em-sim ui --runs runs            # prints "Serving on http://127.0.0.1:<port>" and opens the browser
+~/opt/envs/pcbem/bin/pcb-em-sim ui --port 8765 --no-browser
+```
+
+The UI is served on **127.0.0.1 only** (other `--host` values and non-loopback clients are refused) and works fully
+offline: FastAPI + uvicorn in the package, a frontend of plain ES modules with no build step and no CDN
+(`src/pcb_em_sim/ui/static/`: `app.js`, `board.js` = a small WebGL renderer, `format.js`, `colormaps.js` generated
+from matplotlib by `scripts/make_ui_colormaps.py`). It runs in Chrome and Safari on macOS (both checked by the
+Playwright gate, `tests/functional/test_J8.py`). The UI never computes physics: it starts the same engine as the CLI
+in child processes and shows the numbers of the run folders' JSON files.
+
+- **Upload & run**: drop a `.kicad_pcb` or a Gerber + Excellon `.zip` (optional `.gbrjob`), an optional
+  `stackup.yaml` and the datasheet PDFs. Types and sizes are checked in the browser and on the server (board 200 MB,
+  zip 500 MB, PDF 100 MB with a `%PDF` header check); zips are validated before import (no `..`, absolute paths or
+  links; member count, size and compression-ratio limits). Errors name the file and the problem
+  (`notes.txt: unsupported file type '.txt' ...`, `bad.kicad_pcb: parse error at line 3 ...`). The import summary
+  shows layer / net / component counts, size, the stackup confidence and every default; the stackup table
+  highlights default and CAD-default values and writes the edited values (only those) to `stackup.yaml`; the
+  datasheet table links each value to its PDF page (opens in the browser's viewer at `#page=N`), shows the
+  confidence and writes confirmed / overridden values (with units, e.g. `650 kHz`) to the run's overrides file.
+  Choose the analyses, edit thresholds (written as a `thresholds.yaml` with the changed entries), pick
+  smoke / full and start: per-step progress with elapsed times and the log tail update every second; **Cancel**
+  sends SIGTERM to the run (status `cancelled`), then terminates its process group.
+- **Board**: WebGL view of `geometry.json` (pre-tessellated by the server: 83k triangles for the MPPT board in
+  0.15 s) with drag-pan, wheel zoom to the cursor, per-layer visibility and opacity, drills, outline, courtyards and
+  reference designators, net search with highlight (`/`), cursor coordinates in mm. Field maps (|J|, IR drop, |H|
+  at its height, |E| of the gaps) overlay their layer with a colour bar (unit, min, max, linear / log, viridis /
+  cividis / inferno / magma; signed maps use a diverging map) and a hover readout (value, unit, x / y mm). 2D
+  cross-section results (|E| or potential with the copper, laminate and plane) open in their own panel.
+  Findings are ranked and filterable by severity, physics and net; a click flies to the location, highlights the
+  nets, shows the related field map and the provenance panel (tier, method, solver + version, mesh, DOFs,
+  frequency, boundary conditions, convergence, entities), the suggestion with its re-simulated before / after,
+  rejected alternatives and the sensitivity to assumed inputs.
+- **Refine**: *Refine with tier 2* on a finding, or draw a region (`r`, then drag) and press *Refine region*:
+  the UI runs `analyse --analyses loops --profile smoke --refine REGION` as a child run `<run>__refine<N>` and shows
+  tier 1, tier 2 and their difference (MPPT buck loop: 5.51 nH tier 1 vs 6.00 nH tier 2, +8.8 % in the smoke
+  profile). *Export reference scripts* on a drawn region downloads the MPh / COMSOL Java / PyAEDT scripts of it.
+- **Results**: impedance per net class, IR drop per load, loop inductance per hot loop, peak E per clearance,
+  AC resistance, differential pairs, tier-1 vs tier-2 refinements, assumptions, thresholds and accuracy limits;
+  a row click shows that result's provenance on the board.
+- **Runs**: every run folder in `--runs` (UI- or CLI-written) with board, date, profile, analyses, status, run
+  time and findings; click to open. Runs whose process died while `running` show as `stale`.
+- **Verification**: the newest `runs/benchmarks/benchmarks*.json`, else the packaged record of the last full run,
+  with PASS / FAIL / SELF-REF (converged / NOT CONVERGED) labels, date and machine; *Run benchmarks* (quick / full)
+  in the background with its log; drop COMSOL / Maxwell reference files (`<id>.csv`, `<id>_<field>.csv` or COMSOL
+  `.txt` exports) to get the `verify` table; download the export-reference scripts of one or all benchmarks.
+- **Downloads**: `report.html` and the whole run folder as a zip (header bar, for the open run).
+- **Keyboard**: `f` fit, `l` layer panel, `/` net search, `1`-`9` toggle a copper layer, `r` draw a region, `n` / `p`
+  next / previous finding, `m` cycle field maps, `Esc` clear, `?` help.
+
+Run-folder layout and DOM hooks: `docs/design/interfaces.md` sections 8 and 9. Uploads are kept in
+`RUNS/.ui/uploads/<id>/`. Measured on the Apple M3 (`docs/timing/ui_performance.json`, `scripts/ui_tour.py`):
+the 4-layer 100 x 100 mm board opens in about 0.4 s and pans / zooms at 60 fps in WebKit (Safari engine, GPU, p95
+frame 17 ms); headless Chromium caps `requestAnimationFrame` at about 25 fps even on an empty page, so its
+numbers there are a browser limit, not the renderer's. Screenshots: `docs/screenshots/ui_*.png`.
+
+| | |
+|---|---|
+| ![import](docs/screenshots/ui_01_import.png) | ![finding](docs/screenshots/ui_04_finding.png) |
+| ![H map](docs/screenshots/ui_tour_01_H_map.png) | ![cross-section](docs/screenshots/ui_tour_03_cross_section.png) |
+| ![results](docs/screenshots/ui_tour_06_refinement.png) | ![verification](docs/screenshots/ui_06_verification.png) |
+
 ## Field solvers and verification (`pcb-em-sim benchmarks`)
 
 Three solver tiers below full 3D, each returning numbers with provenance (tier, method, solver version, mesh,
