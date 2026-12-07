@@ -35,3 +35,8 @@ See `docs/design/dependencies.md` and `environment.yml`.
   pdfplumber's text of that page (whitespace-normalised) and contains the proposed number; it is then located on the
   page for a bbox and always needs review. `--no-llm` disables the layer. The LLM never supplies a number that is
   not printed in the PDF.
+- Speed (Apple M3): the three example datasheets (87 pages) take 8.3 s cold; unchanged PDFs are reused from the
+  extraction cache (`~/.cache/pcb-em-sim/datasheets`, keyed by PDF hash and extractor version; `--no-cache` to skip).
+- Missing values are never silent: edge times a regulator datasheet does not state, the PWM frequency of a gate
+  driver (set by the controller) and the key values of switch-node ICs without a datasheet are written to the
+  overrides file with `status: default` and listed as assumptions; replace them with `status: overridden`.
