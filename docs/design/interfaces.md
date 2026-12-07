@@ -345,7 +345,9 @@ Tier-1 PEEC and tier-2 3D APIs (J5) used by `analyse --analyses loops` and `anal
   in dielectric/air, a screening value (staircase corners are sharp). Profiles: smoke h_min 0.5 mm (MPPT buck
   loop 23 x 23 mm: 35-50 s), full 0.35 mm (about 120 s). Measured: V5b 21.58 nH vs 22.20 nH tier 1 (-2.8 %); MPPT
   buck loop L_dc 6.38 (smoke) / 6.30 nH (full) vs 6.23 / 6.25 nH tier 1, field energy 6.25 nH; R_dc 1.42-1.49
-  vs 1.80 mOhm tier 1 (through-hole barrels: lumped bars in tier 1, resolved 3D spreading in tier 2; open).
+  vs 1.80 mOhm tier 1: R is dominated by the through-hole barrels of Q1/Q2 (25 um plating assumed; with 12.5 um
+  tier 2 gives 1.81 mOhm); tier 1 joins each barrel to one cell node per layer, tier 2 through the whole pad ring;
+  the R difference between the tiers is open (L, which J7 compares, agrees within 1 %).
   `solve_region(RegionGeometry, profile, voltages=None, map_height, maps_dir)` and `u_loop_geometry(params)` /
   `board_region_geometry(board, loop)` are the building blocks.
 - `pcb_em_sim.verification.peec_validators`: `cross_checks_wire_loop(a, b, r, profile)` and

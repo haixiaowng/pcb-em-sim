@@ -327,6 +327,9 @@ def _tier2_section(loop: dict, fig) -> list[str]:
             "cells).</p>",
             "<div class=tw><table><tr><th>quantity</th><th>tier 1 (PEEC, 30 mm window)</th><th>tier 2 (3D FEM region)"
             "</th><th>difference %</th><th>tier-2 two-level change %</th></tr>" + rows + "</table></div>",
+            "<p class=note>R_dc is dominated by the through-hole barrels of Q1 and Q2 (25 µm plating assumed; with "
+            "12.5 µm tier 2 gives 1.81 mΩ). Tier 1 joins each barrel to one cell node per layer, tier 2 through the "
+            "whole pad ring; the R difference between the tiers is an open item. L agrees within 1 %.</p>",
             fig("loop_tier2_hmap.png", f"|H| at DC 1 mm above the top copper over the tier-2 region: tier 1 (left), "
                 f"tier 2 (middle) and their difference (right). Relative L2 {t2['map_l2_pct']:.1f} % over the whole "
                 f"map, {t2['map_l2_far_pct']:.1f} % more than 2 mm from the port pads: the difference sits above C4, "
