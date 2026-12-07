@@ -20,8 +20,10 @@ from typing import Any, Iterator
 SCHEMA = "pcbem.run/1"
 
 
-class Cancelled(Exception):
-    """The run received SIGTERM / SIGINT."""
+class Cancelled(BaseException):
+    """The run received SIGTERM / SIGINT. A BaseException (like KeyboardInterrupt) so that the broad
+    ``except Exception`` guards around single solves (one failing loop or path must not end the run) never
+    swallow a cancellation."""
 
 
 def now_iso() -> str:

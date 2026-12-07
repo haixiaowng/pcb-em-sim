@@ -523,9 +523,13 @@ def recognize(board, ds_doc: dict | None, defaults: dict, *, profile: str = "smo
     return Recognition(nets, stages, loops, paths, gaps, trace_classes, A)
 
 
-def _bbox(pts) -> list[float]:
+def _bbox(pts, pad: float = 0.25e-3) -> list[float]:
+    """Pad-centre bbox grown by ``pad`` and rounded outwards to 10 um (so a region printed in mm with three
+    decimals still contains every pad centre)."""
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    return [min(xs), min(ys), max(xs), max(ys)]
+    q = 1e-5
+    return [math.floor((min(xs) - pad) / q) * q, math.floor((min(ys) - pad) / q) * q,
+            math.ceil((max(xs) + pad) / q) * q, math.ceil((max(ys) + pad) / q) * q]
 
 
 def _integrated_stage(board, ds, fps, nets, ref, swn, vin, gndn, vin_pin, gnd_pin, inductors, caps_between, pad_of,
@@ -714,8 +718,16 @@ def _ir_paths(board, ds, fps, nets, stages, gnd, assume, profile) -> list[IRPath
     def pads(net):
         return [p for p in board.pads_of_net(net) if p.footprint in fps]
 
-    def conns(net):
-        return [p for p in pads(net) if is_power_connector_pad(fps[p.footprint], p)]
+    def conns(net, exclude=()):
+        """Power-connector pads of ``net`` (not on the ``exclude`` parts, e.g. the fuse holder the chain enters
+        through); when several connectors qualify, only the heaviest ones (largest drill, i.e. the screw
+        terminals rather than a pin header) are kept."""
+        cs = [p for p in pads(net) if p.footprint not in exclude and is_power_connector_pad(fps[p.footprint], p)]
+        if len(cs) > 1:
+            size = {id(p): (min(p.drill) if p.drill else math.sqrt(p.size[0] * p.size[1])) for p in cs}
+            big = max(size.values())
+            cs = [p for p in cs if size[id(p)] >= big - 0.05e-3]
+        return cs
 
     def far_load(net, src, exclude=()):
         c = [p for p in pads(net) if p.footprint != src.footprint and p.footprint not in exclude and
@@ -775,7 +787,7 @@ def _ir_paths(board, ds, fps, nets, stages, gnd, assume, profile) -> list[IRPath
                     f"{lk[2]} ({lk[3]})")
                 net, entry = (lk[1], lk[5]) if lk[0] == net else (lk[0], lk[4])
                 continue
-            cs = conns(net)
+            cs = conns(net, exclude=(entry.footprint,))
             ex = max(cs, key=lambda p: _dist(p.at, entry.at)) if cs else far_load(net, entry)
             add(net, entry, ex, st, "output", f"output chain of {st.id}: {entry.footprint}.{entry.number} -> "
                 + (f"power-connector pad {ex.footprint}.{ex.number}" if cs else

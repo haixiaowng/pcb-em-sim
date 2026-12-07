@@ -44,6 +44,11 @@ def load_thresholds(user: str | Path | None = None) -> tuple[dict[str, dict], di
             if k not in th:
                 raise InputFileError(p, f"unknown threshold {k!r}", "valid names: " + ", ".join(sorted(th)))
             val = v.get("value") if isinstance(v, dict) else v
+            if isinstance(val, str):          # YAML 1.1 reads 2.0e6 (no sign in the exponent) as a string
+                try:
+                    val = float(val)
+                except ValueError:
+                    pass
             if not isinstance(val, (int, float)) or isinstance(val, bool):
                 raise InputFileError(p, f"threshold {k!r}: value {val!r} is not a number")
             th[k]["value"] = float(val)

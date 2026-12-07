@@ -457,6 +457,49 @@ RUN/
 Canonical result quantities: `ir_drop` (V), `J_max` (A/m²), `loop_L` (H), `H_peak` (A/m), `E_peak` (V/m), `Z0` (Ω), `eeff`, `NEXT`, `FEXT`, `Rac_Rdc`, (`T_rise` K, `pdn_Z` Ω for the nice-to-haves).
 Every finding's `result_id` and every refinement's ids point into `results`. Findings are ranked 1..n by impact.
 
+**J7 additions** (fields added, nothing renamed; `pcb_em_sim.analysis.orchestrator.analyse(...)` is the Python
+entry point the UI calls; option `--workers N` = processes for the 2D cross-section solves, 0 = inline):
+- Steps (manifest `steps[].name`, all listed up front with status `pending`, then `running` -> `done|failed|
+  skipped|cancelled|not run`): `import`, `datasheets`, `recognize`, `clearance`, `impedance`, `acr` (these three
+  only queue 2D FEM jobs to worker processes), `dc`, `loops` (main process, overlapping with the workers),
+  `cross-sections` (collects the 2D results and their re-simulations), `re-simulate` (loop changes), `findings`,
+  `refine` (with `--refine`, and in the full profile automatically for the top hot-loop finding), `report`.
+  Manifest extras: `current_step`, `pid`, `finished`, `board.{n_copper_layers, size_m}`. SIGTERM/SIGINT ->
+  `status: cancelled`, exit code 3; `results.json` and `report.html` are written (atomically) only at the end
+  and removed from a reused folder at the start, so a cancelled/failed run never shows stale results. Errors:
+  `status: failed`, `error` = the message (file, line for parse errors), exit code 1.
+- Run folder extras: `recognition.json` (power/ground/switch nets with voltage + reason, stages, hot loops,
+  IR-drop paths, high-voltage gaps, trace classes). `geometry.json` is written with `lod: ui, encoding: flat`.
+- Map files `maps/<id>.json` (`schema: "pcbem.map/1"`): `{id, quantity, unit, layer, x0, y0, dx, dy, nx, ny,
+  height_m, description, signed, min, max, values}`; `values` = ny rows of nx (y outer), `null` = no copper / not
+  computed; point (i, j) is at (x0 + i dx, y0 + j dy), board frame. DC maps `dc_J_<layer>` (|J|, max over the
+  solved nets) and `dc_V_drop_<layer>` (drop below each net's source pad) for every copper layer; `H_<loop>`
+  (|H| peak phasor at 1 MHz, 1 mm above the top copper, scaled to the stage current; layer = top copper; the raw
+  PEEC CSV per 1 A is `field_maps[].csv`).
+- `results[]` extras: optional `scenario: "after"` (re-simulated suggestion), `frequency_hz`, `loop` {name, kind,
+  port, shorts}, `per_layer`, `source_pad`/`sink_pad`/`current_a`. Extra quantities: `loop_R` (ohm),
+  `V_overshoot` (V, tier 0: L(1 MHz) I / t_rise), `E_gap_screen` (V/m, tier-0 V/gap screen, never a peak field).
+  Result ids look like `loop_L:<loop>:dc`, `loop_L:<loop>:1MHz`, `loop_L:<loop>:tier2`, `ir_drop:<net>`,
+  `J_max:<net>`, `E_peak:<netA>|<netB>:<layer>`, `Z0:<class>` (tier 1), `Z0:<class>:tier0`, `Rac_Rdc:<class>:<k>f`.
+- `findings[]` extras: `ratio_to_threshold`, `impact` (physics weight x ratio; ranking key after severity),
+  `threshold_metric` (e.g. the % value the threshold compares), `loop`, `refine_region_mm` (for `--refine`);
+  finding ids are `<physics>:<result id>` (stable between runs of the same board, usable as `finding:<id>`).
+  Severity: >= 2 x threshold high, >= 1 x medium, >= 0.8 x low. `suggestion.also` / `suggestion.modification`
+  describe secondary before/after values and the geometry change.
+- `tables`: `ir_drop` [{net, source, sink, current_a, ir_drop_v, rail_v, ir_drop_pct, R_path_ohm,
+  J_max_a_per_m2, J_max_layer, result_id, J_result_id, ...}], `loop_inductance` [{loop, kind, description, port,
+  shorts, nets, L_dc_h, L_1MHz_h, R_dc_ohm, H_peak_a_per_m, V_overshoot_v, location, result_id (1 MHz),
+  result_id_dc, ...}] (export-reference `--run` reads `port`/`shorts`/`location.bbox_m`), `impedance` [{class,
+  layer, kind, width_m, h_m, er, Z0_tier0, Z0, eeff, critical_nets, ...}], `clearance` [{nets, layer, gap_m,
+  voltage_v, v_over_gap, E_bound, flag, E_peak, result_id, screen_result_id}], `ac_resistance` [{class,
+  frequency_hz, harmonic, Rac_Rdc, result_id}].
+- Top level extras: `refinements_not_run` (regions without a recognised hot loop, with the reason),
+  `recognition` (stages, power nets), `defaults` (assumption defaults used), `accuracy_limits` per tier,
+  `settings`, `board`.
+- Thresholds and assumption defaults: `src/pcb_em_sim/config/thresholds.yaml` (`thresholds:` and `defaults:`);
+  `--thresholds FILE` overrides entries by name (unknown names are an error). `--overrides` may also carry
+  `net_voltages: {net: volts}` (working voltages for the clearance analysis).
+
 Timing record `docs/timing/first_pass_mppt-2420-hc.json`: `{"board", "profile": "full", "wall_time_s", "steps": [...], "cpu", "cores", "ram_gb", "os", "date", "tool_version", "comparison_to_j1_machine"}`.
 
 ## 9. `pcb-em-sim ui [--port N] [--runs DIR] [--no-browser]`

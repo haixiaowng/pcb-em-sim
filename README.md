@@ -41,6 +41,56 @@ See `docs/design/dependencies.md` and `environment.yml`.
   driver (set by the controller) and the key values of switch-node ICs without a datasheet are written to the
   overrides file with `status: default` and listed as assumptions; replace them with `status: overridden`.
 
+## Board analysis (`pcb-em-sim analyse`)
+
+```
+pcb-em-sim analyse examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb --datasheets examples/datasheets \
+    --profile smoke --out runs/mppt_smoke                     # about a minute
+pcb-em-sim analyse BOARD --datasheets DIR --out runs/mppt    # full first pass (default profile)
+pcb-em-sim analyse BOARD --datasheets DIR --analyses loops --refine 121.34,76.88,128.65,88.65   # tier 2 on a region
+pcb-em-sim analyse BOARD --refine finding:loops:loop_L:buck_Q1_Q2_commutation:1MHz            # tier 2 on a finding
+pcb-em-sim export-reference --run runs/mppt --region 121.34,76.88,128.65,88.65 --out refmodels  # same region for COMSOL
+```
+
+What it does (run folder layout and JSON fields: `docs/design/interfaces.md` section 8):
+
+1. **Recognition** (`recognition.json`, every inference also an assumption with its reason): ground and power nets
+   (names, copper area, connection to inductors / regulator pins), net voltages (numbers in the name, HV / BAT / PoE
+   name hints, datasheet input ranges, propagated through fuses, shunts, filter inductors and diodes), switching stages
+   (MOSFET half bridges sharing an inductor net with the gate driver from its datasheet pin table; integrated bucks from
+   their VIN/SW/GND pins, or from the board topology without a datasheet), their hot loops (nearest ceramic input
+   capacitor - switches - ground; LM5107 gate-drive loops in the full profile), source -> load paths with currents
+   (input rail, output chain through shunts and fuses, ground return), high-voltage gaps per layer, trace classes
+   (layer, width) with edge times and electrical length.
+2. **Tier 0 everywhere, tier 1 where it matters**: V/gap screen with the conservative edge bound on every
+   high-voltage gap, 2D FEM per flagged gap class; Hammerstad-Jensen / Cohn on every trace class, 2D FEM on the
+   classes with fast nets; 2.5D sheet DC on the power nets (all layers, via barrels), PEEC + Biot-Savart |H| per hot
+   loop; 2D eddy-current AC R per power trace class at the switching harmonics. The 2D solves run in worker processes
+   in parallel with the sheet DC and PEEC.
+3. **Findings** against `src/pcb_em_sim/config/thresholds.yaml` (`--thresholds FILE` overrides any entry): IR drop %
+   of rail, current density (outer / inner), commutation and gate loop L, overshoot L di/dt, peak E (outer / inner),
+   impedance deviation, NEXT, Rac/Rdc. Ranked by severity and impact; each names nets, location, layer, value,
+   threshold and the result id with full provenance. Suggestions are concrete and, where cheap, **re-simulated**:
+   widen the hot-spot track or add stitching vias (sheet DC re-solve), widen a gap (2D FEM), change a trace width
+   (2D FEM), move the loop capacitor towards the switches (PEEC with the copper re-poured).
+4. **Refinement** (`--refine x0,y0,x1,y1` in mm or `finding:<id>`; automatic for the top loop finding in the full
+   profile): DOLFINx tier 2 on the hot loop inside the region, `refinements[]` with tier-1 / tier-2 values,
+   `difference_pct` and both provenances.
+5. **report.html**: one self-contained file (no external resources) with per-layer |J| / IR-drop maps, |H| maps,
+   findings, suggestions with before/after, tables, assumptions, thresholds, verification status (SELF-REF rows
+   labelled converged, not validated), accuracy limits and per-number provenance.
+
+The run is cancellation-safe: `manifest.json` is updated at every step (status and elapsed time, for the UI to poll);
+SIGTERM gives `status: cancelled` and exit code 3, failures `status: failed` with the error; `results.json` and
+`report.html` appear only when a run completes. Timing of the full first pass on this machine:
+`docs/timing/first_pass_mppt-2420-hc.json` (written by `scripts/timing_first_pass.py`).
+
+Known limits: stage currents of discrete power stages are not in any datasheet (default 10 A, override
+`defaults: {power_stage_current_a: ...}` in a thresholds file); working voltages from name hints are defaults
+(override `net_voltages:` in the overrides file); the tier-1 PEEC grid (0.2-1 mm cells) does not resolve 0.25 mm gate
+traces, so gate-drive loops are listed as "not analysed" with the reason; impedance targets are single-ended (pairs
+are excluded from the 50 ohm check).
+
 ## Field solvers and verification (`pcb-em-sim benchmarks`)
 
 Three solver tiers below full 3D, each returning numbers with provenance (tier, method, solver version, mesh,

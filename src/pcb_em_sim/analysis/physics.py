@@ -26,7 +26,7 @@ PROFILES = {
     "smoke": {"dc_h": 0.6e-3, "map_step": 0.5e-3, "dc_paths": 3, "loops": "commutation", "loop_profile": "smoke",
               "clearance_fem": 3, "impedance_fem": 2, "acr_classes": 1, "harmonics": (1,), "xs_scales": (2.0, 1.0),
               "tier2_profile": "smoke", "auto_refine": False, "resim_dc": 2},
-    "full": {"dc_h": 0.35e-3, "map_step": 0.25e-3, "dc_paths": 12, "loops": "all", "loop_profile": "full",
+    "full": {"dc_h": 0.4e-3, "map_step": 0.3e-3, "dc_paths": 12, "loops": "all", "loop_profile": "full",
              "clearance_fem": 10, "impedance_fem": 8, "acr_classes": 3, "harmonics": (1, 3, 5),
              "xs_scales": (2.0, 1.0, 0.5), "tier2_profile": "smoke", "auto_refine": True, "resim_dc": 3},
 }
@@ -231,10 +231,21 @@ def step_dc(ctx: Context) -> None:
                                   "action": "widen_copper", "before": {"value": jl[1]["J_max"], "unit": "A/m^2",
                                                                        "result_id": jid},
                                   "after": None, "improvement_pct": None}
-            if cand["ratio"] > 1 and resim_left > 0:
+            big = sum(L.geometry.area for L in model.layers) > 3e-3    # whole-board ground: re-solve too costly
+            if cand["ratio"] > 1 and resim_left > 0 and not big:
                 resim_left -= 1
                 try:
-                    cand["suggestion"] = _dc_suggestion(ctx, path, model, jl, drop, rid, jid, zt)
+                    sug = _dc_suggestion(ctx, path, model, jl, drop, rid, jid, zt)
+                    if sug.get("after") and (sug.get("improvement_pct") or 0) <= 0:
+                        a = sug["after"]["value"]
+                        cand["suggestion"]["text"] += (
+                            f" Re-simulated alternative: {sug['action'].replace('_', ' ')} here would raise |J| to "
+                            f"{a / 1e6:.0f} A/mm^2 (result {sug['after']['result_id']}), so it is not recommended; "
+                            "the neck needs more copper cross-section on this layer.")
+                        cand["suggestion"]["rejected_alternative"] = sug
+                        resim_left += 1
+                    else:
+                        cand["suggestion"] = sug
                 except Exception as e:  # noqa: BLE001
                     ctx.run.log(f"dc {path.net}: re-simulation of the suggestion failed: {type(e).__name__}: {e}")
             ctx.candidates.append(cand)
@@ -296,7 +307,31 @@ def _dc_suggestion(ctx: Context, path, model, jl, drop0, rid, jid, zt) -> dict:
                    if conflict else "") + ".")
         desc = {"track": {"layer": layer, "start": list(t.start), "end": list(t.end), "width_m": t.width},
                 "new_width_m": w2}
-    else:
+    fill = None
+    if best is None:
+        # pour neck: fill the free board area within 1.5 mm of the hot spot (other nets keep the class clearance)
+        from shapely.ops import unary_union
+        clr = max([nc.get("clearance_m") or 0.0 for nc in board.net_classes.values()] + [0.2e-3])
+        geo = board.net_geometry(layer)
+        others = unary_union([g for n, g in geo.items() if n != path.net and g is not None and not g.is_empty])
+        disc = Point(x, y).buffer(1.5e-3)
+        free = disc.difference(others.buffer(clr)).intersection(board.outline_polygon().buffer(-0.3e-3))
+        own = geo.get(path.net)
+        if own is not None:
+            free = free.difference(own)
+            # keep only the parts touching the net's copper (a fill must connect)
+            parts = getattr(free, "geoms", [free])
+            free = unary_union([q for q in parts if q.distance(own) < 1e-6])
+        if not free.is_empty and free.area > 0.3e-6:
+            fill = free
+    if best is None and fill is not None:
+        extra_copper = {layer: fill}
+        action = "fill_copper"
+        text = (f"Widen the {path.net} copper around the {jmax / 1e6:.0f} A/mm^2 neck at {_xy((x, y))} on {layer}: "
+                f"fill the free area within 1.5 mm ({fill.area * 1e6:.1f} mm^2 of extra copper, the other nets keep "
+                f"{clr * 1e3:.2f} mm clearance) - e.g. move the zone outline / remove the thermal-relief spokes there.")
+        desc = {"fill": {"layer": layer, "area_m2": fill.area, "centre": [x, y], "radius_m": 1.5e-3}}
+    elif best is None:
         drill = 0.3e-3
         for nc in board.net_classes.values():
             if path.net in nc.get("nets", []) and nc.get("via_drill_m"):
@@ -358,8 +393,7 @@ def _dc_suggestion(ctx: Context, path, model, jl, drop0, rid, jid, zt) -> dict:
     did = ctx.results.add(f"ir_drop:{path.net}:after_{action}", "ir_drop", drop2, "V", prov, nets=[path.net],
                           location=loc(*board.pad(*path.sink).at, model2.terminals[1].layer), scenario="after")
     imp = 100 * (jmax - jloc_after) / jmax
-    verdict = (f"({imp:.0f} % lower)" if imp > 0 else f"({-imp:.0f} % HIGHER: this change does not help here; "
-               "widen the copper instead)")
+    verdict = f"({imp:.0f} % lower)" if imp > 0 else f"({-imp:.0f} % higher)"
     return {"text": text + f" Re-simulated: |J| within 1 mm of the hot spot {jmax / 1e6:.0f} -> "
                            f"{jloc_after / 1e6:.0f} A/mm^2 {verdict}, IR drop {drop0 * 1e3:.2f} -> "
                            f"{drop2 * 1e3:.2f} mV.",
@@ -396,6 +430,17 @@ def step_loops(ctx: Context) -> None:
             out = run_loop(ctx, lp)
         except Exception as e:  # noqa: BLE001
             ctx.run.log(f"loop {lp.name}: PEEC failed: {type(e).__name__}: {e}")
+            why = str(e)
+            if "open" in why:
+                why += (" - the tier-1 cell grid (0.2-1 mm cells) does not resolve the loop's narrow traces; "
+                        "refine the region (tier 2) or export it for COMSOL/Maxwell")
+            ctx.tables["loop_inductance"].append({
+                "loop": lp.name, "kind": lp.kind, "stage": lp.stage, "description": lp.description,
+                "port": list(lp.port), "shorts": [list(s) for s in lp.shorts], "nets": lp.nets, "status": "not analysed",
+                "reason": why, "location": loc((lp.bbox_m[0] + lp.bbox_m[2]) / 2, (lp.bbox_m[1] + lp.bbox_m[3]) / 2,
+                                               top, lp.bbox_m), "result_id": None})
+            ctx.assumptions.append({"field": f"loop[{lp.name}]", "value": "not analysed", "unit": "",
+                                    "reason": why, "category": "solver"})
             continue
         rt = time.perf_counter() - t0
         for a in out["assumptions"]:
@@ -437,7 +482,7 @@ def step_loops(ctx: Context) -> None:
                                                                   "t_rise_s": lp.t_rise_s}]),
                 nets=lp.nets, location=location)
         conv = prov.get("convergence") or {}
-        row = {"loop": lp.name, "kind": lp.kind, "stage": lp.stage, "description": lp.description,
+        row = {"loop": lp.name, "kind": lp.kind, "stage": lp.stage, "description": lp.description, "status": "ok",
                "port": list(lp.port), "shorts": [list(s) for s in lp.shorts], "nets": lp.nets,
                "L_dc_h": L0, "L_1MHz_h": L1, "R_dc_ohm": R0, "H_peak_a_per_m": Hpk, "H_height_m": 1e-3,
                "current_a": lp.current_a, "t_rise_s": lp.t_rise_s, "V_overshoot_v": ov, "rail_v": lp.rail_v,
