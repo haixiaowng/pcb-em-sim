@@ -199,6 +199,9 @@ An overridden value keeps its original provenance (`file`, `page`, `text`) and r
   `no_datasheet|missing_in_datasheet`, part_class, reason}]: values the tool assumes because no datasheet states them
   (switch-node ICs without a datasheet; edge times of a matched regulator; the controller-set f_sw of a gate driver).
   Each default is also an assumption and is written to `datasheet_overrides.yaml` with `status: default`.
+- `board_pins` (with `--board`): [{ref, part, file, page, pin, name, type, net, package_column, column_choice,
+  check}] - every datasheet pin of a matched board part with the board net on that pad (package column chosen
+  from the footprint); `check` flags a ground pin on a non-ground net or vice versa.
 - `datasheet_overrides.yaml` entries may omit `file` for a part without a datasheet (`{part: TX4138, ref: U5,
   parameter: f_sw, value: 1.2e6, unit: Hz, status: overridden}`); `value` may be a string with a unit (`"700 kHz"`).
   An override for a parameter that was not extracted adds a value with `method: "user"` and replaces the default.

@@ -564,3 +564,13 @@ def test_no_board_variant_selection_with_generic_tagged_value():
     vals = select(SimpleNamespace(info=info, candidates=cands, name="lmr16006.pdf"))
     sel = {v["part"]: v["value"] for v in vals if v["role"] == "selected"}
     assert sel.get("LMR16006X") == pytest.approx(700e3) and sel.get("LMR16006Y") == pytest.approx(2.1e6)
+
+
+@needs_pdfs
+@pytest.mark.skipif(not ESP.exists(), reason="ESP32 example board not present")
+def test_board_pins_map_datasheet_pins_to_nets():
+    doc = extract_datasheets([DS / "tps62a02a.pdf"], board=ESP)
+    pins = {p["name"]: p for p in doc["board_pins"] if p["ref"] == "U7"}
+    assert pins["SW"]["pin"] == "2" and pins["SW"]["net"] == "Net-(U7-SW)"  # SOT563 column, not SOT23
+    assert pins["GND"]["net"] == "GND" and pins["SW"]["package_column"] == "SOT563-6"
+    assert not any(p["check"] for p in pins.values())

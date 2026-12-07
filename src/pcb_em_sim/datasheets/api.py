@@ -14,7 +14,7 @@ from .. import __version__
 from ..errors import InputFileError
 from .extract import DEFAULT_THRESHOLD, SCHEMA, FileResult, _sha256, extract_file, file_record, section_records, select
 from .overrides import apply_overrides, read_overrides, write_overrides
-from .parts import board_parts, choose_primary, missing_datasheet_assumptions, missing_value_defaults
+from .parts import board_parts, board_pin_map, choose_primary, missing_datasheet_assumptions, missing_value_defaults
 from .vocab import CANONICAL, SPEC_BY_NAME
 
 PARAM_UNITS = {p: SPEC_BY_NAME[p.rsplit("_", 1)[0] if p.endswith(("_min", "_max")) and p.rsplit("_", 1)[0] in SPEC_BY_NAME
@@ -197,6 +197,7 @@ def extract_datasheets(inputs: Iterable[str | Path], board=None, overrides: str 
         "assumptions": assumptions,
         "parts_without_datasheet": parts_without,
         "defaults": defaults,
+        "board_pins": board_pin_map(board_obj, files, pins) if board_obj is not None else [],
         "overrides": {"file": str(overrides) if overrides else None, "applied": override_log},
         "llm": {"enabled": use_llm, "model": model_name() if use_llm else None, "files": llm_logs,
                 "note": None if use_llm else "ANTHROPIC_API_KEY not set: deterministic extraction only"},

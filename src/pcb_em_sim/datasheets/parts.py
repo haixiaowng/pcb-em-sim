@@ -274,3 +274,77 @@ def missing_datasheet_assumptions(board, matched_refs: set[str], supplied: set[t
 def _natural(ref: str):
     m = re.match(r"^([A-Za-z_\-]*)(\d*)", ref)
     return (m.group(1), int(m.group(2)) if m and m.group(2) else 0, ref)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# datasheet pins -> board pads -> nets
+# ---------------------------------------------------------------------------------------------------------
+def _alnum(s: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", s.upper())
+
+
+def _pick_package_column(columns: list[str], footprint, pins: list[dict]) -> tuple[str | None, str]:
+    """Which pin-number column of the datasheet applies to this footprint, and how it was decided."""
+    if not columns:
+        return None, "none"
+    if len(columns) == 1:
+        return columns[0], "only column"
+    hay = _alnum(f"{footprint.lib_id} {footprint.value}")
+    for c in sorted(columns, key=len, reverse=True):
+        core = _alnum(re.sub(r"\(\d\)", "", c))
+        if core and core in hay:
+            return c, f"package {c!r} matches footprint {footprint.lib_id or footprint.value!r}"
+        # "SOT23-6" vs footprint "SOT-23-6"; "WSON" vs "WSON-8"
+        tok = re.match(r"[A-Z]+", core or "")
+        if tok and len(tok.group(0)) >= 3 and tok.group(0) in hay and core.rstrip("0123456789") in hay:
+            return c, f"package family {tok.group(0)!r} matches footprint {footprint.lib_id or footprint.value!r}"
+    pads = {p.number for p in footprint.pads if p.number}
+    fits = [c for c in columns if {str(p['numbers'].get(c)) for p in pins if p['numbers'].get(c, '').isdigit()} <= pads]
+    if len(fits) == 1:
+        return fits[0], "only column whose pin numbers exist on the footprint"
+    return columns[0], "first column (package not identified; check)"
+
+
+def board_pin_map(board, files: list[dict], pins: list[dict]) -> list[dict]:
+    """Nets of the datasheet pins of every board part matched to a datasheet.
+
+    Each entry: ``{ref, part, file, page, pin, name, type, net, package_column, column_choice, check}``.
+    ``check`` flags a ground pin on a non-ground net (or the reverse), which points to a wrong package column
+    or an unusual connection worth a look.
+    """
+    by_ref = {f.ref: f for f in board.footprints}
+    out: list[dict] = []
+    for fr in files:
+        fpins = [p for p in pins if p["file"] == fr["file"]]
+        if not fpins:
+            continue
+        cols = []
+        for p in fpins:
+            for c in (p.get("numbers") or {}):
+                if c not in cols:
+                    cols.append(c)
+        for b in fr.get("board_refs") or []:
+            fp = by_ref.get(b["ref"])
+            if fp is None:
+                continue
+            col, why = _pick_package_column(cols, fp, fpins)
+            nets: dict[str, str] = {}
+            for pad in fp.pads:
+                if pad.number and pad.number not in nets:
+                    nets[pad.number] = pad.net
+            for p in fpins:
+                num = str((p.get("numbers") or {}).get(col, "") if col else (p.get("pin") or "")).strip()
+                if not num or num not in nets:
+                    continue
+                net = nets[num]
+                gnd_pin = bool(re.fullmatch(r"(P|A|D|S)?GND\d*|VSS|EP|PAD|GROUND", _alnum(p["name"])))
+                gnd_net = bool(net) and bool(_GROUND.match(net.split("/")[-1]))
+                check = None
+                if gnd_pin and net and not gnd_net:
+                    check = f"ground pin {p['name']} is on net {net!r}"
+                elif gnd_net and not gnd_pin and p["name"].upper() not in ("EN", "SHDN", "MODE", "SYNC", "PG", "NC"):
+                    check = f"pin {p['name']} is tied to ground net {net!r}"
+                out.append({"ref": b["ref"], "part": fr["part"], "file": fr["file"], "page": p["page"], "pin": num,
+                            "name": p["name"], "type": p.get("type"), "net": net or None, "package_column": col,
+                            "column_choice": why, "check": check})
+    return out

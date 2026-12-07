@@ -11,10 +11,10 @@ confidence per value, an optional cited LLM layer, and an overrides file for low
 """
 from __future__ import annotations
 
-from .api import extract_datasheets, find_pdfs, load_values, write_outputs
+from .api import extract_datasheets, find_pdfs, load_values, selected_values, write_outputs
 from .extract import DEFAULT_THRESHOLD, SCHEMA
 from .overrides import read_overrides, write_overrides
 from .vocab import CANONICAL
 
-__all__ = ["extract_datasheets", "write_outputs", "find_pdfs", "load_values", "read_overrides", "write_overrides",
+__all__ = ["extract_datasheets", "write_outputs", "find_pdfs", "load_values", "read_overrides", "selected_values", "write_overrides",
            "CANONICAL", "DEFAULT_THRESHOLD", "SCHEMA"]

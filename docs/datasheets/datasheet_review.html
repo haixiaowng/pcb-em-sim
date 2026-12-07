@@ -17,7 +17,7 @@ td.crop img{display:block;max-width:640px;max-height:150px;width:auto;height:aut
 .card b{display:block;font-size:20px} .warn{background:#fff8e6}
 </style><body>
 <h1>pcb-em-sim: datasheet values with page provenance</h1>
-<div class=meta>pcb-em-sim 0.2.0 &middot; 2026-12-07T00:24:09+00:00 &middot; confidence threshold 0.8 &middot; board mppt-2420-hc.kicad_pcb</div>
+<div class=meta>pcb-em-sim 0.2.0 &middot; 2026-12-07T00:25:27+00:00 &middot; confidence threshold 0.8 &middot; board mppt-2420-hc.kicad_pcb</div>
 <div class=cards><div class=card><b>3</b>datasheets</div><div class=card><b>19</b>parameters</div><div class=card><b>19</b>accepted</div><div class=card><b>0</b>need review</div><div class=card><b>0</b>confirmed / overridden</div><div class=card><b>57</b>values with provenance</div><div class=card><b>21</b>pin rows</div></div>
 <p class=note>Each crop is rendered from the PDF page cited: the orange box is the matched text (bbox), the blue box the number itself. Confidence: table 0.90, labelled line 0.80, free text 0.65, LLM citation 0.60, raised by agreement on other pages and lowered by conflicts (see notes). Values below 0.8 are listed in <code>datasheet_overrides.yaml</code> for confirmation.</p>
 <p class=note>LLM layer: ANTHROPIC_API_KEY not set: deterministic extraction only.</p>
@@ -167,15 +167,31 @@ td.crop img{display:block;max-width:640px;max-height:150px;width:auto;height:aut
 <tr><td>2</td><td><b>SW</b></td><td>O</td><td>SOT563-6: 2, SOT23-6: 3</td><td class=q>Switch pin connected to the internal FET switches and inductor terminal. Connect the inductor of the output filter to this pin.</td><td>3</td></tr>
 <tr><td>3</td><td><b>VIN</b></td><td>I</td><td>SOT563-6: 3, SOT23-6: 4</td><td class=q>Input voltage pin. Connect the input capacitor as close as possible between VIN and GND.</td><td>3</td></tr>
 </table>
+<h2>Datasheet pins on the board</h2><p class=note>Pin numbers from the datasheet's pin table (package column chosen from the footprint), nets from the board.</p><table><tr><th>ref</th><th>part</th><th>pin</th><th>name</th><th>net</th><th>package column</th><th>check</th></tr>
+<tr><td>U1</td><td>LM5107</td><td>1</td><td><b>VDD</b></td><td>+12V</td><td>SOIC<div class=small>package &#x27;SOIC&#x27; matches footprint &#x27;LibreSolar:SOIC-8_3.9x4.9mm_Pitch1.27mm&#x27;</div></td><td></td></tr>
+<tr><td>U1</td><td>LM5107</td><td>2</td><td><b>HI</b></td><td>/DC/DC/PWM_HS</td><td>SOIC<div class=small>package &#x27;SOIC&#x27; matches footprint &#x27;LibreSolar:SOIC-8_3.9x4.9mm_Pitch1.27mm&#x27;</div></td><td></td></tr>
+<tr><td>U1</td><td>LM5107</td><td>3</td><td><b>LI</b></td><td>/DC/DC/PWM_LS</td><td>SOIC<div class=small>package &#x27;SOIC&#x27; matches footprint &#x27;LibreSolar:SOIC-8_3.9x4.9mm_Pitch1.27mm&#x27;</div></td><td></td></tr>
+<tr><td>U1</td><td>LM5107</td><td>4</td><td><b>VSS</b></td><td>GND</td><td>SOIC<div class=small>package &#x27;SOIC&#x27; matches footprint &#x27;LibreSolar:SOIC-8_3.9x4.9mm_Pitch1.27mm&#x27;</div></td><td></td></tr>
+<tr><td>U1</td><td>LM5107</td><td>5</td><td><b>LO</b></td><td>/DC/DC/LS_DRV</td><td>SOIC<div class=small>package &#x27;SOIC&#x27; matches footprint &#x27;LibreSolar:SOIC-8_3.9x4.9mm_Pitch1.27mm&#x27;</div></td><td></td></tr>
+<tr><td>U1</td><td>LM5107</td><td>6</td><td><b>HS</b></td><td>/DC/DC/SW_NODE</td><td>SOIC<div class=small>package &#x27;SOIC&#x27; matches footprint &#x27;LibreSolar:SOIC-8_3.9x4.9mm_Pitch1.27mm&#x27;</div></td><td></td></tr>
+<tr><td>U1</td><td>LM5107</td><td>7</td><td><b>HO</b></td><td>/DC/DC/HS_DRV</td><td>SOIC<div class=small>package &#x27;SOIC&#x27; matches footprint &#x27;LibreSolar:SOIC-8_3.9x4.9mm_Pitch1.27mm&#x27;</div></td><td></td></tr>
+<tr><td>U1</td><td>LM5107</td><td>8</td><td><b>HB</b></td><td>Net-(D16-Pad1)</td><td>SOIC<div class=small>package &#x27;SOIC&#x27; matches footprint &#x27;LibreSolar:SOIC-8_3.9x4.9mm_Pitch1.27mm&#x27;</div></td><td></td></tr>
+<tr><td>U4</td><td>LMR16006X</td><td>1</td><td><b>CB</b></td><td>Net-(C20-Pad1)</td><td>number<div class=small>only column</div></td><td></td></tr>
+<tr><td>U4</td><td>LMR16006X</td><td>2</td><td><b>GND</b></td><td>GND</td><td>number<div class=small>only column</div></td><td></td></tr>
+<tr><td>U4</td><td>LMR16006X</td><td>3</td><td><b>FB</b></td><td>Net-(R23-Pad2)</td><td>number<div class=small>only column</div></td><td></td></tr>
+<tr><td>U4</td><td>LMR16006X</td><td>4</td><td><b>SHDN</b></td><td>Net-(C19-Pad1)</td><td>number<div class=small>only column</div></td><td></td></tr>
+<tr><td>U4</td><td>LMR16006X</td><td>5</td><td><b>VIN</b></td><td>Net-(C19-Pad1)</td><td>number<div class=small>only column</div></td><td></td></tr>
+<tr><td>U4</td><td>LMR16006X</td><td>6</td><td><b>SW</b></td><td>Net-(C20-Pad2)</td><td>number<div class=small>only column</div></td><td></td></tr>
+</table>
 <h2>Assumptions (datasheet)</h2><table><tr><th>what</th><th>value</th><th>reason</th></tr>
-<tr class=warn><td>U2 STM32G431CBTX</td><td class=num>-</td><td>no datasheet for STM32G431CBTX (U2); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
-<tr class=warn><td>U3 INA186</td><td class=num>-</td><td>no datasheet for INA186 (U3); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
-<tr class=warn><td>U5 INA186</td><td class=num>-</td><td>no datasheet for INA186 (U5); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
-<tr class=warn><td>U6 W25Q80DVS</td><td class=num>-</td><td>no datasheet for W25Q80DVS (U6); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
-<tr class=warn><td>U7 TCAN334</td><td class=num>-</td><td>no datasheet for TCAN334 (U7); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
-<tr class=warn><td>LM5107: f_sw</td><td class=num>100 kHz</td><td>default f_sw used: a gate driver&#x27;s PWM frequency is set by the controller, not stated in its datasheet; typical discrete-MOSFET synchronous buck frequency (lm5107.pdf). Replace it in datasheet_overrides.yaml (status: overridden) if known.</td></tr>
-<tr class=warn><td>LMR16006X: t_rise</td><td class=num>10 ns</td><td>default t_rise used: switch-node rise time is not stated in the datasheet; typical integrated-FET buck edge (lmr16006.pdf). Replace it in datasheet_overrides.yaml (status: overridden) if known.</td></tr>
-<tr class=warn><td>LMR16006X: t_fall</td><td class=num>10 ns</td><td>default t_fall used: switch-node fall time is not stated in the datasheet; typical integrated-FET buck edge (lmr16006.pdf). Replace it in datasheet_overrides.yaml (status: overridden) if known.</td></tr>
+<tr><td>U2 STM32G431CBTX</td><td class=num>-</td><td>no datasheet for STM32G431CBTX (U2); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
+<tr><td>U3 INA186</td><td class=num>-</td><td>no datasheet for INA186 (U3); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
+<tr><td>U5 INA186</td><td class=num>-</td><td>no datasheet for INA186 (U5); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
+<tr><td>U6 W25Q80DVS</td><td class=num>-</td><td>no datasheet for W25Q80DVS (U6); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
+<tr><td>U7 TCAN334</td><td class=num>-</td><td>no datasheet for TCAN334 (U7); not identified as a switching part (no switch-node-like net shared with an inductor), so no datasheet values are used for it</td></tr>
+<tr class=warn><td>U1 LM5107: f_sw</td><td class=num>100 kHz</td><td>default f_sw used: a gate driver&#x27;s PWM frequency is set by the controller, not stated in its datasheet; typical discrete-MOSFET synchronous buck frequency (lm5107.pdf). Replace it in datasheet_overrides.yaml (status: overridden) if known.</td></tr>
+<tr class=warn><td>U4 LMR16006X: t_rise</td><td class=num>10 ns</td><td>default t_rise used: switch-node rise time is not stated in the datasheet; typical integrated-FET buck edge (lmr16006.pdf). Replace it in datasheet_overrides.yaml (status: overridden) if known.</td></tr>
+<tr class=warn><td>U4 LMR16006X: t_fall</td><td class=num>10 ns</td><td>default t_fall used: switch-node fall time is not stated in the datasheet; typical integrated-FET buck edge (lmr16006.pdf). Replace it in datasheet_overrides.yaml (status: overridden) if known.</td></tr>
 <tr class=warn><td>TPS62A02A: t_rise</td><td class=num>10 ns</td><td>default t_rise used: switch-node rise time is not stated in the datasheet; typical integrated-FET buck edge (tps62a02a.pdf). Replace it in datasheet_overrides.yaml (status: overridden) if known.</td></tr>
 <tr class=warn><td>TPS62A02A: t_fall</td><td class=num>10 ns</td><td>default t_fall used: switch-node fall time is not stated in the datasheet; typical integrated-FET buck edge (tps62a02a.pdf). Replace it in datasheet_overrides.yaml (status: overridden) if known.</td></tr>
 </table>

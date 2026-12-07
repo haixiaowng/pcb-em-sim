@@ -126,6 +126,15 @@ def print_datasheet_summary(doc: dict, out=sys.stdout) -> None:
         npins = [p for p in doc["pins"] if p["file"] == f["file"]]
         if npins:
             print(f"  pins: {len(npins)} rows (" + ", ".join(sorted({p['name'] for p in npins})[:12]) + ")", file=out)
+    refs: dict[str, list[dict]] = {}
+    for p in doc.get("board_pins") or []:
+        refs.setdefault(p["ref"], []).append(p)
+    for ref, ps in refs.items():
+        print(f"Board pins {ref} ({ps[0]['part']}, {ps[0]['package_column']}): "
+              + ", ".join(f"{p['name']}({p['pin']})={p['net'] or '-'}" for p in ps), file=out)
+        for p in ps:
+            if p.get("check"):
+                print(f"  check: {p['check']}", file=out)
     for a in doc["assumptions"]:
         print(f"Assumption: {a['field']}: {a['reason']}", file=out)
     for line in doc["overrides"]["applied"]:

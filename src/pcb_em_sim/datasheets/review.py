@@ -201,12 +201,24 @@ def write_review_html(doc: dict, path: str | Path, crops: bool = True) -> Path:
                            f"<td>{_e(nums)}</td><td class=q>{_e(p['function'])}</td><td>{p['page']}</td></tr>")
             out.append("</table>")
 
+    if doc.get("board_pins"):
+        out.append("<h2>Datasheet pins on the board</h2><p class=note>Pin numbers from the datasheet's pin table "
+                   "(package column chosen from the footprint), nets from the board.</p><table><tr><th>ref</th>"
+                   "<th>part</th><th>pin</th><th>name</th><th>net</th><th>package column</th><th>check</th></tr>")
+        for p in doc["board_pins"]:
+            cls = " class=warn" if p.get("check") else ""
+            out.append(f"<tr{cls}><td>{_e(p['ref'])}</td><td>{_e(p['part'])}</td><td>{_e(p['pin'])}</td>"
+                       f"<td><b>{_e(p['name'])}</b></td><td>{_e(p['net'])}</td><td>{_e(p['package_column'])}"
+                       f"<div class=small>{_e(p['column_choice'])}</div></td><td>{_e(p.get('check') or '')}</td></tr>")
+        out.append("</table>")
     if doc.get("assumptions"):
         out.append("<h2>Assumptions (datasheet)</h2><table><tr><th>what</th><th>value</th><th>reason</th></tr>")
         for a in doc["assumptions"]:
             v = "-" if a.get("value") is None else (fmt_si(a["value"], a["unit"]) if isinstance(a["value"], (int, float))
                                                     else _e(a["value"]))
-            out.append(f"<tr class=warn><td>{_e(a['field'])}</td><td class=num>{v}</td><td>{_e(a['reason'])}</td></tr>")
+            cls = " class=warn" if a.get("value") is not None else ""
+            what = a["field"] if not a.get("ref") or str(a["field"]).startswith(str(a["ref"])) else f"{a['ref']} {a['field']}"
+            out.append(f"<tr{cls}><td>{_e(what)}</td><td class=num>{v}</td><td>{_e(a['reason'])}</td></tr>")
         out.append("</table>")
     if llm.get("enabled"):
         out.append("<h2>LLM proposals</h2>")
