@@ -267,3 +267,26 @@ def test_committed_reference_scripts_are_current(exported):
              and (not (ref / p.name).exists() or (ref / p.name).read_text() != p.read_text())]
     assert not stale, ("regenerate: pcb-em-sim export-reference --all --out docs/verification/reference_scripts",
                        stale)
+
+
+def test_skin_depth_meshing(exported):
+    """Boundary layers only where delta < half the smallest conductor size; thin copper swept / sized otherwise."""
+    out, _ = exported
+    for bid in ("V5a", "V6a", "V6b"):                      # wires r >= 250 um, delta = 66 um at 1 MHz
+        assert '"BndLayer"' in (out / f"{bid}_mph.py").read_text(), bid
+    for f in ("V5b_mph.py", "V5b_comsol.java"):            # 35 um copper, delta = 66 um: swept, 3 layers
+        t = (out / f).read_text()
+        assert '"BndLayer"' not in t and '"Sweep"' in t and '"numelem", ' in t
+        i_sw, i_ft = t.index('create("swe_cu", "Sweep")'), t.index('create("fm1", "FreeTet")')
+        assert i_sw < i_ft                                  # swept copper meshed before the free tets
+    t = (out / "V6c_mph.py").read_text()                   # 35 um at 10 MHz (delta 21 um): sized, no layers
+    assert '"BndLayer"' not in t and "min(" in t and "/3, delta/2)" in t
+
+
+def test_no_user_mu0_and_coil_inductance_rows(exported):
+    out, _ = exported
+    for f in sorted(out.glob("*_mph.py")) + sorted(out.glob("*_comsol.java")):
+        assert 'param().set("mu0_const"' not in f.read_text(), f.name   # COMSOL built-in constant
+    for bid in ("V5a", "V5b"):
+        assert 'add_coil_inductance(model, "L_dc"' in (out / f"{bid}_mph.py").read_text()
+        assert 'addCoilInductance(model, "L_1MHz"' in (out / f"{bid}_comsol.java").read_text()

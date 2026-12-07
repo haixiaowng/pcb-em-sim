@@ -59,6 +59,24 @@ public class V8a_comsol {
         return model.result().numerical(tag).getReal()[0][0];
     }
 
+    /** COMSOL's own coil inductance (mf.LCoil_<coil name>, default name "1") as the row quantity_LCoil:
+     *  verify compares it with the energy-based value (agree within about 1 % on a converged mesh). */
+    static void addCoilInductance(Model model, String quantity, String data, double lEnergy) {
+        for (String expr : new String[]{"mf.LCoil_1", "mf.LCoil_coil1"}) {
+            double v;
+            try {
+                v = evalGlobal(model, "gev_" + quantity + "_LCoil", expr, "H", data);
+            } catch (Exception ex) {
+                continue;                                // name differs in this COMSOL version: try the next one
+            }
+            add(quantity + "_LCoil", "H", v);
+            System.out.println(quantity + ": " + expr + " = " + v + " H, energy-based " + lEnergy + " H (ratio "
+                               + (v / lEnergy) + ", expect 1 +- 0.01)");
+            return;
+        }
+        System.out.println(quantity + ": coil inductance variable not found; energy-based value only");
+    }
+
     /** Point evaluation of expr at (x, y[, z]) through a cut-point dataset (z == null: 2D). */
     static double evalPoint(Model model, String tag, double x, double y, Double z, String expr, String unit,
                             String data) {
@@ -137,7 +155,6 @@ public class V8a_comsol {
     public static Model build(double meshScale) {
         Model model = ModelUtil.create("Model");
         model.modelPath(new File(".").getAbsolutePath());
-        model.param().set("mu0_const", "4e-7*pi[H/m]", "vacuum permeability");
         // ---- parameters: every number of the model JSON, SI units -------------------------------
         model.param().set("mesh_scale", "1", "element-size factor; 0.5 for the mesh-convergence check");
         model.param().set("loop_x", "0.0[m]", "loop x");

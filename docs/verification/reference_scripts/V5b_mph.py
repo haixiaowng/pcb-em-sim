@@ -79,6 +79,20 @@ def eval_global(model, tag, expr, unit, data):
     return float(model.result().numerical(tag).getReal()[0][0])
 
 
+def add_coil_inductance(model, quantity, data, l_energy):
+    """COMSOL's own coil inductance (mf.LCoil_<coil name>) as the row `<quantity>_LCoil`: verify compares it with
+    the energy-based value (they agree within about 1 % on a converged mesh). The default coil name is "1"."""
+    for expr in ("mf.LCoil_1", "mf.LCoil_coil1"):
+        try:
+            v = eval_global(model, "gev_" + quantity + "_LCoil", expr, "H", data)
+        except Exception:                        # name differs in this COMSOL version: try the next one
+            continue
+        add(quantity + "_LCoil", "H", v)
+        print(f"{quantity}: {expr} = {v:.6g} H, energy-based {l_energy:.6g} H (ratio {v / l_energy:.4f}, expect 1 +- 0.01)")
+        return
+    print(f"{quantity}: coil inductance variable not found (mf.LCoil_1 / mf.LCoil_coil1); energy-based value only")
+
+
 def eval_point(model, tag, x, y, z, expr, unit, data):
     """Point evaluation of `expr` at (x, y[, z]) through a cut-point dataset."""
     ds = model.result().dataset()
@@ -165,7 +179,6 @@ def main(argv=None):
 
 def build(model, mesh_scale=1.0):
     """Geometry, selections, materials, physics, mesh and studies (COMSOL Java API via MPh)."""
-    model.param().set("mu0_const", "4e-7*pi[H/m]", "vacuum permeability")
     # ---- parameters: every number of the model JSON, SI units -------------------------------
     model.param().set("mesh_scale", "1", "element-size factor; 0.5 for the mesh-convergence check")
     model.param().set("trace_left_x", "-0.0105[m]", "trace_left x")
@@ -375,7 +388,23 @@ def build(model, mesh_scale=1.0):
     model.component("comp1").cpl("intop_all").selection().all()
 
     # ---- mesh (scaled by the parameter mesh_scale) --------------------------------------------
+    model.param().set("delta", "sqrt(2/(2*pi*f0*mu0_const*copper_sigma))", "skin depth (mu0_const: COMSOL built-in constant)")
     model.component("comp1").mesh().create("mesh1")
+    # skin depth 66.00614287034597 um >= half the 35.0 um copper: no boundary layers; the thin copper is swept with 3 elements through its thickness (the free
+    # tetrahedral mesh of the air next to it gets pyramids on the quadrilateral faces)
+    model.component("comp1").selection().create("sel_thin_cu", "Union")
+    model.component("comp1").selection("sel_thin_cu").label("thin copper (swept mesh)")
+    model.component("comp1").selection("sel_thin_cu").set("entitydim", 3)
+    model.component("comp1").selection("sel_thin_cu").set("input", S("sel_trace_left", "sel_trace_top", "sel_trace_right", "sel_plane"))
+    model.component("comp1").mesh("mesh1").create("swe_cu", "Sweep")
+    model.component("comp1").mesh("mesh1").feature("swe_cu").selection().geom("geom1", 3)
+    model.component("comp1").mesh("mesh1").feature("swe_cu").selection().named("sel_thin_cu")
+    model.component("comp1").mesh("mesh1").feature("swe_cu").create("size1", "Size")
+    model.component("comp1").mesh("mesh1").feature("swe_cu").feature("size1").set("custom", "on")
+    model.component("comp1").mesh("mesh1").feature("swe_cu").feature("size1").set("hmaxactive", True)
+    model.component("comp1").mesh("mesh1").feature("swe_cu").feature("size1").set("hmax", "plane_width/4*mesh_scale")
+    model.component("comp1").mesh("mesh1").feature("swe_cu").create("dis1", "Distribution")
+    model.component("comp1").mesh("mesh1").feature("swe_cu").feature("dis1").set("numelem", max(3, round(3 / mesh_scale)))
     model.component("comp1").mesh("mesh1").create("fm1", "FreeTet")
     model.component("comp1").mesh("mesh1").feature("size").set("hauto", 2)
     model.component("comp1").mesh("mesh1").feature("fm1").create("size1", "Size")
@@ -384,18 +413,6 @@ def build(model, mesh_scale=1.0):
     model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").set("custom", "on")
     model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").set("hmaxactive", True)
     model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").set("hmax", "trace_left_width/4*mesh_scale")
-    # boundary layers resolve the skin depth delta = sqrt(2 / (2 pi f0 mu0 sigma))
-    model.param().set("delta", "sqrt(2/(2*pi*f0*mu0_const*copper_sigma))", "skin depth")
-    model.component("comp1").mesh("mesh1").create("bl1", "BndLayer")
-    model.component("comp1").mesh("mesh1").feature("bl1").create("blp1", "BndLayerProp")
-    model.component("comp1").selection().create("sel_copper_bnd", "Adjacent")
-    model.component("comp1").selection("sel_copper_bnd").label("conductor boundaries (boundary layers)")
-    model.component("comp1").selection("sel_copper_bnd").set("input", S("sel_copper"))
-    model.component("comp1").mesh("mesh1").feature("bl1").selection().named("sel_copper")
-    model.component("comp1").mesh("mesh1").feature("bl1").feature("blp1").selection().named("sel_copper_bnd")
-    model.component("comp1").mesh("mesh1").feature("bl1").feature("blp1").set("blnlayers", 6)
-    model.component("comp1").mesh("mesh1").feature("bl1").feature("blp1").set("blhminfact", 1)
-    model.component("comp1").mesh("mesh1").feature("bl1").feature("blp1").set("blhmin", "delta/4*mesh_scale")
 
     # ---- studies ---------------------------------------------------------------------------
     model.study().create("std1")
@@ -415,8 +432,13 @@ def solve_and_write(model):
     Wdc = eval_global(model, "gev_Wdc", "intop_all(mf.Wm)", "J", "dset1")
     model.study("std2").run()
     Wac = eval_global(model, "gev_Wac", "intop_all(mf.Wm)", "J", "dset2")
-    add("L_dc", "H", 2*Wdc/(1.0*1.0))
-    add("L_1MHz", "H", 4*Wac/(1.0*1.0))
+    Ldc = 2*Wdc/(1.0*1.0)
+    Lac = 4*Wac/(1.0*1.0)
+    add("L_dc", "H", Ldc)
+    add("L_1MHz", "H", Lac)
+    # consistency check: COMSOL's coil inductance next to the energy-based value
+    add_coil_inductance(model, "L_dc", "dset1", Ldc)
+    add_coil_inductance(model, "L_1MHz", "dset2", Lac)
     version = str(model.getComsolVersion())
     mesh_info = "mesh1 " + str(model.component("comp1").mesh("mesh1").getNumElem()) + " elements"
     write_csv(version, mesh_info)

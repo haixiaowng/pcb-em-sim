@@ -108,6 +108,12 @@ V2,Z0,ohm,47.91,,,,COMSOL via MPh,COMSOL Multiphysics,6.2.0.290,mesh1 48211 elem
 V7a,E_peak,V/m,8.0228e5,0.001,0.0,0.0,COMSOL via MPh,COMSOL Multiphysics,6.2.0.290,mesh1 91102 elements
 ```
 
+* the magnetic scripts also write `L_dc_LCoil` / `L_1MHz_LCoil`: COMSOL's own coil inductance (`mf.LCoil_1`)
+  next to the energy-based L. `verify` prints the two side by side as a note (they agree within about 1 % on a
+  converged mesh with a closed current path); it is not a PASS/FAIL row;
+* skin-depth mesh: boundary layers only where the skin depth is below half the smallest conductor size (V5a, V6a,
+  V6b); 35 um copper with a larger skin depth is swept with 3 elements through its thickness (V5b) or sized to
+  min(t/3, delta/2) (V6c);
 * `x, y, z` (m) are blank for global quantities; for a peak (E_peak, H_peak) they give its location, and
   `verify` checks it within max(0.1 mm, 2 mesh cells at the tool's peak).
 * Units are converted to the tool's SI unit when they carry an SI prefix (`nH`, `pF/m`, `mOhm`, `V/mm`,

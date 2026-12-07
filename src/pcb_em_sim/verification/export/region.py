@@ -399,6 +399,8 @@ def render_region_comsol(m: ReferenceModel, lang: str) -> str:
     cs._evalg("W", "gev_W", "intop_all(mf.Wm)", "J")
     e.st('add("R_dc", "ohm", Vplus/1.0)')
     e.st('add("L_dc", "H", 2*W/(1.0*1.0))')
+    e.c("consistency check: COMSOL's coil inductance next to the energy-based value")
+    e.st(('addCoilInductance' if cs.lang == "java" else 'add_coil_inductance') + '(model, "L_dc", "dset1", 2*W/(1.0*1.0))')
     cs._grid_export("dset1")
     cs._finish()
     solve = e.lines

@@ -97,6 +97,32 @@ def _row(label, b, ref, t):
     return "<tr>" + "".join(s) + "</tr>"
 
 
+def _job_status() -> str:
+    """Status per job, with the command it delivers and its page."""
+    jobs = [
+        ("J2", "board import", "<code>import</code> (KiCad, Gerber X2 + Excellon, ODB++, IPC-2581)", "done",
+         "#j2", "this page, below"),
+        ("J3", "datasheet extraction", "<code>datasheets</code>", "done", "datasheets/datasheet_review.html",
+         "datasheet review"),
+        ("J4", "tier-0/1 solvers + benchmarks V1-V4, V6, V7", "<code>benchmarks</code>", "done",
+         "verification/index.html", "solver verification"),
+        ("J5", "loop inductance (PEEC), H maps, tier-2 3D FEM, V5/V8", "<code>benchmarks</code>", "done",
+         "verification/magnetic.html", "magnetic"),
+        ("J6", "full benchmark record, COMSOL / Maxwell reference scripts, verify",
+         "<code>export-reference</code>, <code>verify</code>", "done", "verification/full.html",
+         "full benchmarks"),
+        ("J7", "board analysis pipeline", "<code>analyse</code>", "not built yet", "", ""),
+        ("J8", "web UI", "<code>ui</code>", "not built yet", "", ""),
+    ]
+    rows = "".join(
+        f"<tr><td class=l><b>{j}</b></td><td class=l>{what}</td><td class=l>{cmd}</td>"
+        f"<td class=l style='color:{'#11632a' if st == 'done' else '#7a5600'};font-weight:600'>{st}</td>"
+        f"<td class=l>{f'<a href={chr(39)}{href}{chr(39)}>{label}</a>' if href else '-'}</td></tr>"
+        for j, what, cmd, st, href, label in jobs)
+    return ("<table><tr><th>job</th><th>what</th><th>command</th><th>status</th><th>page</th></tr>"
+            + rows + "</table>")
+
+
 def _project_cards() -> str:
     """Cards linking the other project pages, with the J5 benchmark summary and H-map thumbnail when present."""
     import json
@@ -142,13 +168,14 @@ def _project_cards() -> str:
 def main() -> None:
     IMG.mkdir(parents=True, exist_ok=True)
     m = machine_info()
-    parts = [f"<!doctype html><html lang=en><meta charset=utf-8><title>pcb-em-sim import cross-check</title>"
+    parts = [f"<!doctype html><html lang=en><meta charset=utf-8><title>pcb-em-sim project overview</title>"
              f"<style>{CSS}</style><body>",
-             "<h1>pcb-em-sim: board import cross-check (J2)</h1>",
-             "<p class=meta>Also: <a href='verification/index.html'>tier-0/1 solver verification (J4): benchmarks, field figures, board |J| maps</a> &middot; <a href='datasheets/datasheet_review.html'>datasheet review (J3)</a> &middot; <a href='verification/magnetic.html'>loop inductance, PEEC, tier-2 3D FEM and H maps (J5)</a></p>",
-             _project_cards(),
+             "<h1>pcb-em-sim: project overview</h1>",
              f"<div class=meta>pcb-em-sim {__version__} &middot; {date.today().isoformat()} &middot; "
              f"{html.escape(str(m['cpu']))}, {m['cores']} cores, {m['ram_gb']} GB, {html.escape(m['os'])}</div>",
+             _job_status(),
+             _project_cards(),
+             "<h2 id=j2 style='font-size:20px;margin-top:30px'>Board import cross-check (J2)</h2>",
              "<p class=note>Every format is imported into the same board model (SI units, KiCad frame) and compared "
              "with the KiCad import of the same board. Copper area = union of all copper per layer, drilled holes "
              "removed. Acceptance: copper area within 1 % of the KiCad import. Yellow cells: values not read from the "

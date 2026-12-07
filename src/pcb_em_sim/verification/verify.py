@@ -156,7 +156,17 @@ def compare(bench: dict, results_path: Path, refs: RefSet) -> dict:
     tool_rows = {(r["benchmark"], r["quantity"]): r for r in bench.get("rows", [])}
     out, unmatched, notes = [], [], []
     used = set()
+    by_q = {(x.benchmark, x.quantity): x for x in refs.scalars}
     for ref in refs.scalars:
+        if ref.quantity.endswith("_LCoil"):
+            # the reference solver's own coil inductance (COMSOL mf.LCoil): a consistency check of its energy-based L
+            base = by_q.get((ref.benchmark, ref.quantity[:-len("_LCoil")]))
+            if base is not None and base.value:
+                d = 100 * (ref.value - base.value) / abs(base.value)
+                notes.append(f"{ref.benchmark} {base.quantity}: reference coil inductance {ref.value:.6g} H vs its "
+                             f"energy-based {base.value:.6g} H ({d:+.2f} %; above 1 % the reference model is not "
+                             f"converged or the coil current path is not closed)")
+            continue
         r = tool_rows.get((ref.benchmark, ref.quantity))
         if r is None or r.get("tool_value") is None:
             unmatched.append({"benchmark": ref.benchmark, "quantity": ref.quantity, "file": ref.file,
@@ -294,6 +304,8 @@ def print_report(doc: dict, out: TextIO | None = None) -> None:
     for u in doc["unmatched"]:
         loc = f"{Path(u['file']).name}" + (f":{u['line']}" if u.get("line") else "")
         print(f"  note: reference {u['benchmark']} {u['quantity']} ({loc}) not compared: {u['reason']}", file=out)
+    for n in doc.get("notes", []):
+        print(f"  note: {n}", file=out)
     for f in doc.get("ignored_files", []):
         print(f"  note: ignored {f['file']}: {f['reason']}", file=out)
     s = doc["summary"]

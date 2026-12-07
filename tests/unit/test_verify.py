@@ -223,3 +223,13 @@ def test_readme_worked_example():
     m = next(r for r in doc["rows"] if r["quantity"] == "map_L2")
     assert "interpolation" in m["map"]["interpolation"] and m["tool_value"] < 0.01
     assert "7 passed, 0 failed" in (root / "docs" / "verification" / "README.md").read_text()
+
+
+def test_coil_inductance_row_is_a_consistency_note(bench, tmp_path):
+    p, grid = bench
+    d = tmp_path / "lcoil"
+    _write_csv_refs(d, 1.0, 1.0, grid)
+    (d / "V5b.csv").write_text(f"{HEADER}\nV5b,L_dc,nH,22.0,,,,t,s,1,m\nV5b,L_dc_LCoil,nH,22.11,,,,t,s,1,m\n")
+    doc = run_verify(d, p)
+    assert not any(u["quantity"] == "L_dc_LCoil" for u in doc["unmatched"])
+    assert any("coil inductance" in n and "+0.50 %" in n for n in doc["notes"])

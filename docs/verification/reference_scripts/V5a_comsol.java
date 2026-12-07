@@ -61,6 +61,24 @@ public class V5a_comsol {
         return model.result().numerical(tag).getReal()[0][0];
     }
 
+    /** COMSOL's own coil inductance (mf.LCoil_<coil name>, default name "1") as the row quantity_LCoil:
+     *  verify compares it with the energy-based value (agree within about 1 % on a converged mesh). */
+    static void addCoilInductance(Model model, String quantity, String data, double lEnergy) {
+        for (String expr : new String[]{"mf.LCoil_1", "mf.LCoil_coil1"}) {
+            double v;
+            try {
+                v = evalGlobal(model, "gev_" + quantity + "_LCoil", expr, "H", data);
+            } catch (Exception ex) {
+                continue;                                // name differs in this COMSOL version: try the next one
+            }
+            add(quantity + "_LCoil", "H", v);
+            System.out.println(quantity + ": " + expr + " = " + v + " H, energy-based " + lEnergy + " H (ratio "
+                               + (v / lEnergy) + ", expect 1 +- 0.01)");
+            return;
+        }
+        System.out.println(quantity + ": coil inductance variable not found; energy-based value only");
+    }
+
     /** Point evaluation of expr at (x, y[, z]) through a cut-point dataset (z == null: 2D). */
     static double evalPoint(Model model, String tag, double x, double y, Double z, String expr, String unit,
                             String data) {
@@ -139,7 +157,6 @@ public class V5a_comsol {
     public static Model build(double meshScale) {
         Model model = ModelUtil.create("Model");
         model.modelPath(new File(".").getAbsolutePath());
-        model.param().set("mu0_const", "4e-7*pi[H/m]", "vacuum permeability");
         // ---- parameters: every number of the model JSON, SI units -------------------------------
         model.param().set("mesh_scale", "1", "element-size factor; 0.5 for the mesh-convergence check");
         model.param().set("side1_x0", "-0.01[m]", "side1 x0");
@@ -345,6 +362,7 @@ public class V5a_comsol {
         model.component("comp1").cpl("intop_all").selection().all();
 
         // ---- mesh (scaled by the parameter mesh_scale) --------------------------------------------
+        model.param().set("delta", "sqrt(2/(2*pi*f0*mu0_const*copper_sigma))", "skin depth (mu0_const: COMSOL built-in constant)");
         model.component("comp1").mesh().create("mesh1");
         model.component("comp1").mesh("mesh1").create("fm1", "FreeTet");
         model.component("comp1").mesh("mesh1").feature("size").set("hauto", 2);
@@ -354,8 +372,7 @@ public class V5a_comsol {
         model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").set("custom", "on");
         model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").set("hmaxactive", true);
         model.component("comp1").mesh("mesh1").feature("fm1").feature("size1").set("hmax", "side1_radius*mesh_scale");
-        // boundary layers resolve the skin depth delta = sqrt(2 / (2 pi f0 mu0 sigma))
-        model.param().set("delta", "sqrt(2/(2*pi*f0*mu0_const*copper_sigma))", "skin depth");
+        // boundary layers resolve the skin depth delta = sqrt(2 / (2 pi f0 mu0 sigma)) (delta < half the smallest conductor dimension)
         model.component("comp1").mesh("mesh1").create("bl1", "BndLayer");
         model.component("comp1").mesh("mesh1").feature("bl1").create("blp1", "BndLayerProp");
         model.component("comp1").selection().create("sel_copper_bnd", "Adjacent");
@@ -385,8 +402,13 @@ public class V5a_comsol {
         double Wdc = evalGlobal(model, "gev_Wdc", "intop_all(mf.Wm)", "J", "dset1");
         model.study("std2").run();
         double Wac = evalGlobal(model, "gev_Wac", "intop_all(mf.Wm)", "J", "dset2");
-        add("L_dc", "H", 2*Wdc/(1.0*1.0));
-        add("L_1MHz", "H", 4*Wac/(1.0*1.0));
+        double Ldc = 2*Wdc/(1.0*1.0);
+        double Lac = 4*Wac/(1.0*1.0);
+        add("L_dc", "H", Ldc);
+        add("L_1MHz", "H", Lac);
+        // consistency check: COMSOL's coil inductance next to the energy-based value
+        addCoilInductance(model, "L_dc", "dset1", Ldc);
+        addCoilInductance(model, "L_1MHz", "dset2", Lac);
         String version = model.getComsolVersion();
         String meshInfo = "mesh1 " + model.component("comp1").mesh("mesh1").getNumElem() + " elements";
         writeCsv(version, meshInfo);

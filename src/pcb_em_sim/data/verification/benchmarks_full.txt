@@ -1,4 +1,4 @@
-pcb-em-sim 0.2.0 benchmarks, profile full, Apple M3 (8 cores), 489.3 s
+pcb-em-sim 0.2.0 benchmarks, profile full, 2026-12-07T11:05:11 UTC; machine: Apple M3 (8 cores, 16 GB, Darwin 25.6.0 (arm64), Python 3.12.16), 4 workers; wall time 489.3 s
 benchmark quantity      tool value     reference unit     error %  tol %  status                       loc. err mm  reference source
 ------------------------------------------------------------------------------------------------------------------------------------
 V1a       Z0                50.611        50.617 ohm       -0.013      3  PASS                                   -  Hammerstad & Jensen 1980, t=0 (Z0 < 0.03 %)
@@ -43,5 +43,3 @@ V8b       map_L2       1.29619e-04   0.00000e+00 1         +0.013     10  PASS  
 ------------------------------------------------------------------------------------------------------------------------------------
 13 passed, 0 failed; 26 SELF-REF rows (26 converged within tolerance; self-referenced, not validated against COMSOL/Maxwell)
 * tool's own self-ref acceptance level (C/L matrix entries 3 %, NEXT/FEXT 10 %); the brief fixes none for these quantities
-JSON written to /tmp/j6full2/benchmarks_full.json
-~/opt/envs/pcbem/bin/python -m pcb_em_sim benchmarks --json  --maps-dir   1224.57s user 834.18s system 420% cpu 8:09.74 total

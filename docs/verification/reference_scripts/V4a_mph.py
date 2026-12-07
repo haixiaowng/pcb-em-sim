@@ -76,6 +76,20 @@ def eval_global(model, tag, expr, unit, data):
     return float(model.result().numerical(tag).getReal()[0][0])
 
 
+def add_coil_inductance(model, quantity, data, l_energy):
+    """COMSOL's own coil inductance (mf.LCoil_<coil name>) as the row `<quantity>_LCoil`: verify compares it with
+    the energy-based value (they agree within about 1 % on a converged mesh). The default coil name is "1"."""
+    for expr in ("mf.LCoil_1", "mf.LCoil_coil1"):
+        try:
+            v = eval_global(model, "gev_" + quantity + "_LCoil", expr, "H", data)
+        except Exception:                        # name differs in this COMSOL version: try the next one
+            continue
+        add(quantity + "_LCoil", "H", v)
+        print(f"{quantity}: {expr} = {v:.6g} H, energy-based {l_energy:.6g} H (ratio {v / l_energy:.4f}, expect 1 +- 0.01)")
+        return
+    print(f"{quantity}: coil inductance variable not found (mf.LCoil_1 / mf.LCoil_coil1); energy-based value only")
+
+
 def eval_point(model, tag, x, y, z, expr, unit, data):
     """Point evaluation of `expr` at (x, y[, z]) through a cut-point dataset."""
     ds = model.result().dataset()
@@ -162,7 +176,6 @@ def main(argv=None):
 
 def build(model, mesh_scale=1.0):
     """Geometry, selections, materials, physics, mesh and studies (COMSOL Java API via MPh)."""
-    model.param().set("mu0_const", "4e-7*pi[H/m]", "vacuum permeability")
     # ---- parameters: every number of the model JSON, SI units -------------------------------
     model.param().set("mesh_scale", "1", "element-size factor; 0.5 for the mesh-convergence check")
     model.param().set("disc_x", "0.0[m]", "disc x")

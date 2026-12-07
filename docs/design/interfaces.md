@@ -388,7 +388,8 @@ region coordinates in mm, board frame. Region models have `reference.kind = "boa
 `polygon` {points, holes, z, thickness, net, layer}, `via` {x, y, drill, z0, z1, plating}, `prism` {points, z0, z1},
 `cut` {x0, y0, ux, uy, z0, z1, width} and role `port`; excitation `loop_current`; outputs `R_dc` (port body
 excluded), `L_dc` (loop closed through the port body) and an `H` grid map. Scripts may also write raw solver
-exports to `refs/raw/` (ignored by `verify`). Python API: `pcb_em_sim.verification.export.export_model(model, out)`,
+exports to `refs/raw/` (ignored by `verify`). Magnetic scripts add `<L quantity>_LCoil` rows (the solver's coil inductance), which
+`verify` reports as consistency notes, not PASS/FAIL rows. Python API: `pcb_em_sim.verification.export.export_model(model, out)`,
 `export_cli(...)`; `pcb_em_sim.verification.full_record()` returns the packaged full-profile benchmark document
 (`docs/verification/benchmarks_full.json`, maps under `full_maps/`) for the UI.
 

@@ -246,6 +246,20 @@ def eval_global(model, tag, expr, unit, data):
     return float(model.result().numerical(tag).getReal()[0][0])
 
 
+def add_coil_inductance(model, quantity, data, l_energy):
+    """COMSOL's own coil inductance (mf.LCoil_<coil name>) as the row `<quantity>_LCoil`: verify compares it with
+    the energy-based value (they agree within about 1 % on a converged mesh). The default coil name is "1"."""
+    for expr in ("mf.LCoil_1", "mf.LCoil_coil1"):
+        try:
+            v = eval_global(model, "gev_" + quantity + "_LCoil", expr, "H", data)
+        except Exception:                        # name differs in this COMSOL version: try the next one
+            continue
+        add(quantity + "_LCoil", "H", v)
+        print(f"{{quantity}}: {{expr}} = {{v:.6g}} H, energy-based {{l_energy:.6g}} H (ratio {{v / l_energy:.4f}}, expect 1 +- 0.01)")
+        return
+    print(f"{{quantity}}: coil inductance variable not found (mf.LCoil_1 / mf.LCoil_coil1); energy-based value only")
+
+
 def eval_point(model, tag, x, y, z, expr, unit, data):
     """Point evaluation of `expr` at (x, y[, z]) through a cut-point dataset."""
     ds = model.result().dataset()
@@ -368,6 +382,24 @@ import java.util.*;
         model.result().numerical(tag).set("expr", new String[]{{expr}});
         model.result().numerical(tag).set("unit", new String[]{{unit}});
         return model.result().numerical(tag).getReal()[0][0];
+    }}
+
+    /** COMSOL's own coil inductance (mf.LCoil_<coil name>, default name "1") as the row quantity_LCoil:
+     *  verify compares it with the energy-based value (agree within about 1 % on a converged mesh). */
+    static void addCoilInductance(Model model, String quantity, String data, double lEnergy) {{
+        for (String expr : new String[]{{"mf.LCoil_1", "mf.LCoil_coil1"}}) {{
+            double v;
+            try {{
+                v = evalGlobal(model, "gev_" + quantity + "_LCoil", expr, "H", data);
+            }} catch (Exception ex) {{
+                continue;                                // name differs in this COMSOL version: try the next one
+            }}
+            add(quantity + "_LCoil", "H", v);
+            System.out.println(quantity + ": " + expr + " = " + v + " H, energy-based " + lEnergy + " H (ratio "
+                               + (v / lEnergy) + ", expect 1 +- 0.01)");
+            return;
+        }}
+        System.out.println(quantity + ": coil inductance variable not found; energy-based value only");
     }}
 
     /** Point evaluation of expr at (x, y[, z]) through a cut-point dataset (z == null: 2D). */
@@ -944,6 +976,10 @@ import java.util.*;
     def mesh(self) -> None:
         e, m = self.e, self.m
         e.c("---- mesh (scaled by the parameter mesh_scale) --------------------------------------------")
+        if m.physics == "magnetoquasistatic" and m.frequency_hz:
+            cu = next(mt for mt in m.materials if mt["name"] == "copper")
+            e.st(f'model.param().set("delta", "sqrt(2/(2*pi*f0*mu0_const*{self.mat_param(cu, "sigma")}))", '
+                 f'"skin depth (mu0_const: COMSOL built-in constant)")')
         e.st(f'{COMP}.mesh().create("mesh1")')
         if m.dimension == "2.5d":
             sheet = next(s for s in m.geometry if s.get("thickness"))
@@ -966,6 +1002,26 @@ import java.util.*;
             e.st(f'{MESH}.feature("swe1").feature("dis1").set("numelem", 2)')
         else:
             kind = "FreeTet" if self.dim3 else "FreeTri"
+            skin = self._skin_plan()
+            if skin and skin["thin"] and self.dim3:
+                e.c(f"skin depth {num(skin['delta'] * 1e6)} um >= half the {num(skin['tmin'] * 1e6)} um copper: no "
+                    "boundary layers; the thin copper is swept with 3 elements through its thickness (the free")
+                e.c("tetrahedral mesh of the air next to it gets pyramids on the quadrilateral faces)")
+                e.st(f'{SEL}.create("sel_thin_cu", "Union")')
+                e.st(f'{COMP}.selection("sel_thin_cu").label("thin copper (swept mesh)")')
+                e.st(f'{COMP}.selection("sel_thin_cu").set("entitydim", 3)')
+                e.st(f'{COMP}.selection("sel_thin_cu").set("input", {e.S(*skin["thin"])})')
+                e.st(f'{MESH}.create("swe_cu", "Sweep")')
+                e.st(f'{MESH}.feature("swe_cu").selection().geom("geom1", 3)')
+                e.st(f'{MESH}.feature("swe_cu").selection().named("sel_thin_cu")')
+                e.st(f'{MESH}.feature("swe_cu").create("size1", "Size")')
+                e.st(f'{MESH}.feature("swe_cu").feature("size1").set("custom", "on")')
+                e.st(f'{MESH}.feature("swe_cu").feature("size1").set("hmaxactive", {e.b(True)})')
+                e.st(f'{MESH}.feature("swe_cu").feature("size1").set("hmax", {q(skin["inplane"] + "*mesh_scale")})')
+                e.st(f'{MESH}.feature("swe_cu").create("dis1", "Distribution")')
+                ne = ("Math.max(3, (int) Math.round(3 / meshScale))" if self.lang == "java"
+                      else "max(3, round(3 / mesh_scale))")
+                e.st(f'{MESH}.feature("swe_cu").feature("dis1").set("numelem", {ne})')
             e.st(f'{MESH}.create("fm1", {q(kind)})')
             e.st(f'{MESH}.feature("size").set("hauto", 2)')
             hmin, sel, dim = self._mesh_focus()
@@ -976,11 +1032,22 @@ import java.util.*;
                 e.st(f'{MESH}.feature("fm1").feature("size1").set("custom", "on")')
                 e.st(f'{MESH}.feature("fm1").feature("size1").set("hmaxactive", {e.b(True)})')
                 e.st(f'{MESH}.feature("fm1").feature("size1").set("hmax", {q(f"{hmin}*mesh_scale")})')
-            if m.physics == "magnetoquasistatic" and m.frequency_hz:
-                e.c("boundary layers resolve the skin depth delta = sqrt(2 / (2 pi f0 mu0 sigma))")
-                cu = next(mt for mt in m.materials if mt["name"] == "copper")
-                e.st(f'model.param().set("delta", "sqrt(2/(2*pi*f0*mu0_const*{self.mat_param(cu, "sigma")}))", '
-                     f'"skin depth")')
+            if skin and not skin["bl"] and not self.dim3:
+                e.c(f"skin depth {num(skin['delta'] * 1e6)} um >= half the {num(skin['tmin'] * 1e6)} um copper: no "
+                    "boundary layers; conductor elements <= min(t/3, delta/2) (at least 3 through the thickness)")
+                e.st(f'{SEL}.create("sel_cond_mesh", "Union")')
+                e.st(f'{COMP}.selection("sel_cond_mesh").set("entitydim", 2)')
+                e.st(f'{COMP}.selection("sel_cond_mesh").set("input", {e.S(*skin["conductors"])})')
+                e.st(f'{MESH}.feature("fm1").create("size_cu", "Size")')
+                e.st(f'{MESH}.feature("fm1").feature("size_cu").selection().geom("geom1", 2)')
+                e.st(f'{MESH}.feature("fm1").feature("size_cu").selection().named("sel_cond_mesh")')
+                e.st(f'{MESH}.feature("fm1").feature("size_cu").set("custom", "on")')
+                e.st(f'{MESH}.feature("fm1").feature("size_cu").set("hmaxactive", {e.b(True)})')
+                e.st(f'{MESH}.feature("fm1").feature("size_cu").set("hmax", '
+                     f'{q("min(" + skin["tmin_expr"] + "/3, delta/2)*mesh_scale")})')
+            if skin and skin["bl"]:
+                e.c("boundary layers resolve the skin depth delta = sqrt(2 / (2 pi f0 mu0 sigma)) "
+                    "(delta < half the smallest conductor dimension)")
                 e.st(f'{MESH}.create("bl1", "BndLayer")')
                 e.st(f'{MESH}.feature("bl1").create("blp1", "BndLayerProp")')
                 bsel = "sel_copper" if self.dim3 else "sel_loss"
@@ -989,10 +1056,40 @@ import java.util.*;
                 e.st(f'{COMP}.selection("sel_copper_bnd").set("input", {e.S(bsel)})')
                 e.st(f'{MESH}.feature("bl1").selection().named({q(bsel)})')
                 e.st(f'{MESH}.feature("bl1").feature("blp1").selection().named({q("sel_copper_bnd")})')
-                e.st(f'{MESH}.feature("bl1").feature("blp1").set("blnlayers", 6)')
+                # 6 layers from delta/4 with the default stretching 1.2 are ~2.5 delta thick; fewer when that
+                # would not fit in the conductor
+                nl = 6 if 2.5 * skin["delta"] < 0.8 * skin["tmin"] else 4
+                e.st(f'{MESH}.feature("bl1").feature("blp1").set("blnlayers", {nl})')
                 e.st(f'{MESH}.feature("bl1").feature("blp1").set("blhminfact", 1)')
                 e.st(f'{MESH}.feature("bl1").feature("blp1").set("blhmin", "delta/4*mesh_scale")')
         e.blank()
+
+    def _skin_plan(self) -> dict | None:
+        """Skin-depth meshing for eddy-current models: boundary layers only when delta is below half the smallest
+        conductor dimension (else they would not fit in 35 um copper); otherwise thin copper is swept (3D) or
+        sized to min(t/3, delta/2) (2D)."""
+        m = self.m
+        if m.physics != "magnetoquasistatic" or not m.frequency_hz:
+            return None
+        cu = next(mt for mt in m.materials if mt["name"] == "copper")
+        delta = math.sqrt(2 / (2 * math.pi * m.frequency_hz * 4e-7 * math.pi * cu["sigma"]))
+        conds = [g for g in m.geometry if g.get("role") in ("conductor", "port") and g["name"] in self.sel]
+        sizes = []
+        for g in conds:
+            if g["type"] in ("wire", "circle", "cylinder"):
+                sizes.append((g["radius"], self.p(g, "radius")))
+            elif g["type"] == "box":
+                sizes.append(min((g["depth"], self.p(g, "depth")), (g["height"], self.p(g, "height")),
+                                 (g["width"], self.p(g, "width"))))
+            elif g["type"] == "rectangle":
+                sizes.append(min((g["height"], self.p(g, "height")), (g["width"], self.p(g, "width"))))
+        tmin, tmin_expr = min(sizes)
+        thin = [self.sel[g["name"]] for g in conds if g["type"] == "box" and g.get("role") == "conductor"
+                and min(g["depth"], g["height"], g["width"]) < 2 * delta]
+        bl = delta < tmin / 2
+        inplane = min(self.p(g, "width") for g in conds if g["type"] == "box") + "/4" if thin else ""
+        return {"delta": delta, "tmin": tmin, "tmin_expr": tmin_expr, "bl": bl, "thin": [] if bl else thin,
+                "inplane": inplane, "conductors": [self.sel[g["name"]] for g in conds]}
 
     def _mesh_focus(self) -> tuple[str, str | None, int]:
         m = self.m
@@ -1188,9 +1285,15 @@ import java.util.*;
             self._evalg("Wdc", "gev_Wdc", "intop_all(mf.Wm)", "J", "dset1")
             self._solve("std2")
             self._evalg("Wac", "gev_Wac", "intop_all(mf.Wm)", "J", "dset2")
-            self._add("L_dc", "H", f"2*Wdc/({I}*{I})")
-            self._add("L_1MHz" if abs((m.frequency_hz or 0) - 1e6) < 1 else f"L_{m.frequency_hz:g}Hz", "H",
-                      f"4*Wac/({I}*{I})")
+            qac = "L_1MHz" if abs((m.frequency_hz or 0) - 1e6) < 1 else f"L_{m.frequency_hz:g}Hz"
+            e.let("Ldc", f"2*Wdc/({I}*{I})")
+            e.let("Lac", f"4*Wac/({I}*{I})")
+            self._add("L_dc", "H", "Ldc")
+            self._add(qac, "H", "Lac")
+            e.c("consistency check: COMSOL's coil inductance next to the energy-based value")
+            fn = "addCoilInductance" if self.lang == "java" else "add_coil_inductance"
+            e.st(f'{fn}(model, "L_dc", "dset1", Ldc)')
+            e.st(f'{fn}(model, {q(qac)}, "dset2", Lac)')
         else:
             e.c("Rac/Rdc = 2 <Q_ac> / Q_dc (time-average loss at f0 with a peak current I vs the DC loss at I)")
             self._solve("std1")
@@ -1249,7 +1352,6 @@ add("H_peak", "A/m", math.sqrt(best[3] ** 2 + best[4] ** 2 + best[5] ** 2), best
                     "    public static Model build(double meshScale) {\n"
                     '        Model model = ModelUtil.create("Model");\n'
                     f'        model.modelPath(new File(".").getAbsolutePath());\n'
-                    '        model.param().set("mu0_const", "4e-7*pi[H/m]", "vacuum permeability");\n'
                     + "\n".join(body_build) + "\n"
                     '        model.param().set("mesh_scale", Double.toString(meshScale));\n'
                     "        return model;\n    }\n\n"
@@ -1268,7 +1370,6 @@ add("H_peak", "A/m", math.sqrt(best[3] ** 2 + best[4] ** 2 + best[5] ** 2), best
         return (self.header() + "\n" + self.preamble_python() + "\n\n"
                 "def build(model, mesh_scale=1.0):\n"
                 '    """Geometry, selections, materials, physics, mesh and studies (COMSOL Java API via MPh)."""\n'
-                '    model.param().set("mu0_const", "4e-7*pi[H/m]", "vacuum permeability")\n'
                 + ind(body_build) + "\n"
                 '    model.param().set("mesh_scale", repr(float(mesh_scale)))\n'
                 '    model.component("comp1").mesh("mesh1").run()\n\n\n'
