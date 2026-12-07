@@ -226,6 +226,32 @@ def cmd_benchmarks(a: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------------------------
+# verify / export-reference
+# ---------------------------------------------------------------------------------------------
+def cmd_verify(a: argparse.Namespace) -> int:
+    from .verification.verify import print_report, run_verify
+
+    doc = run_verify(a.refs, a.results, workers=a.workers, progress=None if a.quiet else sys.stderr,
+                     json_out=a.json)
+    print_report(doc)
+    if a.json:
+        print(f"JSON written to {a.json}")
+    return EXIT_ERROR if doc["summary"]["failed"] else EXIT_OK
+
+
+def cmd_export_reference(a: argparse.Namespace) -> int:
+    from .verification.export import export_cli
+
+    written = export_cli(benchmark=a.benchmark, all_=a.all, run=a.run, board=a.board, region=a.region,
+                         port=a.port, shorts=a.short, nets=a.nets, out=a.out, name=a.name)
+    for mid, files in written.items():
+        print(f"{mid}: " + ", ".join(Path(f).name for f in files))
+    print(f"{len(written)} model(s) exported to {a.out}. Run a script in your COMSOL/Ansys environment (see its "
+          f"header), then: pcb-em-sim verify --refs {Path(a.out) / 'refs'} --results BENCHMARKS_JSON")
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------------------------
 # commands filled by later jobs
 # ---------------------------------------------------------------------------------------------
 def _not_implemented(name: str) -> Callable[[argparse.Namespace], int]:
@@ -304,19 +330,42 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--quiet", "-q", action="store_true", help="no progress lines")
     s.set_defaults(func=cmd_benchmarks)
 
-    s = sub.add_parser("verify", help="compare benchmark results with COMSOL/Maxwell reference files")
-    s.add_argument("--refs", type=Path, required=True)
-    s.add_argument("--results", type=Path)
-    s.set_defaults(func=_not_implemented("verify"))
+    s = sub.add_parser("verify", help="compare benchmark results with COMSOL/Maxwell reference files",
+                       description="Read reference files (refs/<id>.csv scalars and refs/<id>_<field>.csv maps, or "
+                                   "the COMSOL plain-text table/data exports <id>.txt / <id>_<field>.txt), match them "
+                                   "to the tool's benchmark rows and print the pass/fail table with the summary line "
+                                   "'N passed, M failed'. Maps: relative L2, peak error and peak-location distance on "
+                                   "the tool's grid. SELF-REF rows with an external reference become PASS/FAIL. Exit "
+                                   "code 1 on any FAIL or malformed reference file. Formats: docs/verification/README.md.")
+    s.add_argument("--refs", type=Path, required=True, help="folder with the reference files (e.g. the scripts' refs/)")
+    s.add_argument("--results", type=Path, help="pcbem.benchmarks/1 JSON (default: run benchmarks --quick for the "
+                                                "benchmarks the reference files name)")
+    s.add_argument("--json", type=Path, help="also write the comparison as JSON (pcbem.verify/1)")
+    s.add_argument("--workers", type=int, help="worker processes when benchmarks are run")
+    s.add_argument("--quiet", "-q", action="store_true", help="no progress lines")
+    s.set_defaults(func=cmd_verify)
 
-    s = sub.add_parser("export-reference", help="write MPh / COMSOL Java / PyAEDT reference scripts")
-    g = s.add_mutually_exclusive_group()
-    g.add_argument("--benchmark")
-    g.add_argument("--all", action="store_true")
-    g.add_argument("--run", type=Path)
-    s.add_argument("--region")
-    s.add_argument("--out", type=Path, required=False)
-    s.set_defaults(func=_not_implemented("export-reference"))
+    s = sub.add_parser("export-reference", help="write MPh / COMSOL Java / PyAEDT reference scripts",
+                       description="From the tool's model object of a benchmark (or a tier-2 board region) write "
+                                   "<id>_model.json (pcbem.reference_model/1) and three scripts that build and solve "
+                                   "the same model: <id>_mph.py (MPh 1.4, COMSOL), <id>_comsol.java (comsolbatch) and "
+                                   "<id>_pyaedt.py (PyAEDT 1.11, Maxwell 2D/3D). Each writes refs/<id>.csv (+ maps) "
+                                   "for `pcb-em-sim verify --refs`.")
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--benchmark", help="one benchmark id, e.g. V5b (comma-separated list allowed)")
+    g.add_argument("--all", action="store_true", help="all registered benchmarks (V1a ... V8b)")
+    g.add_argument("--run", type=Path, help="run folder (its manifest names the board) for a --region export")
+    g.add_argument("--board", type=Path, help="board file for a --region export without a run folder")
+    s.add_argument("--region", help="x0,y0,x1,y1 in mm (board frame): the tier-2 region box (grown by 3 x the "
+                                    "board thickness, as tier 2 does)")
+    s.add_argument("--port", help="REF:PAD+:PAD- of the loop's port component (default: from the run's hot-loop "
+                                  "table when it has one inside the region)")
+    s.add_argument("--short", action="append", default=[], metavar="REF:PADA:PADB",
+                   help="closed switch of the loop (repeatable)")
+    s.add_argument("--nets", help="comma-separated nets of the region model (default: the port/short pads' nets)")
+    s.add_argument("--name", help="model id for a region export (default: region_<x0>_<y0>_<x1>_<y1>)")
+    s.add_argument("--out", type=Path, required=True, help="output folder")
+    s.set_defaults(func=cmd_export_reference)
 
     s = sub.add_parser("ui", help="start the local web UI on 127.0.0.1")
     s.add_argument("--port", type=int, default=0)
