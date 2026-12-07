@@ -12,13 +12,13 @@
     "acr"
    ],
    "refine": [],
-   "wall_time_s": 348.73,
+   "wall_time_s": 420.13,
    "n_findings": 18,
-   "n_after": 7,
-   "n_results": 142,
+   "n_after": 9,
+   "n_results": 148,
    "n_refinements": 0,
    "cpu": "Apple M3",
-   "created": "2026-12-07T18:51:04+00:00"
+   "created": "2026-12-07T23:46:48+01:00"
   },
   {
    "label": "mppt-2420-hc_refine",
@@ -30,13 +30,13 @@
    "refine": [
     "121.340,76.880,128.650,88.650"
    ],
-   "wall_time_s": 32.26,
+   "wall_time_s": 63.84,
    "n_findings": 0,
    "n_after": 0,
    "n_results": 13,
    "n_refinements": 1,
    "cpu": "Apple M3",
-   "created": "2026-12-07T18:48:41+00:00"
+   "created": "2026-12-07T23:43:31+01:00"
   },
   {
    "label": "esp32-poe-m1_smoke",
@@ -50,20 +50,20 @@
     "acr"
    ],
    "refine": [],
-   "wall_time_s": 41.87,
+   "wall_time_s": 55.29,
    "n_findings": 10,
    "n_after": 6,
-   "n_results": 60,
+   "n_results": 62,
    "n_refinements": 0,
    "cpu": "Apple M3",
-   "created": "2026-12-07T18:57:18+00:00"
+   "created": "2026-12-07T23:44:35+01:00"
   }
  ],
  "timing": {
   "cpu": "Apple M3",
   "cores": 8,
   "ram_gb": 16.0,
-  "wall_time_s": 348.73,
+  "wall_time_s": 420.13,
   "within_budget": true
  }
 }

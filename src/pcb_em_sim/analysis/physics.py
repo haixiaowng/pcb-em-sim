@@ -30,7 +30,7 @@ PROFILES = {
               "tier2_profile": "smoke", "auto_refine": False, "resim_dc": 2},
     "full": {"dc_h": 0.4e-3, "map_step": 0.3e-3, "dc_paths": 12, "loops": "all", "loop_profile": "full",
              "clearance_fem": 10, "impedance_fem": 8, "acr_classes": 3, "harmonics": (1, 3, 5),
-             "xs_scales": (2.0, 1.0, 0.5), "tier2_profile": "smoke", "auto_refine": True, "resim_dc": 3},
+             "xs_scales": (2.0, 1.0, 0.5), "tier2_profile": "smoke", "auto_refine": True, "resim_dc": 5},
 }
 EXCLUDE_NEAR_TERMINAL_M = 0.5e-3
 
@@ -346,6 +346,7 @@ def _dc_parallel_path(ctx: Context, path, model, jl, drop0, rid, jid) -> dict | 
     holes = unary_union([Point(*hh.at).buffer(hh.diameter / 2 + clr) for hh in getattr(board, "holes", [])
                          if math.dist(hh.at, (x, y)) < 6e-3]) if getattr(board, "holes", None) else None
     best = None
+    why = []
     # the adjacent layers first, then the others (the stitching vias pass the layers between with antipads)
     for j in sorted((k for k in range(len(names)) if k != i), key=lambda k: (abs(k - i), k)):
         A = names[j]
@@ -362,10 +363,12 @@ def _dc_parallel_path(ctx: Context, path, model, jl, drop0, rid, jid) -> dict | 
         hot = Point(x, y)
         part = min(parts, key=lambda q: q.distance(hot))
         if part.distance(hot) > 0.5e-3 or part.area < 1e-6:
+            why.append(f"{A}: no free copper at the neck")
             continue
         # vias: 2 at each end of the strip's long axis, inside both the strip and the original copper
         inner = part.intersection(own).buffer(-(drill / 2 + 0.15e-3))
         if inner.is_empty:
+            why.append(f"{A}: no via room")
             continue
         pts = np.array(part.exterior.coords) if hasattr(part, "exterior") else np.array(part.convex_hull.exterior.coords)
         c = pts.mean(axis=0)
@@ -379,6 +382,7 @@ def _dc_parallel_path(ctx: Context, path, model, jl, drop0, rid, jid) -> dict | 
         existing = [(v.x, v.y) for v in model.vias]
         cand = [q for q in cand if all(math.dist(q[1:], e) > 0.7e-3 for e in existing)]
         if len(cand) < 4:
+            why.append(f"{A}: {len(cand)} via spots")
             continue
         cand.sort()
         vias = []
@@ -388,9 +392,11 @@ def _dc_parallel_path(ctx: Context, path, model, jl, drop0, rid, jid) -> dict | 
                                                                                                   else 4):
                     vias.append(q[1:])
         if len(vias) < 4:
+            why.append(f"{A}: {len(vias)} spaced vias")
             continue
         span = abs(cand[-1][0] - cand[0][0])
         if span < 1.5e-3:
+            why.append(f"{A}: span {span * 1e3:.1f} mm")
             continue
         own_A = geoA.get(path.net)
         added = part.difference(own_A).area if own_A is not None else part.area
@@ -398,6 +404,7 @@ def _dc_parallel_path(ctx: Context, path, model, jl, drop0, rid, jid) -> dict | 
         if best is None or sc > best[0]:
             best = (sc, A, part, vias, span, added)
     if best is None:
+        ctx.run.log(f"dc {path.net}: no parallel path ({'; '.join(why) or 'no other layer'})")
         return None
     _, A, part, vias, span, added = best
     extra_vias = [ViaLink(vx, vy, drill, [layer, A], DEFAULT_PLATING_M, name=f"pp_via{k}")
@@ -998,7 +1005,7 @@ def resim_loop_move(ctx: Context, lp: LoopSpec, cand: dict) -> bool:
                     f"{sl.footprint}) and the return path under them, not by the capacitor position")
     small = imp < 3
     move_gain = (f"Re-simulated (tier-1 PEEC, {where}): {before * 1e9:.2f} -> {L1b * 1e9:.2f} nH at 1 MHz "
-                 + (f"({imp:.0f} % lower)." if not small else f"({imp:+.1f} %): only {shift * 1e3:.1f} mm of the "
+                 + (f"({imp:.0f} % lower)." if not small else f"({imp:.1f} % lower): only {shift * 1e3:.1f} mm of the "
                     f"move is free of other pads, and {dominant}."))
     s["text"] = ((f"Move {where}. " if not small else "") + s["text"] + " " + move_gain)
     s["after"] = {"value": L1b, "unit": "H", "result_id": aid}
@@ -1149,7 +1156,7 @@ def resim_loop_extra_cap(ctx: Context, lp: LoopSpec, cand: dict) -> bool:
     sw = s0.footprint if s0.footprint == sl.footprint else f"{s0.footprint}/{sl.footprint}"
     txt = (f" Re-simulated (tier-1 PEEC): an extra 100 nF {land} across {sw} at {_xy((mx, my))} on {layer}, bridging "
            f"the {pa.net} and {pb.net} copper where they meet next to the switches, gives {L1c * 1e9:.2f} nH at "
-           f"1 MHz for the loop through it ({imp:+.0f} % vs {before * 1e9:.2f} nH; an upper bound, {ref} in "
+           f"1 MHz for the loop through it ({abs(imp):.0f} % {'lower' if imp >= 0 else 'higher'} than {before * 1e9:.2f} nH; an upper bound, {ref} in "
            "parallel lowers it further).")
     s["text"] += txt
     s["extra_cap"] = {"value": L1c, "unit": "H", "result_id": aid, "at_m": [mx, my], "layer": layer}
