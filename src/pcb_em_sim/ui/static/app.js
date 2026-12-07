@@ -841,7 +841,7 @@ function renderProvenance(f) {
     <h3><span class="sev ${esc(f.severity)}">${esc(f.severity)}</span> #${f.rank} · ${esc(f.physics)}</h3>
     <div class="small" style="margin-bottom:6px">${esc(f.title)}</div>
     <div><span class="big">${esc(fmt(f.value, f.unit, 4))}</span> <span class="vs">${f.threshold ? `threshold ${esc(f.threshold.name)} = ${esc(fmt(f.threshold.value, f.threshold.unit))}${f.ratio_to_threshold ? ` · ×${sig(f.ratio_to_threshold, 3)}` : ""}` : ""}</span></div>
-    ${kv([["Location", `${mm(loc.x_m)}, ${mm(loc.y_m)} mm · ${esc(loc.layer || "")}`], ["Nets", esc((f.nets || []).join(", ") || "—")], ["Result", `<span class="mono">${esc(f.result_id)}</span>`], ["SI value", `<span class="mono">${esc(String(f.value))} ${esc(f.unit)}</span>`]])}
+    ${kv([["Location", `${mm(loc.x_m)}, ${mm(loc.y_m)} mm · ${esc(loc.layer || "")}`], ["Nets", esc((f.nets || []).join(", ") || "—")], ["Result", `<span class="mono">${esc(f.result_id)}</span>`], ["SI value", `<span class="mono" title="${esc(String(f.value))}">${esc(siText(f.value))} ${esc(f.unit)}</span>`]])}
     ${suggestionHtml(s)}${rejs.map((x) => suggestionHtml(x, true)).join("")}
     ${sens ? `<div class="sect">Sensitivity to assumed inputs</div><table class="grid"><tr><th>input</th><th>range</th><th>value</th><th>severity</th></tr>${sens}</table>` : ""}
     <div class="sect">Provenance (${esc(f.result_id)})</div>
@@ -867,7 +867,7 @@ function renderResultProvenance(rid) {
   if (xs) showField(xs.id);                       // the 2D cross-section behind this number
   $("#provenance").innerHTML = `<h3>${esc(r.quantity)} · tier ${esc(String(r.tier))}</h3>
     <div><span class="big">${esc(fmt(r.value, r.unit, 4))}</span></div>
-    ${kv([["Result", `<span class="mono">${esc(r.id)}</span>`], ["SI value", `<span class="mono">${esc(String(r.value))} ${esc(r.unit || "")}</span>`], ["Location", loc.x_m !== undefined && loc.x_m !== null ? `${mm(loc.x_m)}, ${mm(loc.y_m)} mm · ${esc(loc.layer || "")}` : "—"], ["Nets", esc((r.nets || []).join(", ") || "—")], r.scenario ? ["Scenario", esc(r.scenario)] : null])}
+    ${kv([["Result", `<span class="mono">${esc(r.id)}</span>`], ["SI value", `<span class="mono" title="${esc(String(r.value))}">${esc(siText(r.value))} ${esc(r.unit || "")}</span>`], ["Location", loc.x_m !== undefined && loc.x_m !== null ? `${mm(loc.x_m)}, ${mm(loc.y_m)} mm · ${esc(loc.layer || "")}` : "—"], ["Nets", esc((r.nets || []).join(", ") || "—")], r.scenario ? ["Scenario", esc(r.scenario)] : null])}
     <div class="sect">Provenance</div>${provTable(r.provenance)}`;
 }
 
@@ -928,6 +928,13 @@ document.addEventListener("click", (e) => {
 });
 
 // ------------------------------------------------------------------------------------------------ results tab
+// the stored SI number, 6 significant digits (the full value is in the tooltip)
+function siText(v) {
+  if (typeof v !== "number" || !isFinite(v)) return String(v);
+  const a = Math.abs(v);
+  return a !== 0 && (a >= 1e6 || a < 1e-3) ? v.toExponential(5) : String(Number(v.toPrecision(6)));
+}
+
 function updateRefineBoxes() {
   const all = [...(S.results?.refinements || []), ...(S.childRefs || [])].filter((r) => r.region?.bbox_m && r.tier2);
   board?.setRefineBoxes(all.map((r) => {
