@@ -135,6 +135,12 @@ export class BoardView {
   setMarkers(ms) { this.markers = ms || []; this.render(); }
   setSelected(sel) { this.selected = sel; this.render(); }
   setRegion(r) { this.region = r; this.render(); }
+  setSuggestion(shapes) { this.suggestion = shapes || []; this.render(); }
+  footprint(ref) {
+    if (!this.scene) return null;
+    const f = this.scene.footprints.find((q) => q.ref === ref);
+    return f ? { x: f.x + this.scene.origin_mm[0], y: f.y + this.scene.origin_mm[1] } : null;
+  }
 
   setFieldMap(map, opts) {
     const gl = this.gl;
@@ -376,6 +382,34 @@ export class BoardView {
         c.lineWidth = sel ? 2.5 : 1.8; c.strokeStyle = SEV_COLORS[m.sev] || "#ccc"; c.stroke();
         c.fillStyle = "#fff"; c.fillText(String(m.rank), sx, sy + 0.5);
       }
+    }
+    // suggested layout change (geometry from the finding's suggestion.modification)
+    if (this.suggestion && this.suggestion.length) {
+      c.save();
+      c.strokeStyle = "#39d0d8"; c.fillStyle = "rgba(57,208,216,.15)"; c.lineWidth = 1.6; c.setLineDash([4, 3]);
+      c.font = "11px -apple-system, system-ui, sans-serif"; c.textAlign = "left"; c.textBaseline = "bottom";
+      for (const sh of this.suggestion) {
+        if (sh.kind === "circle") {
+          const [sx, sy] = this.toScreen(sh.x, sh.y);
+          c.beginPath(); c.arc(sx, sy, Math.max(3, sh.r * z), 0, 2 * Math.PI); c.fill(); c.stroke();
+        } else if (sh.kind === "rect") {
+          const [a, b] = this.toScreen(sh.x0, sh.y0), [d, e] = this.toScreen(sh.x1, sh.y1);
+          c.fillRect(a, b, d - a, e - b); c.strokeRect(a, b, d - a, e - b);
+        } else if (sh.kind === "point") {
+          const [sx, sy] = this.toScreen(sh.x, sh.y);
+          c.setLineDash([]); c.beginPath(); c.moveTo(sx - 7, sy); c.lineTo(sx + 7, sy); c.moveTo(sx, sy - 7); c.lineTo(sx, sy + 7); c.stroke(); c.setLineDash([4, 3]);
+        } else if (sh.kind === "arrow") {
+          const [a, b] = this.toScreen(sh.x0, sh.y0), [d, e] = this.toScreen(sh.x1, sh.y1);
+          c.setLineDash([]); c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke();
+          const ang = Math.atan2(e - b, d - a);
+          c.beginPath(); c.moveTo(d, e); c.lineTo(d - 9 * Math.cos(ang - 0.4), e - 9 * Math.sin(ang - 0.4)); c.lineTo(d - 9 * Math.cos(ang + 0.4), e - 9 * Math.sin(ang + 0.4)); c.closePath(); c.fillStyle = "#39d0d8"; c.fill(); c.fillStyle = "rgba(57,208,216,.15)"; c.setLineDash([4, 3]);
+        }
+        if (sh.label) {
+          const [sx, sy] = this.toScreen(sh.lx ?? sh.x ?? sh.x1, sh.ly ?? sh.y ?? sh.y0);
+          c.fillStyle = "#39d0d8"; c.fillText(sh.label, sx + 8, sy - 6); c.fillStyle = "rgba(57,208,216,.15)";
+        }
+      }
+      c.restore();
     }
     if (this.region) {
       const [x0, y0, x1, y1] = this.region;

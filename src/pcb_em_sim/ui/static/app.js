@@ -660,13 +660,15 @@ async function openRun(id) {
   $("#region-actions").hidden = true;
   try { await loadScene(`/api/runs/${encodeURIComponent(id)}/scene`, "run:" + id); } catch (e) { toast(`board geometry: ${e.message}`, true); }
   buildFieldSelect();
-  $("#colorbar").hidden = true; $("#xs-panel").hidden = true; board?.setFieldMap(null); board?.setRegion(null);
+  $("#colorbar").hidden = true; $("#xs-panel").hidden = true; board?.setFieldMap(null); board?.setRegion(null); board?.setSuggestion([]);
   setHighlight([]);
   renderFindingsFilters();
   renderFindings();
   renderProvenanceEmpty();
+  S.runDatasheets = null;
   renderResultsTab();
   loadChildren();
+  api(`/api/runs/${encodeURIComponent(id)}/datasheets`).then((d) => { if (S.runId === id && d.datasheets) { S.runDatasheets = d.datasheets; renderResultsTab(); } }).catch(() => {});
 }
 
 async function loadChildren() {
@@ -733,6 +735,30 @@ function relatedMap(f) {
   return null;
 }
 
+// geometry of the suggested change (suggestion.modification of results.json), drawn on the board
+function suggestionShapes(f) {
+  const out = [];
+  const s = f.suggestion || {};
+  const lbl = (s.action || "").replace(/_/g, " ");
+  const walk = (m, label) => {
+    if (!m || typeof m !== "object") return;
+    if (Array.isArray(m)) { m.forEach((x) => walk(x, label)); return; }
+    if (Array.isArray(m.centre) && m.radius_m) out.push({ kind: "circle", x: m.centre[0] * 1e3, y: m.centre[1] * 1e3, r: m.radius_m * 1e3, label });
+    if (Array.isArray(m.at_m)) out.push({ kind: "point", x: m.at_m[0] * 1e3, y: m.at_m[1] * 1e3, label: m.add || label });
+    if (Array.isArray(m.polygon_bounds_m)) { const b = m.polygon_bounds_m.map((v) => v * 1e3); out.push({ kind: "rect", x0: b[0], y0: b[1], x1: b[2], y1: b[3], label, lx: b[0], ly: b[1] }); }
+    if (typeof m.x === "number" && typeof m.y === "number" && m.x < 10 && (m.drill_m || m.drill)) out.push({ kind: "circle", x: m.x * 1e3, y: m.y * 1e3, r: (m.drill_m || m.drill) * 1e3 / 2 + 0.15 });
+    if (m.component && (m.dx_m || m.dy_m) && board) {
+      const p = board.footprint(m.component);
+      if (p) out.push({ kind: "arrow", x0: p.x, y0: p.y, x1: p.x + (m.dx_m || 0) * 1e3, y1: p.y + (m.dy_m || 0) * 1e3, label: `move ${m.component}`, lx: p.x + (m.dx_m || 0) * 1e3, ly: p.y + (m.dy_m || 0) * 1e3 });
+    }
+    for (const [k, v] of Object.entries(m)) if (v && typeof v === "object" && !["centre", "at_m", "polygon_bounds_m"].includes(k)) walk(v, label);
+  };
+  walk(s.modification, lbl);
+  if (s.extra_cap) walk(s.extra_cap, "extra 100 nF");
+  if (out.length && !out.some((o) => o.label)) out[0].label = lbl;
+  return out;
+}
+
 function resultById(id) { return (S.results?.results || []).find((r) => r.id === id); }
 
 function selectFinding(f, fly = true) {
@@ -754,6 +780,7 @@ function selectFinding(f, fly = true) {
     board.flyTo(x, y, Math.max(2, Math.min(zoom, 30)));
   }
   setHighlight(f.nets || []);
+  board?.setSuggestion(suggestionShapes(f));
   const rm = relatedMap(f);
   if (rm && (!S.currentMap || S.currentMap.meta.id !== rm.id)) showField(rm.id);
   renderProvenance(f);
@@ -874,6 +901,7 @@ function refinementHtml(rid, res) {
       <div class="tier-cmp"><div><div class="k">tier 1 (${esc(t1.result_id || "")})</div><div class="v">${esc(fmt(t1.value, t1.unit, 4))}</div></div>
       <div><div class="k">tier 2 (${esc(t2.result_id || "")})</div><div class="v">${esc(fmt(t2.value, t2.unit, 4))}</div></div>
       <div><div class="k">difference</div><div class="v">${r.difference_pct !== null && r.difference_pct !== undefined ? (r.difference_pct >= 0 ? "+" : "") + sig(r.difference_pct, 3) + " %" : "—"}</div></div></div>
+      ${(r.also || []).length ? `<table class="grid"><tr><th>also</th><th class="num">tier 1</th><th class="num">tier 2</th><th class="num">diff.</th><th>check</th></tr>${r.also.map((x) => `<tr><td class="mono small">${esc(x.quantity)}</td><td class="num">${x.tier1 ? esc(fmt(x.tier1.value, x.tier1.unit, 4)) : "—"}</td><td class="num">${x.tier2 ? esc(fmt(x.tier2.value, x.tier2.unit, 4)) : "—"}</td><td class="num">${x.difference_pct !== undefined && x.difference_pct !== null ? sig(x.difference_pct, 2) + " %" : ""}</td><td class="small">${x.R_dc_check ? `sheet-DC FEM ${esc(fmt(x.R_dc_check.value, "ohm", 4))} (${sig(x.R_dc_check.diff_pct, 2)} %): <b>${esc(x.R_dc_check.status)}</b>` : ""}</td></tr>`).join("")}</table>` : ""}
       ${t2.provenance ? provTable(t2.provenance) : ""}`;
   }).join("");
   const nrs = nr.map((x) => `<div class="sugg rej"><b>not run (${esc(x.status || "")}):</b> ${esc(x.reason || x.message || JSON.stringify(x))}</div>`).join("");
@@ -929,10 +957,19 @@ function renderResultsTab() {
   if ((T.differential_pairs || []).length) cards.push(tableCard("Differential pairs", [{ t: "pair" }, { t: "interface" }, { t: "layer" }, { t: "w/s (mm)" }, { t: "Zdiff tier 0", num: 1 }, { t: "Zdiff tier 1", num: 1 }, { t: "target", num: 1 }, { t: "coupled / critical (mm)", num: 1 }],
     T.differential_pairs.map((r) => ({ rid: r.result_id, cells: [r.pair, r.interface, r.layer, `${sig(r.width_mm, 3)} / ${sig(r.spacing_mm, 3)}`, V(r.Zdiff_tier0_ohm, "ohm"), V(r.Zdiff_tier1_ohm, "ohm"), V(r.target_ohm, "ohm"), `${sig(r.coupled_length_mm, 3)} / ${sig(r.critical_length_mm, 3)}`] })), go));
   // refinements: this run's and those of its refine child runs
-  const refs = [...(R.refinements || []).map((r) => ({ ...r, run: S.runId })), ...(S.childRefs || [])];
+  const expand = (r) => [r, ...((r.also || []).filter((x) => x.tier1 && x.tier2).map((x) => ({ loop: r.loop, region: r.region, quantity: x.quantity, tier1: x.tier1, tier2: x.tier2, difference_pct: x.difference_pct, run: r.run })))];
+  const refs = [...(R.refinements || []).map((r) => ({ ...r, run: S.runId })), ...(S.childRefs || [])].flatMap(expand);
   cards.push(tableCard("Tier-1 vs tier-2 refinements", [{ t: "region / loop" }, { t: "quantity" }, { t: "tier 1", num: 1 }, { t: "tier 2", num: 1 }, { t: "difference", num: 1 }, { t: "run" }],
     refs.map((r) => ({ rid: r.run === S.runId ? r.tier2?.result_id : null, cells: [r.loop || (r.region?.bbox_m || []).map((v) => mm(v, 1)).join(", "), r.quantity, r.note ? { h: `<span class="small muted">not run: ${esc(r.note)}</span>` } : V(r.tier1?.value, r.tier1?.unit, 4), r.note ? "" : V(r.tier2?.value, r.tier2?.unit, 4), r.difference_pct !== undefined && r.difference_pct !== null ? `${r.difference_pct >= 0 ? "+" : ""}${sig(r.difference_pct, 3)} %` : "—", { h: `<a href="#" data-open="${esc(r.run)}">${esc(r.run === S.runId ? "this run" : r.run.split("__").pop())}</a>` }] })),
     go, (S.children || []).length ? `refine runs of this run: ${S.children.map((c) => `<a href="#" data-open="${esc(c.run_id)}">${esc(c.run_id.split("__").pop())} (${esc(c.status)})</a>`).join(", ")}` : "press refine on a finding or draw a region"));
+  if (S.runDatasheets?.values?.length) {
+    const base = `/api/runs/${encodeURIComponent(S.runId)}/pdf/`;
+    cards.push(tableCard("Datasheet values used", [{ t: "part" }, { t: "parameter" }, { t: "value", num: 1 }, { t: "conf.", num: 1 }, { t: "status" }, { t: "source" }],
+      S.runDatasheets.values.map((v) => ({ cells: [v.part, { h: `<span class="mono small">${esc(v.parameter)}</span>` }, fmt(v.value, v.unit, 4), sig(v.confidence, 2),
+        v.status === "needs_review" ? { h: `<span class="flag-default">${esc(v.status)}</span>` } : v.status,
+        { h: v.page ? `<a href="${base}${encodeURIComponent(v.file)}#page=${v.page}" target="_blank" title="${esc(v.text || "")}">${esc(v.file)} p.${v.page}</a>` : esc(v.method || "") }] })), null, "links open the PDF at the page"));
+  }
+  for (const z of T.pdn_impedance || []) cards.push({ html: pdnCard(z), bind: () => {} });
   const as = R.assumptions || [];
   cards.push(tableCard("Assumptions, defaults and uncertain inputs", [{ t: "category" }, { t: "field" }, { t: "value", num: 1 }, { t: "reason" }],
     as.map((a) => ({ cells: [{ h: `<span class="flag-default">${esc(a.category || "")}</span>` }, { h: `<span class="mono small">${esc(a.field)}</span>` }, typeof a.value === "number" ? fmt(a.value, a.unit || "") : `${a.value ?? ""} ${a.unit || ""}`, { h: `<span class="small">${esc(a.reason || "")}</span>` }] })), null, "never silently used"));
@@ -947,6 +984,23 @@ function renderResultsTab() {
   }
   host.innerHTML = cards.map((c) => c.html).join("");
   cards.forEach((c) => c.bind());
+}
+
+// |Z(f)| of the PDN (tables.pdn_impedance, J10) as a log-log SVG plot: the values are drawn, not computed
+function pdnCard(z) {
+  const f = z.frequency_hz || [], y = z.z_ohm || [];
+  const W = 600, H = 260, L = 58, B = 34, T = 12, Rm = 14;
+  if (f.length < 2) return "";
+  const lx = (v) => Math.log10(v), fx0 = lx(Math.min(...f)), fx1 = lx(Math.max(...f));
+  const pos = y.filter((v) => v > 0), fy0 = Math.floor(lx(Math.min(...pos))), fy1 = Math.ceil(lx(Math.max(...pos)));
+  const X = (v) => L + (lx(v) - fx0) / (fx1 - fx0 || 1) * (W - L - Rm), Y = (v) => T + (fy1 - lx(Math.max(v, 1e-30))) / (fy1 - fy0 || 1) * (H - T - B);
+  let grid = "";
+  for (let d = Math.ceil(fx0); d <= Math.floor(fx1); d++) grid += `<line x1="${X(10 ** d)}" y1="${T}" x2="${X(10 ** d)}" y2="${H - B}" class="gl"/><text x="${X(10 ** d)}" y="${H - B + 14}" text-anchor="middle">${esc(fmt(10 ** d, "Hz", 1))}</text>`;
+  for (let d = fy0; d <= fy1; d++) grid += `<line x1="${L}" y1="${Y(10 ** d)}" x2="${W - Rm}" y2="${Y(10 ** d)}" class="gl"/><text x="${L - 6}" y="${Y(10 ** d) + 4}" text-anchor="end">${esc(fmt(10 ** d, "ohm", 1))}</text>`;
+  const path = f.map((v, i) => `${i ? "L" : "M"}${X(v).toFixed(1)},${Y(y[i]).toFixed(1)}`).join("");
+  const tgt = z.target_ohm ? `<line x1="${L}" y1="${Y(z.target_ohm)}" x2="${W - Rm}" y2="${Y(z.target_ohm)}" class="tgt"/>` : "";
+  return `<div class="card"><h2>PDN impedance |Z(f)| · ${esc(z.net || "")} <span class="muted small">${f.length} points${(z.decaps || []).length ? ` · ${z.decaps.length} decoupling capacitors` : ""}${z.provenance?.method ? " · " + esc(z.provenance.method) : ""}</span></h2>
+    <svg class="plot" viewBox="0 0 ${W} ${H}" width="100%">${grid}${tgt}<path d="${path}" class="ln"/><text x="${(L + W) / 2}" y="${H - 4}" text-anchor="middle">frequency</text></svg></div>`;
 }
 
 // ------------------------------------------------------------------------------------------------ runs tab
@@ -1043,7 +1097,7 @@ document.addEventListener("keydown", (e) => {
   if (["input", "select", "textarea"].includes(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "?") { $("#help").hidden = !$("#help").hidden; return; }
   if (e.key === "Escape") {
-    $("#help").hidden = true; setRegionMode(false); setHighlight([]); board?.setSelected(null); S.selectedFinding = null;
+    $("#help").hidden = true; setRegionMode(false); setHighlight([]); board?.setSelected(null); board?.setSuggestion([]); S.selectedFinding = null;
     $$("#findings-list .finding").forEach((el) => el.classList.remove("sel")); return;
   }
   if (S.tab !== "board") return;

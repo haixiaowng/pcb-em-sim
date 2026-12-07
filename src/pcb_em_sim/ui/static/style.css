@@ -245,3 +245,8 @@ td.stc { white-space: nowrap; }
 table.grid td.ovr input { width: 110px; text-align: left; }
 .desc { min-width: 220px; white-space: normal; }
 .results-wrap { align-items: start; }
+svg.plot { background: #0d0f12; border-radius: 4px; font: 10px var(--mono); }
+svg.plot text { fill: var(--muted); }
+svg.plot .gl { stroke: #262c34; stroke-width: 1; }
+svg.plot .ln { fill: none; stroke: #4da3ff; stroke-width: 1.8; }
+svg.plot .tgt { stroke: #ff5d5d; stroke-dasharray: 5 4; stroke-width: 1.2; }
