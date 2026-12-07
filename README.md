@@ -85,3 +85,8 @@ pcb-em-sim benchmarks --only V1,V2,V3,V4,V6,V7 --json docs/verification/j4_bench
 python scripts/verification_overview.py
 ```
 The board import cross-check (J2) is at `docs/index.html` and links to this page.
+
+The magnetic page `docs/verification/magnetic.html` (J5) shows the V5/V8 table with the PyPEEC/FastHenry cross-check
+columns, the V8b H map against the exact field and the buck hot loop of the primary board (current per layer at DC
+and 1 MHz, |H| map 1 mm above the copper, L(f) and R(f)). Rebuild it with
+`python scripts/magnetic_overview.py --rerun` (about 1 min).
