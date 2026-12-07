@@ -85,3 +85,10 @@ def test_clearance_screen_is_screen_only():
     pl = T0.clearance_screen(100, 2e-3, copper_t=35e-6, plane_distance=0.1e-3)
     assert pl.provenance["E_bound_v_per_m"] > 1.34e6 * 1.2
     assert math.isclose(100 * (v.value / T0.two_cylinder_peak_e(0.5e-3, 2.5e-3, 1000) - 1), -37.7, abs_tol=50)
+
+
+def test_skin_shell_cross_check_not_applicable_when_misleading():
+    thin = T0.trace_rac_cross_check(1e-3, 35e-6, 10e6, return_plane=True)      # V6c: delta 20.9 um > t/2
+    assert thin["value"] is None and thin["applicable"] is False and "t/delta" in thin["note"]
+    thick = T0.trace_rac_cross_check(1e-3, 105e-6, 100e6)                     # t/delta = 16, isolated
+    assert thick["applicable"] is True and thick["value"] > 1.5

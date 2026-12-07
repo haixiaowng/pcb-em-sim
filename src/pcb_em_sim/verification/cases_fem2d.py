@@ -328,8 +328,7 @@ def _run_v6(cid: str, profile: str) -> list[dict]:
     if cid == "V6a":
         cross.append(_cc("skin-depth shell r/(2 delta) + 1/4 (tier 0)", p["d"] / 2 / (2 * dl) + 0.25, vals[-1]))
     elif cid == "V6c":
-        cross.append(_cc("skin-depth shell, no proximity (tier 0)", T0.trace_rac(p["w"], p["t"], f, p["rho"]).value,
-                         vals[-1]))
+        cross.append(T0.trace_rac_cross_check(p["w"], p["t"], f, p["rho"], return_plane=True))
     extra = {"skin_depth_m": dl, "loop": {"R_ac_ohm_per_m": fin["R_loop"], "R_dc_ohm_per_m": fin["Rdc_loop"],
                                           "Rac_Rdc": fin["Rac_Rdc_loop"], "L_ohm_per_m": fin["L_loop_per_m"]},
              "per_conductor": {k: {kk: (vv if not isinstance(vv, complex) else [vv.real, vv.imag])

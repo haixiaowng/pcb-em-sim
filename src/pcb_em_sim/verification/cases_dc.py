@@ -150,12 +150,15 @@ def _run_v4b(profile: str, maps_dir: Path | None = None) -> list[dict]:
     d1, d2 = np.linalg.norm(j1 - j0), np.linalg.norm(j2 - j1)
     r = scales[-2] / scales[-1]
     q = d2 / d1 if d1 > 0 else 0.0
-    if 0 < q < 1:
+    monotone = bool(0 < q < 1)
+    if monotone:
         pord = np.log(1 / q) / np.log(r)
         jref = j2 + (j2 - j1) / (r**pord - 1)
+        l2 = float(np.linalg.norm(j2 - jref) / np.linalg.norm(jref))
     else:
+        # no extrapolation: the finest map against itself would give 0; use the largest recent mesh change
         pord, jref = None, j2
-    l2 = float(np.linalg.norm(j2 - jref) / np.linalg.norm(jref))
+        l2 = float(max(d1, d2) / np.linalg.norm(j2))
     l2_levels = [float(np.linalg.norm(j - jref) / np.linalg.norm(jref)) for j in (j0, j1, j2)]
     map_file = None
     if maps_dir is not None:
@@ -171,13 +174,16 @@ def _run_v4b(profile: str, maps_dir: Path | None = None) -> list[dict]:
     conv = {"method": "relative L2 of the J map vs its pointwise Richardson extrapolation (order from the map "
                       "norms)", "levels": [{"scale": s, "dofs": n, "map_L2_vs_converged": e}
                                            for s, n, e in zip(scales, dofs, l2_levels)],
-            "observed_order": pord, "extrapolated": 0.0, "error_estimate_pct": 100 * l2,
+            "observed_order": pord, "extrapolated": 0.0, "error_estimate_pct": 100 * l2, "monotone": monotone,
+            "map_change_last_two_pct": [float(100 * d1 / np.linalg.norm(j2)), float(100 * d2 / np.linalg.norm(j2))],
             "grid": f"{p['grid_n']} x {p['grid_n']}, {int(ok.sum())} points used (excluded within "
                     f"{p['exclude'] * 1e3:g} mm of via holes and the plane edge)"}
     prov = _prov("2.5D DC sheet FEM (P2): |J| map on the 41 x 41 grid, J recovered by L2 projection", res, conv,
                  "V4b", rt, J_max_A_per_m2=float(np.nanmax(np.hypot(J[-1][:, 0], J[-1][:, 1]))))
-    rows.append(self_ref_row("V4b", "J_map_L2", l2, "1", prov, converged=0.0, error_pct=100 * l2,
-                             map_file=map_file))
+    row = self_ref_row("V4b", "J_map_L2", l2, "1", prov, converged=0.0, error_pct=100 * l2, map_file=map_file)
+    if not monotone:
+        row["convergence_note"] = "non-monotone"
+    rows.append(row)
     return rows
 
 

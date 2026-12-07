@@ -23,7 +23,7 @@ from ..provenance import Value, provenance
 
 __all__ = [
     "hammerstad_jensen", "kirschning_jansen_coupled", "cohn_stripline", "ipc2141_microstrip", "ipc2141_stripline",
-    "wheeler_microstrip", "trace_rdc", "skin_depth", "trace_rac", "wire_rac_ratio", "clearance_screen",
+    "wheeler_microstrip", "trace_rdc", "skin_depth", "trace_rac", "trace_rac_cross_check", "wire_rac_ratio", "clearance_screen",
     "rect_loop_inductance", "circular_loop_inductance", "biot_savart_polyline", "loop_axis_h", "annulus_resistance",
     "two_cylinder_peak_e", "validity",
 ]
@@ -217,6 +217,24 @@ def trace_rdc(w: float, t: float, length: float, rho: float = RHO_CU) -> Value:
 def skin_depth(f: float, rho: float = RHO_CU, mur: float = 1.0) -> float:
     """Skin depth delta = sqrt(rho / (pi f mu)) in m."""
     return math.sqrt(rho / (math.pi * f * MU0 * mur))
+
+
+def trace_rac_cross_check(w: float, t: float, f: float, rho: float = RHO_CU, *, return_plane: bool = False) -> dict:
+    """Cross-check entry for an AC-resistance result: the skin-depth shell value when it applies, otherwise
+    ``value: None`` with ``applicable: False`` and the reason. Not applicable when t < 2 delta (the shell is
+    clipped and the formula returns ~1 although a nearby return already crowds the current) or when a return
+    plane is present (proximity crowding onto the facing side, which the shell model ignores; V6c: FEM 1.48 vs
+    shell 1.00)."""
+    v = trace_rac(w, t, f, rho)
+    reasons = []
+    if not v.provenance["validity"]["in_range"]:
+        reasons.append(f"t/delta = {t / v.provenance['skin_depth_m']:.2f} < 2")
+    if return_plane:
+        reasons.append("return plane present: proximity crowding not in the skin-shell model")
+    if reasons:
+        return {"method": "skin-depth shell, no proximity (tier 0)", "value": None, "applicable": False,
+                "note": "not applicable: " + "; ".join(reasons), "shell_value": v.value}
+    return {"method": "skin-depth shell, no proximity (tier 0)", "value": v.value, "applicable": True}
 
 
 def trace_rac(w: float, t: float, f: float, rho: float = RHO_CU) -> Value:

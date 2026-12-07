@@ -1,7 +1,7 @@
 {
  "schema": "pcbem.benchmarks/1",
  "profile": "quick",
- "created": "2026-12-07T02:04:38.920883+00:00",
+ "created": "2026-12-07T02:20:34.201141+00:00",
  "tool_version": "0.2.0",
  "machine": {
   "cpu": "Apple M3",
@@ -10,7 +10,7 @@
   "os": "Darwin 25.6.0 (arm64)",
   "python": "3.12.16"
  },
- "wall_time_s": 39.19340958399698,
+ "wall_time_s": 40.951477583003,
  "workers": 4,
  "cases": [
   {
@@ -18,7 +18,7 @@
    "group": "V1",
    "title": "Microstrip Z0 / eps_eff, t = 0 (Hammerstad-Jensen)",
    "kind": "exact",
-   "runtime_s": 12.691557834012201,
+   "runtime_s": 13.582198082993273,
    "error": null
   },
   {
@@ -26,7 +26,7 @@
    "group": "V1",
    "title": "Microstrip Z0 / eps_eff, t = 35 um (converged FEM)",
    "kind": "self-ref",
-   "runtime_s": 15.593400916986866,
+   "runtime_s": 16.41324216700741,
    "error": null
   },
   {
@@ -34,7 +34,7 @@
    "group": "V2",
    "title": "Stripline Z0 (Cohn exact)",
    "kind": "exact",
-   "runtime_s": 21.806401332985843,
+   "runtime_s": 22.55122991700773,
    "error": null
   },
   {
@@ -42,7 +42,7 @@
    "group": "V3",
    "title": "Coupled microstrip C/L matrices, Z0 even/odd, NEXT/FEXT",
    "kind": "self-ref",
-   "runtime_s": 29.669312082987744,
+   "runtime_s": 31.227956791000906,
    "error": null
   },
   {
@@ -50,7 +50,7 @@
    "group": "V4",
    "title": "Via in a 35 um disc, DC resistance (exact)",
    "kind": "exact",
-   "runtime_s": 6.035341499984497,
+   "runtime_s": 6.414763084001606,
    "error": null
   },
   {
@@ -58,7 +58,7 @@
    "group": "V4",
    "title": "50 x 50 mm plane, 2 A via-to-4-vias: probes and |J| map",
    "kind": "self-ref",
-   "runtime_s": 4.536513708007988,
+   "runtime_s": 4.661186500015901,
    "error": null
   },
   {
@@ -66,7 +66,7 @@
    "group": "V6",
    "title": "Rac/Rdc isolated round wire 1 MHz (Bessel exact)",
    "kind": "exact",
-   "runtime_s": 2.044815458008088,
+   "runtime_s": 2.093362125015119,
    "error": null
   },
   {
@@ -74,7 +74,7 @@
    "group": "V6",
    "title": "Rac/Rdc go-return wire pair 1 MHz",
    "kind": "self-ref",
-   "runtime_s": 6.0910038749862,
+   "runtime_s": 6.33717491698917,
    "error": null
   },
   {
@@ -82,7 +82,7 @@
    "group": "V6",
    "title": "Rac/Rdc 1 oz trace over plane 10 MHz",
    "kind": "self-ref",
-   "runtime_s": 20.929432875011116,
+   "runtime_s": 21.990211917000124,
    "error": null
   },
   {
@@ -90,7 +90,7 @@
    "group": "V7",
    "title": "Peak E two cylinders (exact images)",
    "kind": "exact",
-   "runtime_s": 9.282293083000695,
+   "runtime_s": 9.762756208016071,
    "error": null
   },
   {
@@ -98,7 +98,7 @@
    "group": "V7",
    "title": "Peak E coplanar traces with rounded edges",
    "kind": "self-ref",
-   "runtime_s": 10.040330292016733,
+   "runtime_s": 10.650953957985621,
    "error": null
   }
  ],
@@ -111,6 +111,7 @@
    "unit": "ohm",
    "error_pct": -0.01318822437701803,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "PASS",
    "self_ref_ok": null,
    "reference_source": "Hammerstad & Jensen 1980, t=0 (Z0 < 0.03 %)",
@@ -178,7 +179,7 @@
       ]
      ]
     },
-    "runtime_s": 12.67956166699878,
+    "runtime_s": 13.572713625006145,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -201,6 +202,7 @@
    "unit": "1",
    "error_pct": 0.008345349874051269,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "PASS",
    "self_ref_ok": null,
    "reference_source": "Hammerstad & Jensen 1980, t=0 (< 0.2 %)",
@@ -268,7 +270,7 @@
       ]
      ]
     },
-    "runtime_s": 12.67956166699878,
+    "runtime_s": 13.572713625006145,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -286,6 +288,7 @@
    "unit": "ohm",
    "error_pct": -0.0002055620608354529,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -367,7 +370,7 @@
       ]
      ]
     },
-    "runtime_s": 15.588289167004405,
+    "runtime_s": 16.406823666999117,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -390,6 +393,7 @@
    "unit": "1",
    "error_pct": 0.0006148153515451502,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -471,7 +475,7 @@
       ]
      ]
     },
-    "runtime_s": 15.588289167004405,
+    "runtime_s": 16.406823666999117,
     "cross_checks": [
      {
       "method": "Hammerstad-Jensen (tier 0)",
@@ -489,6 +493,7 @@
    "unit": "ohm",
    "error_pct": -0.07038333457127727,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "PASS",
    "self_ref_ok": null,
    "reference_source": "Cohn 1954 exact conformal map, t=0",
@@ -556,7 +561,7 @@
       ]
      ]
     },
-    "runtime_s": 21.79965220799204,
+    "runtime_s": 22.544195750000654,
     "cross_checks": [
      {
       "method": "Cohn 1954 (tier 0, exact)",
@@ -579,6 +584,7 @@
    "unit": "ohm",
    "error_pct": -0.00038291578388848744,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -660,7 +666,7 @@
       ]
      ]
     },
-    "runtime_s": 29.438842125004157,
+    "runtime_s": 30.995692500000587,
     "cross_checks": [
      {
       "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
@@ -678,6 +684,7 @@
    "unit": "ohm",
    "error_pct": -0.0018664136445465578,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -759,7 +766,7 @@
       ]
      ]
     },
-    "runtime_s": 29.438842125004157,
+    "runtime_s": 30.995692500000587,
     "cross_checks": [
      {
       "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
@@ -777,6 +784,7 @@
    "unit": "F/m",
    "error_pct": 0.001269772774070439,
    "tolerance_pct": 3.0,
+   "tolerance_source": "tool",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -858,7 +866,7 @@
       ]
      ]
     },
-    "runtime_s": 29.438842125004157,
+    "runtime_s": 30.995692500000587,
     "cross_checks": []
    }
   },
@@ -870,6 +878,7 @@
    "unit": "F/m",
    "error_pct": -0.003484593283007468,
    "tolerance_pct": 3.0,
+   "tolerance_source": "tool",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -951,7 +960,7 @@
       ]
      ]
     },
-    "runtime_s": 29.438842125004157,
+    "runtime_s": 30.995692500000587,
     "cross_checks": []
    }
   },
@@ -963,6 +972,7 @@
    "unit": "H/m",
    "error_pct": -0.0008445980764588089,
    "tolerance_pct": 3.0,
+   "tolerance_source": "tool",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1044,7 +1054,7 @@
       ]
      ]
     },
-    "runtime_s": 29.438842125004157,
+    "runtime_s": 30.995692500000587,
     "cross_checks": []
    }
   },
@@ -1056,6 +1066,7 @@
    "unit": "H/m",
    "error_pct": 0.001076218762961419,
    "tolerance_pct": 3.0,
+   "tolerance_source": "tool",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1137,7 +1148,7 @@
       ]
      ]
     },
-    "runtime_s": 29.438842125004157,
+    "runtime_s": 30.995692500000587,
     "cross_checks": []
    }
   },
@@ -1149,6 +1160,7 @@
    "unit": "1",
    "error_pct": 0.002041433925715219,
    "tolerance_pct": 10.0,
+   "tolerance_source": "tool",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1230,7 +1242,7 @@
       ]
      ]
     },
-    "runtime_s": 29.438842125004157,
+    "runtime_s": 30.995692500000587,
     "cross_checks": []
    }
   },
@@ -1242,6 +1254,7 @@
    "unit": "1",
    "error_pct": 0.0017912428017768268,
    "tolerance_pct": 10.0,
+   "tolerance_source": "tool",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": "non-monotone",
@@ -1323,7 +1336,7 @@
       ]
      ]
     },
-    "runtime_s": 29.438842125004157,
+    "runtime_s": 30.995692500000587,
     "cross_checks": []
    }
   },
@@ -1335,6 +1348,7 @@
    "unit": "ohm",
    "error_pct": 0.006134560610890711,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "PASS",
    "self_ref_ok": null,
    "reference_source": "exact rho ln(b/a)/(2 pi t)",
@@ -1381,7 +1395,7 @@
       "benchmark": "V4a"
      }
     ],
-    "runtime_s": 6.028566708002472,
+    "runtime_s": 6.408581249997951,
     "current_balance_rel": 4.3309800190627357e-13,
     "cross_checks": [
      {
@@ -1399,6 +1413,7 @@
    "unit": "V",
    "error_pct": -0.003501381736152632,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1451,7 +1466,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      -0.0125,
@@ -1468,6 +1483,7 @@
    "unit": "V",
    "error_pct": -6.49584669764076e-05,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1520,7 +1536,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0,
@@ -1537,6 +1553,7 @@
    "unit": "V",
    "error_pct": 0.0020904639676494544,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": "non-monotone",
@@ -1589,7 +1606,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0125,
@@ -1606,6 +1623,7 @@
    "unit": "V",
    "error_pct": -1.8074220118684827e-07,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1658,7 +1676,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      -0.0125,
@@ -1675,6 +1693,7 @@
    "unit": "V",
    "error_pct": -9.343181114047702e-05,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1727,7 +1746,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0,
@@ -1744,6 +1763,7 @@
    "unit": "V",
    "error_pct": -0.00028925407688118536,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1796,7 +1816,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0125,
@@ -1813,6 +1833,7 @@
    "unit": "V",
    "error_pct": -2.3034808262794398e-05,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1865,7 +1886,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      -0.0125,
@@ -1882,6 +1903,7 @@
    "unit": "V",
    "error_pct": -0.0015351790073366094,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -1934,7 +1956,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0,
@@ -1951,6 +1973,7 @@
    "unit": "V",
    "error_pct": 0.005527360478115904,
    "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": "non-monotone",
@@ -2003,7 +2026,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "probe_m": [
      0.0125,
@@ -2020,6 +2043,7 @@
    "unit": "1",
    "error_pct": 0.31775504050009257,
    "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -2059,6 +2083,11 @@
      "observed_order": 0.45254402091379475,
      "extrapolated": 0.0,
      "error_estimate_pct": 0.31775504050009257,
+     "monotone": true,
+     "map_change_last_two_pct": [
+      0.16017640300466826,
+      0.11704940545457364
+     ],
      "grid": "41 x 41, 1516 points used (excluded within 0.2 mm of via holes and the plane edge)"
     },
     "entities": [
@@ -2066,7 +2095,7 @@
       "benchmark": "V4b"
      }
     ],
-    "runtime_s": 4.3206315000134055,
+    "runtime_s": 4.444631624995964,
     "current_balance_rel": 2.2513935160617393e-12,
     "J_max_A_per_m2": 8009282.575034689
    }
@@ -2079,6 +2108,7 @@
    "unit": "1",
    "error_pct": -0.0036405771394276494,
    "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
    "status": "PASS",
    "self_ref_ok": null,
    "reference_source": "exact Bessel J0/J1, isolated round wire",
@@ -2133,7 +2163,7 @@
      "lc_inside_m": 6.25e-05,
      "balls": []
     },
-    "runtime_s": 1.8272471249802038,
+    "runtime_s": 1.8837217499967664,
     "cross_checks": [
      {
       "method": "skin-depth shell r/(2 delta) + 1/4 (tier 0)",
@@ -2170,6 +2200,7 @@
    "unit": "1",
    "error_pct": -0.005289354191067053,
    "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -2226,7 +2257,7 @@
      "lc_inside_m": 6.25e-05,
      "balls": []
     },
-    "runtime_s": 5.879228083998896,
+    "runtime_s": 6.126285458012717,
     "cross_checks": [],
     "skin_depth_m": 6.600614287034597e-05,
     "loop": {
@@ -2267,6 +2298,7 @@
    "unit": "1",
    "error_pct": 0.42871525534561394,
    "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": "non-monotone",
@@ -2323,12 +2355,14 @@
      "lc_inside_m": 1.3999999999999998e-05,
      "balls": []
     },
-    "runtime_s": 20.92071649999707,
+    "runtime_s": 21.982968374999473,
     "cross_checks": [
      {
       "method": "skin-depth shell, no proximity (tier 0)",
-      "value": 1.0,
-      "diff_pct_tool_vs_this": 48.36325039000313
+      "value": null,
+      "applicable": false,
+      "note": "not applicable: t/delta = 1.68 < 2; return plane present: proximity crowding not in the skin-shell model",
+      "shell_value": 1.0
      }
     ],
     "skin_depth_m": 2.087297510327774e-05,
@@ -2370,6 +2404,7 @@
    "unit": "V/m",
    "error_pct": 0.705912178447922,
    "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
    "status": "PASS",
    "self_ref_ok": null,
    "reference_source": "exact image line-charge solution",
@@ -2427,7 +2462,7 @@
      "lc_inside_m": null,
      "balls": []
     },
-    "runtime_s": 9.275186832994223,
+    "runtime_s": 9.753876625007251,
     "cross_checks": [
      {
       "method": "naive V/gap screen (tier 0, screen only)",
@@ -2459,6 +2494,7 @@
    "unit": "V/m",
    "error_pct": 0.6397322780070187,
    "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
    "status": "SELF-REF",
    "self_ref_ok": true,
    "convergence_note": null,
@@ -2525,7 +2561,7 @@
       ]
      ]
     },
-    "runtime_s": 10.033449375012424,
+    "runtime_s": 10.645329291990492,
     "cross_checks": [
      {
       "method": "naive V/gap screen (tier 0, screen only)",

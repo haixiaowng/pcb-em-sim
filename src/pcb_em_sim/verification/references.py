@@ -13,6 +13,15 @@ TOLERANCE_PCT = {
 }
 
 
+# quantities whose acceptance level is the tool's own choice for SELF-REF rows (the brief fixes none for them)
+TOOL_ACCEPTANCE = {"C11", "C12", "C22", "L11", "L12", "L22", "NEXT", "FEXT"}
+
+
+def tolerance_source(quantity: str) -> str:
+    """'brief' for the fixed tolerances of the brief, 'tool' for the tool's own self-ref acceptance levels."""
+    return "tool" if quantity in TOOL_ACCEPTANCE else "brief"
+
+
 @functools.lru_cache(maxsize=1)
 def pinned() -> dict:
     """The pinned reference file as a dict."""

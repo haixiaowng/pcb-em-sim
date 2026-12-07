@@ -256,12 +256,15 @@ Field-map CSV (tool output and reference input), the report's documented format:
   (`monotone: false`, including a stalled last step), the largest of the last two mesh-to-mesh changes;
   `extrapolation_band_pct` = spread of the extrapolations with order p and 2p; 3 levels, h ratio 2 in
   `--quick`, sqrt 2 or 2 in full). `provenance.cross_checks` lists the tier-0 closed forms for the same geometry
-  (`{method, value, diff_pct_tool_vs_this}`; IPC-2141 only as a labelled comparison), plus `mesh_spec_finest`,
+  (`{method, value, diff_pct_tool_vs_this}`, or `value: null, applicable: false, note` when the closed form does
+  not apply, e.g. the skin-shell R_ac with t < 2 delta or a return plane; IPC-2141 only as a labelled comparison), plus `mesh_spec_finest`,
   `runtime_s`, `entities: [{"benchmark": id}]`. V7 rows carry `provenance.h_peak_m` (cell size at the peak) and exact
   rows with a pinned peak location `location_tolerance_mm` = max(0.1 mm, 2 h_peak); a location outside it is FAIL.
 - SELF-REF rows: `reference_value` = the extrapolated value, `error_pct` = finest vs extrapolated (non-monotone
   levels: `error_pct` = `error_estimate_pct`, `convergence_note: "non-monotone"`), `self_ref_ok` = |error| and the
-  mesh error estimate both within the quantity's fixed tolerance (NEXT/FEXT 10 %); rows also carry
+  mesh error estimate both within the quantity's tolerance. Rows carry `tolerance_source`: `brief` for the
+  fixed tolerances, `tool` for the tool's own self-ref acceptance levels (C11/C12/C22/L11/L12/L22 3 %, NEXT/FEXT
+  10 %; the brief sets none for these; marked `*` in the CLI table and † in the HTML); rows also carry
   `error_estimate_pct`. Sharp copper corners get graded refinement balls (`fem2d.with_corner_balls`). `V4b J_map_L2`: `tool_value` = relative L2 of the
   finest |J| map vs its pointwise Richardson extrapolation (fraction), `reference_value` 0, `error_pct` = 100 x L2,
   `map_file` = `V4b_J.csv` (all 41 x 41 points, `nan` inside via holes; z = 0 is the plane's mid-plane).

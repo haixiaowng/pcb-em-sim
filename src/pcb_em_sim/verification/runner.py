@@ -151,6 +151,8 @@ def print_table(doc: dict, out: TextIO = sys.stdout) -> None:
             src = r.get("reference_source") or ""
         err = "-" if r.get("error_pct") is None else f"{r['error_pct']:+.3f}"
         tol = "-" if r.get("tolerance_pct") is None else f"{r['tolerance_pct']:g}"
+        if r.get("tolerance_source") == "tool":
+            tol += "*"           # the tool's own self-ref acceptance level (not from the brief)
         loc = "-" if r.get("peak_location_error_mm") is None else f"{r['peak_location_error_mm']:.4f}"
         print(f"{r['benchmark']:<9} {r['quantity']:<10} {_fmt(r.get('tool_value'), r.get('unit')):>13} "
               f"{_fmt(r.get('reference_value'), r.get('unit')):>13} {str(r.get('unit') or '-'):<6} {err:>9} "
@@ -160,6 +162,9 @@ def print_table(doc: dict, out: TextIO = sys.stdout) -> None:
     print(f"{s['passed']} passed, {s['failed']} failed; {s['self_ref']} SELF-REF rows "
           f"({s['self_ref_converged']} converged within tolerance; self-referenced, not validated against "
           f"COMSOL/Maxwell)", file=out)
+    if any(r.get("tolerance_source") == "tool" for r in doc["rows"]):
+        print("* tool's own self-ref acceptance level (C/L matrix entries 3 %, NEXT/FEXT 10 %); the brief fixes "
+              "none for these quantities", file=out)
     errs = [c for c in doc.get("cases", []) if c.get("error")]
     for c in errs:
         print(f"error in {c['id']}: {c['error']}", file=out)

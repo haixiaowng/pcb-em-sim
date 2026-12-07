@@ -79,3 +79,10 @@ def test_swinging_sequence_is_not_reported_converged():
     print_table({"tool_version": "t", "profile": "quick", "machine": {"cpu": "c", "cores": 1}, "wall_time_s": 1.0,
                  "rows": [row], "summary": summarise([row])}, buf)
     assert "NOT CONVERGED (non-monotone)" in buf.getvalue()
+
+
+def test_tool_acceptance_levels_are_marked():
+    from pcb_em_sim.verification.references import tolerance_source
+    assert tolerance_source("NEXT") == "tool" and tolerance_source("C12") == "tool" and tolerance_source("Z0") == "brief"
+    row = R.self_ref_row("V3", "FEXT", 1.0, "1", _prov())
+    assert row["tolerance_source"] == "tool" and row["tolerance_pct"] == 10.0

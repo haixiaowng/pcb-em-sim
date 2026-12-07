@@ -234,7 +234,9 @@ def bench_table(doc: dict) -> str:
             src = html.escape(r.get("reference_source") or "")
         prov = r.get("provenance") or {}
         conv = prov.get("convergence") or {}
-        cc = "; ".join(f"{html.escape(c['method'])}: {_fmt(c['value'], r.get('unit'))}"
+        cc = "; ".join(f"{html.escape(c['method'])}: "
+                       + (_fmt(c['value'], r.get('unit')) if c.get('value') is not None
+                          else f"<i>{html.escape(c.get('note') or 'not applicable')}</i>")
                        for c in prov.get("cross_checks", [])[:2])
         if r["quantity"] == "J_map_L2":     # the value is itself a relative error of the map vs its extrapolation
             tv, rv = f"{100 * r['tool_value']:.3f} %", "extrapolated map"
@@ -251,7 +253,7 @@ def bench_table(doc: dict) -> str:
                     f"<td>{tv}</td><td>{rv}</td>"
                     f"<td class=l>{html.escape(str(r.get('unit') or ''))}</td>"
                     f"<td>{err}</td>"
-                    f"<td>{r.get('tolerance_pct') or '-'}</td><td class=l>{st}</td><td>{loc}</td>"
+                    f"<td>{r.get('tolerance_pct') or '-'}{'' if r.get('tolerance_source', 'brief') == 'brief' else '<sup title=' + chr(34) + 'tool acceptance level, not from the brief' + chr(34) + '>†</sup>'}</td><td class=l>{st}</td><td>{loc}</td>"
                     f"<td>{prov.get('dofs') or ''}</td>"
                     f"<td>{order}</td><td>{est}</td><td>{band}</td>"
                     f"<td class=r>{src}</td><td class=r>{cc}</td></tr>")
@@ -346,7 +348,8 @@ def page(quick: dict, full: dict | None, board: dict, sw: dict, prefix: str) -> 
            "cases are compared with the tool's own converged solution and are labelled <span class=sr>SELF-REF</span>: "
            "they show self-consistency and convergence, <b>not</b> agreement with COMSOL/Maxwell, until reference files "
            "from the export-reference scripts are verified. Tolerances are fixed: Z0/eps_eff 3 %, DC R and IR drop 3 %, "
-           "AC R 10 %, peak E 10 %, map L2 10 %.</p>",
+           "AC R 10 %, peak E 10 %, map L2 10 %. Levels marked † (C11/C12/L11/L12 3 %, NEXT/FEXT 10 %) are the tool's "
+           "own self-ref acceptance levels; the brief sets none for these quantities.</p>",
            "<h2>Benchmarks, quick profile (<code>pcb-em-sim benchmarks --quick --only V1,V2,V3,V4,V6,V7</code>)</h2>",
            bench_table(quick), "<h3>Run time per case (parallel worker processes)</h3>", case_runtimes(quick)]
     if full:

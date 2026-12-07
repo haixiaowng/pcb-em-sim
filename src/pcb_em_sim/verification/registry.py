@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Callable
 
 from .model import ReferenceModel
-from .references import reference, tolerance
+from .references import reference, tolerance, tolerance_source
 
 #: modules that register cases when imported (J5 adds the PEEC / Biot-Savart / tier-2 cases)
 CASE_MODULES = ["pcb_em_sim.verification.cases_fem2d", "pcb_em_sim.verification.cases_dc",
@@ -87,7 +87,7 @@ def exact_row(case_id: str, quantity: str, value: float, unit: str, prov: dict, 
     tol = float(ref["tolerance_pct"])
     err = 100.0 * (value - ref["value"]) / abs(ref["value"]) if ref["value"] else float("nan")
     row = {"benchmark": case_id, "quantity": quantity, "tool_value": float(value),
-           "reference_value": float(ref["value"]), "unit": unit, "error_pct": err, "tolerance_pct": tol,
+           "reference_value": float(ref["value"]), "unit": unit, "error_pct": err, "tolerance_pct": tol, "tolerance_source": tolerance_source(quantity),
            "status": "PASS" if abs(err) <= tol else "FAIL", "self_ref_ok": None,
            "reference_source": ref["source"], "tool_location_m": location, "peak_location_error_mm": None,
            "map_file": map_file, "provenance": prov}
@@ -124,7 +124,7 @@ def self_ref_row(case_id: str, quantity: str, value: float, unit: str, prov: dic
     nlev = len(conv.get("levels", []))
     return {"benchmark": case_id, "quantity": quantity, "tool_value": float(value),
             "reference_value": None if ref is None else float(ref), "unit": unit, "error_pct": error_pct,
-            "tolerance_pct": tol, "status": "SELF-REF", "self_ref_ok": ok,
+            "tolerance_pct": tol, "tolerance_source": tolerance_source(quantity), "status": "SELF-REF", "self_ref_ok": ok,
             "convergence_note": "non-monotone" if non_monotone else None,
             "error_estimate_pct": est,
             "reference_source": f"SELF-REF: the tool's own converged solution (Richardson over {nlev} mesh levels); "
