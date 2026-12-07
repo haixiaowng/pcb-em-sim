@@ -1,0 +1,3439 @@
+{
+ "schema": "pcbem.benchmarks/1",
+ "profile": "full",
+ "created": "2026-12-07T11:05:11.975822+00:00",
+ "tool_version": "0.2.0",
+ "machine": {
+  "cpu": "Apple M3",
+  "cores": 8,
+  "ram_gb": 16.0,
+  "os": "Darwin 25.6.0 (arm64)",
+  "python": "3.12.16"
+ },
+ "wall_time_s": 489.33554150001146,
+ "workers": 4,
+ "cases": [
+  {
+   "id": "V1a",
+   "group": "V1",
+   "title": "Microstrip Z0 / eps_eff, t = 0 (Hammerstad-Jensen)",
+   "kind": "exact",
+   "runtime_s": 55.34247291699285,
+   "error": null
+  },
+  {
+   "id": "V1b",
+   "group": "V1",
+   "title": "Microstrip Z0 / eps_eff, t = 35 um (converged FEM)",
+   "kind": "self-ref",
+   "runtime_s": 66.3159167910344,
+   "error": null
+  },
+  {
+   "id": "V2",
+   "group": "V2",
+   "title": "Stripline Z0 (Cohn exact)",
+   "kind": "exact",
+   "runtime_s": 95.97209779196419,
+   "error": null
+  },
+  {
+   "id": "V3",
+   "group": "V3",
+   "title": "Coupled microstrip C/L matrices, Z0 even/odd, NEXT/FEXT",
+   "kind": "self-ref",
+   "runtime_s": 134.46362783398945,
+   "error": null
+  },
+  {
+   "id": "V4a",
+   "group": "V4",
+   "title": "Via in a 35 um disc, DC resistance (exact)",
+   "kind": "exact",
+   "runtime_s": 43.22421316697728,
+   "error": null
+  },
+  {
+   "id": "V4b",
+   "group": "V4",
+   "title": "50 x 50 mm plane, 2 A via-to-4-vias: probes and |J| map",
+   "kind": "self-ref",
+   "runtime_s": 69.25300154200522,
+   "error": null
+  },
+  {
+   "id": "V5a",
+   "group": "V5",
+   "title": "Rectangular wire loop 20 x 10 mm, r 0.25 mm: L at DC / 1 MHz (PEEC) + DOLFINx",
+   "kind": "exact",
+   "runtime_s": 223.5215637079673,
+   "error": null
+  },
+  {
+   "id": "V5b",
+   "group": "V5",
+   "title": "PCB U-loop over a 30 x 20 mm return plane: L at DC / 1 MHz (PEEC) + DOLFINx region",
+   "kind": "self-ref",
+   "runtime_s": 267.61156137497164,
+   "error": null
+  },
+  {
+   "id": "V6a",
+   "group": "V6",
+   "title": "Rac/Rdc isolated round wire 1 MHz (Bessel exact)",
+   "kind": "exact",
+   "runtime_s": 131.14529154199408,
+   "error": null
+  },
+  {
+   "id": "V6b",
+   "group": "V6",
+   "title": "Rac/Rdc go-return wire pair 1 MHz",
+   "kind": "self-ref",
+   "runtime_s": 332.3168799999985,
+   "error": null
+  },
+  {
+   "id": "V6c",
+   "group": "V6",
+   "title": "Rac/Rdc 1 oz trace over plane 10 MHz",
+   "kind": "self-ref",
+   "runtime_s": 99.71194883296266,
+   "error": null
+  },
+  {
+   "id": "V7a",
+   "group": "V7",
+   "title": "Peak E two cylinders (exact images)",
+   "kind": "exact",
+   "runtime_s": 188.7678448749939,
+   "error": null
+  },
+  {
+   "id": "V7b",
+   "group": "V7",
+   "title": "Peak E coplanar traces with rounded edges",
+   "kind": "self-ref",
+   "runtime_s": 41.398414042021614,
+   "error": null
+  },
+  {
+   "id": "V8a",
+   "group": "V8",
+   "title": "Circular loop R 10 mm: H on the axis at 5 mm",
+   "kind": "exact",
+   "runtime_s": 4.710992416017689,
+   "error": null
+  },
+  {
+   "id": "V8b",
+   "group": "V8",
+   "title": "Rectangular loop 20 x 10 mm: H centre, peak and 41 x 41 map at 5 mm",
+   "kind": "exact",
+   "runtime_s": 0.7016678329673596,
+   "error": null
+  }
+ ],
+ "rows": [
+  {
+   "benchmark": "V1a",
+   "quantity": "Z0",
+   "tool_value": 50.610586123135484,
+   "reference_value": 50.617261641174224,
+   "unit": "ohm",
+   "error_pct": -0.01318822437701803,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "Hammerstad & Jensen 1980, t=0 (Z0 < 0.03 %)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D cross-section electrostatics, C with and without dielectric (Maxwell C matrix)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 146141 elements, 73286 vertices",
+    "dofs": 292712,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "strip 1 V; ground plane and open-box boundary (200 mm) 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 50.60967192829753,
+       "dofs": 71701
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 50.61023745875341,
+       "dofs": 144587
+      },
+      {
+       "scale": 0.5,
+       "value": 50.610586123135484,
+       "dofs": 292712
+      }
+     ],
+     "extrapolated": 50.611146685002964,
+     "observed_order": 1.3955314561099146,
+     "error_estimate_pct": 0.0011075857873158264,
+     "last_change_pct": 0.0006889159142027985,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0006851641129595204
+    },
+    "entities": [
+     {
+      "benchmark": "V1a"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 1e-05,
+     "lc_max_m": 0.005,
+     "d_min_m": 0.00015000000000000001,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ]
+     ]
+    },
+    "runtime_s": 55.321017333015334,
+    "cross_checks": [
+     {
+      "method": "Hammerstad-Jensen (tier 0)",
+      "value": 50.617261641174224,
+      "diff_pct_tool_vs_this": -0.01318822437701803
+     },
+     {
+      "method": "IPC-2141 (labelled comparison only)",
+      "value": 49.91595444094372,
+      "diff_pct_tool_vs_this": 1.3916025246268517
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "V1a",
+   "quantity": "eeff",
+   "tool_value": 3.325732333994461,
+   "reference_value": 3.3254548131553996,
+   "unit": "1",
+   "error_pct": 0.008345349874051269,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "Hammerstad & Jensen 1980, t=0 (< 0.2 %)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D cross-section electrostatics, C with and without dielectric (Maxwell C matrix)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 146141 elements, 73286 vertices",
+    "dofs": 292712,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "strip 1 V; ground plane and open-box boundary (200 mm) 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 3.325740588448118,
+       "dofs": 71701
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 3.3257359104705135,
+       "dofs": 144587
+      },
+      {
+       "scale": 0.5,
+       "value": 3.325732333994461,
+       "dofs": 292712
+      }
+     ],
+     "extrapolated": 3.3257207214997395,
+     "observed_order": 0.7746923466067388,
+     "error_estimate_pct": 0.0003491722755400966,
+     "last_change_pct": -0.00010753950388879488,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0001978834884720997
+    },
+    "entities": [
+     {
+      "benchmark": "V1a"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 1e-05,
+     "lc_max_m": 0.005,
+     "d_min_m": 0.00015000000000000001,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ]
+     ]
+    },
+    "runtime_s": 55.321017333015334,
+    "cross_checks": [
+     {
+      "method": "Hammerstad-Jensen (tier 0)",
+      "value": 3.3254548131553996,
+      "diff_pct_tool_vs_this": 0.008345349874051269
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "V1b",
+   "quantity": "Z0",
+   "tool_value": 50.15777880770021,
+   "reference_value": 50.15819489158156,
+   "unit": "ohm",
+   "error_pct": -0.0008295431728494124,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0008295431728494124,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D cross-section electrostatics, C with and without dielectric (Maxwell C matrix)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 167338 elements, 84374 vertices",
+    "dofs": 336086,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "strip 1 V; ground plane and open-box boundary (200 mm) 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 50.15750013821624,
+       "dofs": 82134
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 50.157657233998314,
+       "dofs": 166886
+      },
+      {
+       "scale": 0.5,
+       "value": 50.15777880770021,
+       "dofs": 336086
+      }
+     ],
+     "extrapolated": 50.15819489158156,
+     "observed_order": 0.7396265167359821,
+     "error_estimate_pct": 0.0008295431728494124,
+     "last_change_pct": 0.00024238254720727266,
+     "monotone": true,
+     "extrapolation_band_pct": 0.00046764264118596684
+    },
+    "entities": [
+     {
+      "benchmark": "V1b"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 1e-05,
+     "lc_max_m": 0.005,
+     "d_min_m": 0.00015000000000000001,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       -0.0015,
+       0.0016350000000000002,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016350000000000002,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ]
+     ]
+    },
+    "runtime_s": 66.29680683399783,
+    "cross_checks": [
+     {
+      "method": "Hammerstad-Jensen (tier 0)",
+      "value": 50.16596082814224,
+      "diff_pct_tool_vs_this": -0.016309904777978917
+     },
+     {
+      "method": "IPC-2141 (labelled comparison only)",
+      "value": 49.39338942218839,
+      "diff_pct_tool_vs_this": 1.5475540238355094
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "V1b",
+   "quantity": "eeff",
+   "tool_value": 3.3025470009660562,
+   "reference_value": 3.3021776074070197,
+   "unit": "1",
+   "error_pct": 0.011186362544763155,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.011186362544763155,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D cross-section electrostatics, C with and without dielectric (Maxwell C matrix)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 167338 elements, 84374 vertices",
+    "dofs": 336086,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "strip 1 V; ground plane and open-box boundary (200 mm) 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 3.30256640001199,
+       "dofs": 82134
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 3.3025565763821048,
+       "dofs": 166886
+      },
+      {
+       "scale": 0.5,
+       "value": 3.3025470009660562,
+       "dofs": 336086
+      }
+     ],
+     "extrapolated": 3.3021776074070197,
+     "observed_order": 0.07384206756330847,
+     "error_estimate_pct": 0.011186362544763155,
+     "last_change_pct": -0.0002899403413702175,
+     "monotone": true,
+     "extrapolation_band_pct": 0.005664746904374543
+    },
+    "entities": [
+     {
+      "benchmark": "V1b"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 1e-05,
+     "lc_max_m": 0.005,
+     "d_min_m": 0.00015000000000000001,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       -0.0015,
+       0.0016350000000000002,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ],
+      [
+       0.0015,
+       0.0016350000000000002,
+       3.0000000000000004e-05,
+       5.000000000000001e-07
+      ]
+     ]
+    },
+    "runtime_s": 66.29680683399783,
+    "cross_checks": [
+     {
+      "method": "Hammerstad-Jensen (tier 0)",
+      "value": 3.300804585348324,
+      "diff_pct_tool_vs_this": 0.05278760292162193
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "V2",
+   "quantity": "Z0",
+   "tool_value": 47.8787160311697,
+   "reference_value": 47.91243840299214,
+   "unit": "ohm",
+   "error_pct": -0.07038333457127727,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "Cohn 1954 exact conformal map, t=0",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D cross-section electrostatics, homogeneous dielectric",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 222754 elements, 111897 vertices",
+    "dofs": 446547,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "strip 1 V; both planes 0 V; side walls at +-15 mm 0 V (30 b, negligible)",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 47.87807236575249,
+       "dofs": 112065
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 47.87841885641005,
+       "dofs": 224745
+      },
+      {
+       "scale": 0.5,
+       "value": 47.8787160311697,
+       "dofs": 446547
+      }
+     ],
+     "extrapolated": 47.880506789150694,
+     "observed_order": 0.44300973352397743,
+     "error_estimate_pct": 0.0037400564469322966,
+     "last_change_pct": 0.0006206823914375393,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0020133047122942527
+    },
+    "entities": [
+     {
+      "benchmark": "V2"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 1.25e-06,
+     "lc_max_m": 6.25e-05,
+     "d_min_m": 2.5e-05,
+     "d_max_m": 0.001,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.00025,
+       0.0005,
+       5e-06,
+       6.250000000000001e-08
+      ],
+      [
+       0.00025,
+       0.0005,
+       5e-06,
+       6.250000000000001e-08
+      ]
+     ]
+    },
+    "runtime_s": 95.94153454195475,
+    "cross_checks": [
+     {
+      "method": "Cohn 1954 (tier 0, exact)",
+      "value": 47.91243840299214,
+      "diff_pct_tool_vs_this": -0.07038333457127727
+     },
+     {
+      "method": "IPC-2141 (labelled comparison only)",
+      "value": 44.56897805825243,
+      "diff_pct_tool_vs_this": 7.426102453126441
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "V3",
+   "quantity": "Z0_even",
+   "tool_value": 62.596657587297884,
+   "reference_value": 62.596885649525206,
+   "unit": "ohm",
+   "error_pct": -0.0003643347827218729,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0003643347827218729,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 62.59622933306405,
+       "dofs": 136614
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 62.59649876324481,
+       "dofs": 276080
+      },
+      {
+       "scale": 0.5,
+       "value": 62.596657587297884,
+       "dofs": 554398
+      }
+     ],
+     "extrapolated": 62.596885649525206,
+     "observed_order": 1.524964097099564,
+     "error_estimate_pct": 0.0003643347827218729,
+     "last_change_pct": 0.0002537260920875223,
+     "monotone": true,
+     "extrapolation_band_pct": 0.00022921614922427407
+    },
+    "entities": [
+     {
+      "benchmark": "V3"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5e-06,
+     "lc_max_m": 0.005,
+     "d_min_m": 5e-05,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
+    },
+    "runtime_s": 134.06719579198398,
+    "cross_checks": [
+     {
+      "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
+      "value": 62.88838559332644,
+      "diff_pct_tool_vs_this": -0.46388216723361675
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "V3",
+   "quantity": "Z0_odd",
+   "tool_value": 31.635276849557005,
+   "reference_value": 31.637506925885308,
+   "unit": "ohm",
+   "error_pct": -0.007048837108205041,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.007048837108205041,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 31.634034165131954,
+       "dofs": 136614
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 31.634724027836526,
+       "dofs": 276080
+      },
+      {
+       "scale": 0.5,
+       "value": 31.635276849557005,
+       "dofs": 554398
+      }
+     ],
+     "extrapolated": 31.637506925885308,
+     "observed_order": 0.6389899337152004,
+     "error_estimate_pct": 0.007048837108205041,
+     "last_change_pct": 0.0017474850089287054,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0039130850387467195
+    },
+    "entities": [
+     {
+      "benchmark": "V3"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5e-06,
+     "lc_max_m": 0.005,
+     "d_min_m": 5e-05,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
+    },
+    "runtime_s": 134.06719579198398,
+    "cross_checks": [
+     {
+      "method": "Kirschning-Jansen 1984 (tier 0, stated 0.6 %)",
+      "value": 31.65615113702876,
+      "diff_pct_tool_vs_this": -0.06594069942804502
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "V3",
+   "quantity": "C11",
+   "tool_value": 1.3952252854978814e-10,
+   "reference_value": 1.3951866148834427e-10,
+   "unit": "F/m",
+   "error_pct": 0.0027717162726604446,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "tool",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0027717162726604446,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 1.3952630186821036e-10,
+       "dofs": 136614
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 1.3952409709487866e-10,
+       "dofs": 276080
+      },
+      {
+       "scale": 0.5,
+       "value": 1.3952252854978814e-10,
+       "dofs": 554398
+      }
+     ],
+     "extrapolated": 1.3951866148834427e-10,
+     "observed_order": 0.982406680642491,
+     "error_estimate_pct": 0.0027717162726604446,
+     "last_change_pct": -0.0011242235263516384,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0016195309902963583
+    },
+    "entities": [
+     {
+      "benchmark": "V3"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5e-06,
+     "lc_max_m": 0.005,
+     "d_min_m": 5e-05,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
+    },
+    "runtime_s": 134.06719579198398,
+    "cross_checks": []
+   }
+  },
+  {
+   "benchmark": "V3",
+   "quantity": "C12",
+   "tool_value": -3.904083167048216e-11,
+   "reference_value": -3.9037822065174366e-11,
+   "unit": "F/m",
+   "error_pct": -0.007709460078910608,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "tool",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.007709460078910608,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": -3.904386955915104e-11,
+       "dofs": 136614
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": -3.904208827777702e-11,
+       "dofs": 276080
+      },
+      {
+       "scale": 0.5,
+       "value": -3.904083167048216e-11,
+       "dofs": 554398
+      }
+     ],
+     "extrapolated": -3.9037822065174366e-11,
+     "observed_order": 1.006763128939867,
+     "error_estimate_pct": 0.007709460078910608,
+     "last_change_pct": 0.00321870011752922,
+     "monotone": true,
+     "extrapolation_band_pct": 0.004520480879694685
+    },
+    "entities": [
+     {
+      "benchmark": "V3"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5e-06,
+     "lc_max_m": 0.005,
+     "d_min_m": 5e-05,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
+    },
+    "runtime_s": 134.06719579198398,
+    "cross_checks": []
+   }
+  },
+  {
+   "benchmark": "V3",
+   "quantity": "L11",
+   "tool_value": 2.862130831080254e-07,
+   "reference_value": 2.862202692173753e-07,
+   "unit": "H/m",
+   "error_pct": -0.002510691981933722,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "tool",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.002510691981933722,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 2.8620823598008676e-07,
+       "dofs": 136614
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 2.862109701766189e-07,
+       "dofs": 276080
+      },
+      {
+       "scale": 0.5,
+       "value": 2.862130831080254e-07,
+       "dofs": 554398
+      }
+     ],
+     "extrapolated": 2.862202692173753e-07,
+     "observed_order": 0.7437420274991124,
+     "error_estimate_pct": 0.002510691981933722,
+     "last_change_pct": 0.0007382371845206715,
+     "monotone": true,
+     "extrapolation_band_pct": 0.001416245949617614
+    },
+    "entities": [
+     {
+      "benchmark": "V3"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5e-06,
+     "lc_max_m": 0.005,
+     "d_min_m": 5e-05,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
+    },
+    "runtime_s": 134.06719579198398,
+    "cross_checks": []
+   }
+  },
+  {
+   "benchmark": "V3",
+   "quantity": "L12",
+   "tool_value": 1.0750852710928589e-07,
+   "reference_value": 1.0750852710928589e-07,
+   "unit": "H/m",
+   "error_pct": 0.0011895969572787693,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "tool",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.0011895969572787693,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 1.0751093205043187e-07,
+       "dofs": 136614
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 1.075098060274532e-07,
+       "dofs": 276080
+      },
+      {
+       "scale": 0.5,
+       "value": 1.0750852710928589e-07,
+       "dofs": 554398
+      }
+     ],
+     "extrapolated": 1.0750852710928589e-07,
+     "observed_order": null,
+     "error_estimate_pct": 0.0011895969572787693,
+     "last_change_pct": -0.0011895969572787693,
+     "monotone": false,
+     "extrapolation_band_pct": 0.0011895969572787693
+    },
+    "entities": [
+     {
+      "benchmark": "V3"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5e-06,
+     "lc_max_m": 0.005,
+     "d_min_m": 5e-05,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
+    },
+    "runtime_s": 134.06719579198398,
+    "cross_checks": []
+   }
+  },
+  {
+   "benchmark": "V3",
+   "quantity": "NEXT",
+   "tool_value": 0.16386037182431099,
+   "reference_value": 0.16384485366177964,
+   "unit": "1",
+   "error_pct": 0.009471254167906517,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "tool",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.009471254167906517,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.16386761426602836,
+       "dofs": 136614
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": 0.16386364735104075,
+       "dofs": 276080
+      },
+      {
+       "scale": 0.5,
+       "value": 0.16386037182431099,
+       "dofs": 554398
+      }
+     ],
+     "extrapolated": 0.16384485366177964,
+     "observed_order": 0.5525811172781766,
+     "error_estimate_pct": 0.009471254167906517,
+     "last_change_pct": -0.001998974305562982,
+     "monotone": true,
+     "extrapolation_band_pct": 0.005187706242760904
+    },
+    "entities": [
+     {
+      "benchmark": "V3"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5e-06,
+     "lc_max_m": 0.005,
+     "d_min_m": 5e-05,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
+    },
+    "runtime_s": 134.06719579198398,
+    "cross_checks": []
+   }
+  },
+  {
+   "benchmark": "V3",
+   "quantity": "FEXT",
+   "tool_value": -0.04790334013481906,
+   "reference_value": -0.04790334013481906,
+   "unit": "1",
+   "error_pct": 0.0014412550975588473,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "tool",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.0014412550975588473,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D multi-conductor electrostatics: Maxwell C (with dielectric) and C0 (air) matrices, L = mu0 eps0 inv(C0)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 276965 elements, 138717 vertices",
+    "dofs": 554398,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "one line at 1 V, the other 0 V (per excitation); ground plane and open box 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": -0.047903619463610575,
+       "dofs": 136614
+      },
+      {
+       "scale": 0.7071067811865476,
+       "value": -0.047904030544150655,
+       "dofs": 276080
+      },
+      {
+       "scale": 0.5,
+       "value": -0.04790334013481906,
+       "dofs": 554398
+      }
+     ],
+     "extrapolated": -0.04790334013481906,
+     "observed_order": null,
+     "error_estimate_pct": 0.0014412550975588473,
+     "last_change_pct": 0.0014412550975588473,
+     "monotone": false,
+     "extrapolation_band_pct": 0.0014412550975588473
+    },
+    "entities": [
+     {
+      "benchmark": "V3"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5e-06,
+     "lc_max_m": 0.005,
+     "d_min_m": 5e-05,
+     "d_max_m": 0.1,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       -0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       -9.999999999999983e-05,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0001,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ],
+      [
+       0.0031,
+       0.0016,
+       1e-05,
+       2.5000000000000004e-07
+      ]
+     ]
+    },
+    "runtime_s": 134.06719579198398,
+    "cross_checks": []
+   }
+  },
+  {
+   "benchmark": "V4a",
+   "quantity": "R_dc",
+   "tool_value": 0.0003284932432314499,
+   "reference_value": 0.0003284727357134528,
+   "unit": "ohm",
+   "error_pct": 0.006243293816329792,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact rho ln(b/a)/(2 pi t)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2), equipotential via rim with 1 A, rim at 0 V",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 230272 elements, h = 0.312 mm, 6.25 um at terminals",
+    "dofs": 450086,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.0003284920743222688,
+       "dofs": 108782
+      },
+      {
+       "scale": 0.5,
+       "value": 0.0003284928860725154,
+       "dofs": 221474
+      },
+      {
+       "scale": 0.25,
+       "value": 0.0003284932432314499,
+       "dofs": 450086
+      }
+     ],
+     "extrapolated": 0.0003284935238406502,
+     "observed_order": 1.1844697060867295,
+     "error_estimate_pct": 8.542305400218868e-05,
+     "last_change_pct": 0.00010872641732939128,
+     "monotone": true,
+     "extrapolation_band_pct": 5.9322132356817474e-05
+    },
+    "entities": [
+     {
+      "benchmark": "V4a"
+     }
+    ],
+    "runtime_s": 43.201243875024375,
+    "current_balance_rel": 6.252776074688882e-13,
+    "cross_checks": [
+     {
+      "method": "rho ln(b/a) / (2 pi t) (tier 0, exact)",
+      "value": 0.0003284727357134528
+     }
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "V_probe1",
+   "tool_value": 0.0008267439187063548,
+   "reference_value": 0.0008267439187063548,
+   "unit": "V",
+   "error_pct": 0.0006974988183451541,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.0006974988183451541,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    -0.0125,
+    -0.0125,
+    0.0
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): probe potential",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.0008267411096451827,
+       "dofs": 39817
+      },
+      {
+       "scale": 0.5,
+       "value": 0.0008267468761742464,
+       "dofs": 80021
+      },
+      {
+       "scale": 0.25,
+       "value": 0.0008267439187063548,
+       "dofs": 229765
+      }
+     ],
+     "extrapolated": 0.0008267439187063548,
+     "observed_order": null,
+     "error_estimate_pct": 0.0006974988183451541,
+     "last_change_pct": -0.00035772478329171244,
+     "monotone": false,
+     "extrapolation_band_pct": 0.0006974988183451541
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "probe_m": [
+     -0.0125,
+     -0.0125,
+     0.0
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "V_probe2",
+   "tool_value": 0.0004579459555904763,
+   "reference_value": 0.00045794654728605446,
+   "unit": "V",
+   "error_pct": -0.00012920625380276524,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.00012920625380276524,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    0.0,
+    -0.0125,
+    0.0
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): probe potential",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.00045794404634762404,
+       "dofs": 39817
+      },
+      {
+       "scale": 0.5,
+       "value": 0.0004579453308181303,
+       "dofs": 80021
+      },
+      {
+       "scale": 0.25,
+       "value": 0.0004579459555904763,
+       "dofs": 229765
+      }
+     ],
+     "extrapolated": 0.00045794654728605446,
+     "observed_order": 1.039771261063261,
+     "error_estimate_pct": 0.00012920625380276524,
+     "last_change_pct": 0.00013642927475902497,
+     "monotone": true,
+     "extrapolation_band_pct": 8.692535998627351e-05
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "probe_m": [
+     0.0,
+     -0.0125,
+     0.0
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "V_probe3",
+   "tool_value": 0.00025964515840148027,
+   "reference_value": 0.00025964515840148027,
+   "unit": "V",
+   "error_pct": 0.00021669525085433853,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.00021669525085433853,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    0.0125,
+    -0.0125,
+    0.0
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): probe potential",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.0002596450851049939,
+       "dofs": 39817
+      },
+      {
+       "scale": 0.5,
+       "value": 0.00025964459576275294,
+       "dofs": 80021
+      },
+      {
+       "scale": 0.25,
+       "value": 0.00025964515840148027,
+       "dofs": 229765
+      }
+     ],
+     "extrapolated": 0.00025964515840148027,
+     "observed_order": null,
+     "error_estimate_pct": 0.00021669525085433853,
+     "last_change_pct": 0.00021669525085433853,
+     "monotone": false,
+     "extrapolation_band_pct": 0.00021669525085433853
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "probe_m": [
+     0.0125,
+     -0.0125,
+     0.0
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "V_probe4",
+   "tool_value": 0.0004579459294100233,
+   "reference_value": 0.0004579459294100233,
+   "unit": "V",
+   "error_pct": 0.00014897652045700244,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.00014897652045700244,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    -0.0125,
+    0.0,
+    0.0
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): probe potential",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.00045794515892951437,
+       "dofs": 39817
+      },
+      {
+       "scale": 0.5,
+       "value": 0.0004579452471781121,
+       "dofs": 80021
+      },
+      {
+       "scale": 0.25,
+       "value": 0.0004579459294100233,
+       "dofs": 229765
+      }
+     ],
+     "extrapolated": 0.0004579459294100233,
+     "observed_order": null,
+     "error_estimate_pct": 0.00014897652045700244,
+     "last_change_pct": 0.00014897652045700244,
+     "monotone": false,
+     "extrapolation_band_pct": 0.00014897652045700244
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "probe_m": [
+     -0.0125,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "V_probe5",
+   "tool_value": 0.0002732991248557732,
+   "reference_value": 0.0002733013075329959,
+   "unit": "V",
+   "error_pct": -0.000798634021337349,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.000798634021337349,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): probe potential",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.00027329744833102675,
+       "dofs": 39817
+      },
+      {
+       "scale": 0.5,
+       "value": 0.0002732984052249082,
+       "dofs": 80021
+      },
+      {
+       "scale": 0.25,
+       "value": 0.0002732991248557732,
+       "dofs": 229765
+      }
+     ],
+     "extrapolated": 0.0002733013075329959,
+     "observed_order": 0.41110187504786655,
+     "error_estimate_pct": 0.000798634021337349,
+     "last_change_pct": 0.00026331253909761895,
+     "monotone": true,
+     "extrapolation_band_pct": 0.00045582864801552706
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "probe_m": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "V_probe6",
+   "tool_value": 0.00012969416889419455,
+   "reference_value": 0.00012969419598533015,
+   "unit": "V",
+   "error_pct": -2.0888471831663225e-05,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 2.0888471831663225e-05,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    0.0125,
+    0.0,
+    0.0
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): probe potential",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.00012969259901300163,
+       "dofs": 39817
+      },
+      {
+       "scale": 0.5,
+       "value": 0.00012969398798582562,
+       "dofs": 80021
+      },
+      {
+       "scale": 0.25,
+       "value": 0.00012969416889419455,
+       "dofs": 229765
+      }
+     ],
+     "extrapolated": 0.00012969419598533015,
+     "observed_order": 2.9406873179016046,
+     "error_estimate_pct": 2.0888471831663225e-05,
+     "last_change_pct": 0.00013948843689389417,
+     "monotone": true,
+     "extrapolation_band_pct": 1.848134741382812e-05
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "probe_m": [
+     0.0125,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "V_probe7",
+   "tool_value": 0.00025964518845994337,
+   "reference_value": 0.0002596471876435837,
+   "unit": "V",
+   "error_pct": -0.0007699616000080026,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0007699616000080026,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    -0.0125,
+    0.0125,
+    0.0
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): probe potential",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.000259644250255909,
+       "dofs": 39817
+      },
+      {
+       "scale": 0.5,
+       "value": 0.00025964476434471963,
+       "dofs": 80021
+      },
+      {
+       "scale": 0.25,
+       "value": 0.00025964518845994337,
+       "dofs": 229765
+      }
+     ],
+     "extrapolated": 0.0002596471876435837,
+     "observed_order": 0.27756134175160085,
+     "error_estimate_pct": 0.0007699616000080026,
+     "last_change_pct": 0.00016334414908683524,
+     "monotone": true,
+     "extrapolation_band_pct": 0.00042190038485437304
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "probe_m": [
+     -0.0125,
+     0.0125,
+     0.0
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "V_probe8",
+   "tool_value": 0.00012969416492375073,
+   "reference_value": 0.00012969416492375073,
+   "unit": "V",
+   "error_pct": 0.00152633621914533,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.00152633621914533,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    0.0,
+    0.0125,
+    0.0
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): probe potential",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 0.00012969227598007486,
+       "dofs": 39817
+      },
+      {
+       "scale": 0.5,
+       "value": 0.0001296942555490882,
+       "dofs": 80021
+      },
+      {
+       "scale": 0.25,
+       "value": 0.00012969416492375073,
+       "dofs": 229765
+      }
+     ],
+     "extrapolated": 0.00012969416492375073,
+     "observed_order": null,
+     "error_estimate_pct": 0.00152633621914533,
+     "last_change_pct": -6.987618720437993e-05,
+     "monotone": false,
+     "extrapolation_band_pct": 0.00152633621914533
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "probe_m": [
+     0.0,
+     0.0125,
+     0.0
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "V_probe9",
+   "tool_value": 7.129549941099588e-05,
+   "reference_value": 7.129549941099588e-05,
+   "unit": "V",
+   "error_pct": 0.0013351522157346069,
+   "tolerance_pct": 3.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": "non-monotone",
+   "error_estimate_pct": 0.0013351522157346069,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    0.0125,
+    0.0125,
+    0.0
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): probe potential",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 7.129459291352757e-05,
+       "dofs": 39817
+      },
+      {
+       "scale": 0.5,
+       "value": 7.129454750755577e-05,
+       "dofs": 80021
+      },
+      {
+       "scale": 0.25,
+       "value": 7.129549941099588e-05,
+       "dofs": 229765
+      }
+     ],
+     "extrapolated": 7.129549941099588e-05,
+     "observed_order": null,
+     "error_estimate_pct": 0.0013351522157346069,
+     "last_change_pct": 0.0013351522157346069,
+     "monotone": false,
+     "extrapolation_band_pct": 0.0013351522157346069
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "probe_m": [
+     0.0125,
+     0.0125,
+     0.0
+    ]
+   }
+  },
+  {
+   "benchmark": "V4b",
+   "quantity": "J_map_L2",
+   "tool_value": 0.004985925295155705,
+   "reference_value": 0.0,
+   "unit": "1",
+   "error_pct": 0.4985925295155705,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.4985925295155705,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": "full_maps/V4b_J.csv",
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D DC sheet FEM (P2): |J| map on the 41 x 41 grid, J recovered by L2 projection",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P2 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh triangles, 114802 elements, h = 0.25 mm, 9.38 um at terminals",
+    "dofs": 229765,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "equipotential terminals; insulating copper edges",
+    "convergence": {
+     "method": "relative L2 of the J map vs its pointwise Richardson extrapolation (order from the map norms)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "dofs": 39817,
+       "map_L2_vs_converged": 0.0055268826963219145
+      },
+      {
+       "scale": 0.5,
+       "dofs": 80021,
+       "map_L2_vs_converged": 0.005964365693656994
+      },
+      {
+       "scale": 0.25,
+       "dofs": 229765,
+       "map_L2_vs_converged": 0.004985925295155705
+      }
+     ],
+     "observed_order": 0.2585074495343881,
+     "extrapolated": 0.0,
+     "error_estimate_pct": 0.4985925295155705,
+     "monotone": true,
+     "map_change_last_two_pct": [
+      0.11704896851948178,
+      0.09784735592819445
+     ],
+     "grid": "41 x 41, 1516 points used (excluded within 0.2 mm of via holes and the plane edge)"
+    },
+    "entities": [
+     {
+      "benchmark": "V4b"
+     }
+    ],
+    "runtime_s": 69.000584082969,
+    "current_balance_rel": 1.6433854277408955e-11,
+    "J_max_A_per_m2": 8010722.796813991
+   }
+  },
+  {
+   "benchmark": "V5a",
+   "quantity": "L_dc",
+   "tool_value": 4.150711900408219e-08,
+   "reference_value": 4.1743172333816724e-08,
+   "unit": "H",
+   "error_pct": -0.5654896754056729,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "thin-wire partial inductance (Ruehli/Grover) + mu0/8pi internal, +-0.5 %",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 filament PEEC (round wire as 208 square filaments per side, exact Hoer-Love/Ruehli partial inductances), loop L = I^T Lp I with the DC current distribution",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "832 filaments, 5 nodes, 829 mesh currents",
+    "dofs": 829,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 4.147373420985649e-08
+      },
+      {
+       "scale": 0.6666666666666666,
+       "value": 4.174174263164803e-08
+      },
+      {
+       "scale": 0.5,
+       "value": 4.150711900408219e-08
+      }
+     ],
+     "extrapolated": 4.150711900408219e-08,
+     "observed_order": null,
+     "error_estimate_pct": 0.6456926624205861,
+     "last_change_pct": -0.5652611725298483,
+     "monotone": false,
+     "extrapolation_band_pct": 0.6456926624205861
+    },
+    "entities": [
+     {
+      "benchmark": "V5a"
+     }
+    ],
+    "runtime_s": 0.34623554203426465,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "Ruehli/Grover thin-wire partial inductance + mu0/8pi internal (tier 0)",
+      "value": 4.1743172333816724e-08,
+      "diff_pct_tool_vs_this": -0.5654896754056729
+     },
+     {
+      "method": "PyPEEC 5.8.0 voxel PEEC, k = 4 voxels across the equal-GMD square wire, 1 kHz (DC distribution); optional cross-check",
+      "value": 4.1424827746800326e-08,
+      "runtime_s": 0.5833746669813991,
+      "diff_pct_tool_vs_this": 0.19865202043772826
+     },
+     {
+      "method": "FastHenry",
+      "value": null,
+      "applicable": false,
+      "note": "not on PATH (optional, user-installed; never bundled)"
+     }
+    ],
+    "R_ohm": 0.005255932840666753,
+    "subdivision_levels": [
+     8,
+     12,
+     16
+    ]
+   }
+  },
+  {
+   "benchmark": "V5a",
+   "quantity": "L_1MHz",
+   "tool_value": 4.0113610849277934e-08,
+   "reference_value": 4.0302478042120956e-08,
+   "unit": "H",
+   "error_pct": -0.4686242683281968,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "thin-wire partial inductance (surface current) + exact Bessel internal inductance at 1 MHz, +-0.5 %",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 filament PEEC (round wire as 208 square filaments per side, exact Hoer-Love/Ruehli partial inductances), loop L = Im(Z)/omega",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "832 filaments, 5 nodes, 829 mesh currents",
+    "dofs": 829,
+    "frequency_hz": 1000000.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 4.012556488651955e-08
+      },
+      {
+       "scale": 0.6666666666666666,
+       "value": 4.034699278089037e-08
+      },
+      {
+       "scale": 0.5,
+       "value": 4.0113610849277934e-08
+      }
+     ],
+     "extrapolated": 4.0113610849277934e-08,
+     "observed_order": null,
+     "error_estimate_pct": 0.5818023525464693,
+     "last_change_pct": -0.5818023525464693,
+     "monotone": false,
+     "extrapolation_band_pct": 0.5818023525464693
+    },
+    "entities": [
+     {
+      "benchmark": "V5a"
+     }
+    ],
+    "runtime_s": 0.34623554203426465,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "Ruehli/Grover thin-wire partial inductance, surface current (tier 0, f -> inf)",
+      "value": 3.8743172333816724e-08,
+      "diff_pct_tool_vs_this": 3.5372387775923877
+     }
+    ],
+    "R_ohm": 0.011239086890873273,
+    "subdivision_levels": [
+     8,
+     12,
+     16
+    ]
+   }
+  },
+  {
+   "benchmark": "V5a",
+   "quantity": "L_dc_tier2",
+   "tool_value": 4.129218097656756e-08,
+   "reference_value": 4.1743172333816724e-08,
+   "unit": "H",
+   "error_pct": -1.0803955043057663,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "thin-wire partial inductance (Ruehli/Grover) + mu0/8pi internal, +-0.5 %",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 2,
+    "method": "tier-2 3D magnetostatic FEM (A formulation), first-order Nedelec, L = 2W/I^2 from the field energy",
+    "solver": "DOLFINx (FEniCSx) N1curl + PETSc CG/hypre AMS",
+    "solver_version": "DOLFINx 0.11.0 + PETSc 3.25.6 + gmsh 4.15.2",
+    "mesh": "gmsh tetrahedra, octant model: 890648 cells, 0.0437 mm at the wire, graded to 4.2 mm",
+    "dofs": 1075773,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "n x A = 0 on the 100 mm octant box and on the x = 0 / y = 0 mirror planes; n x H = 0 on the loop plane z = 0; uniform J in two mitred cylinders",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 0.7,
+       "value": 4.009904787034131e-08,
+       "dofs": 146590
+      },
+      {
+       "scale": 0.5,
+       "value": 4.090337960019974e-08,
+       "dofs": 383771
+      },
+      {
+       "scale": 0.35,
+       "value": 4.129218097656756e-08,
+       "dofs": 1075773
+      }
+     ],
+     "extrapolated": 4.165597271643843e-08,
+     "observed_order": 2.038111123706659,
+     "error_estimate_pct": 0.8733243185731914,
+     "last_change_pct": 0.9415859544654576,
+     "monotone": true,
+     "extrapolation_band_pct": 0.5887377160350235
+    },
+    "entities": [
+     {
+      "benchmark": "V5a"
+     }
+    ],
+    "runtime_s": 222.25682008301374,
+    "solver_detail": {
+     "ksp": "cg",
+     "pc": "hypre AMS (discrete gradient, edge constant vectors)",
+     "rtol": 1e-10,
+     "iterations": 19,
+     "converged_reason": 2,
+     "gauge": "eps A mass term 1e-6/(mu0 (10 mm)^2) (absorbs the discrete divergence of J on the faceted wire surface)"
+    },
+    "symmetry": "octant (x >= 0, y >= 0, z >= 0); L = 8 x octant energy",
+    "cross_checks": [
+     {
+      "method": "tier-1 PEEC (same loop)",
+      "value": null,
+      "note": "see the V5a L_dc row"
+     }
+    ],
+    "extrapolated": {
+     "value": 4.165597271643843e-08,
+     "observed_order": 2.038111123706659,
+     "error_pct": -0.20889552111891665,
+     "note": "Richardson extrapolation of the three mesh levels; the row's tool value stays the finest mesh"
+    }
+   }
+  },
+  {
+   "benchmark": "V5b",
+   "quantity": "L_dc",
+   "tool_value": 2.2191585041830856e-08,
+   "reference_value": 2.2185531720063966e-08,
+   "unit": "H",
+   "error_pct": 0.027284997462625957,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.027284997462625957,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (trace and plane as graded cell grids, via barrel, pad-sized port with its current column), loop L = I^T Lp I with the DC current distribution",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "19186 filaments, 9762 nodes, 9425 mesh currents",
+    "dofs": 9425,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 2.0,
+       "value": 2.2231182107201513e-08,
+       "dofs": 1505
+      },
+      {
+       "scale": 1.0,
+       "value": 2.220215509162712e-08,
+       "dofs": 3796
+      },
+      {
+       "scale": 0.5,
+       "value": 2.2191585041830856e-08,
+       "dofs": 9425
+      }
+     ],
+     "extrapolated": 2.2185531720063966e-08,
+     "observed_order": 1.4574140748760482,
+     "error_estimate_pct": 0.027284997462625957,
+     "last_change_pct": -0.047630891512885055,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0200015339238131
+    },
+    "entities": [
+     {
+      "benchmark": "V5b"
+     }
+    ],
+    "runtime_s": 237.5666331250104,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "PyPEEC 5.8.0 voxel PEEC, 0.25 mm voxels, port across the gap (1 mm), 0.3 mm via column; optional cross-check (first-order staircase convergence, J1 trial)",
+      "value": 2.2210406122043705e-08,
+      "runtime_s": 1.928112499997951,
+      "diff_pct_tool_vs_this": -0.08473991924969747
+     },
+     {
+      "method": "FastHenry",
+      "value": null,
+      "applicable": false,
+      "note": "not on PATH (optional, user-installed; never bundled)"
+     },
+     {
+      "method": "Ruehli/Grover rectangular trace loop without a return plane (tier 0)",
+      "value": null,
+      "applicable": false,
+      "note": "a return plane 0.2 mm below changes L completely; no closed form applies"
+     }
+    ],
+    "R_ohm": 0.020605035245793105,
+    "grid": {
+     "h_min_m": 5e-05,
+     "h_max_m": 0.0005,
+     "nx": 101,
+     "ny": 81
+    },
+    "levels_R_ohm": [
+     0.02041974392020768,
+     0.020452561797905482,
+     0.020605035245793105
+    ],
+    "cross_check_spread": {
+     "methods": [
+      "tool (tier-1 PEEC)",
+      "PyPEEC 5.8.0 voxel PEEC"
+     ],
+     "values": [
+      2.2191585041830856e-08,
+      2.2210406122043705e-08
+     ],
+     "spread_pct": 0.08477583873834253,
+     "note": "spread (max - min) / mean of the tool and the available PEEC cross-checks: an uncertainty indicator until a COMSOL/Maxwell reference exists"
+    }
+   }
+  },
+  {
+   "benchmark": "V5b",
+   "quantity": "L_1MHz",
+   "tool_value": 6.504075208276682e-09,
+   "reference_value": 6.499138040458408e-09,
+   "unit": "H",
+   "error_pct": 0.07596650182746194,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.07596650182746194,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (trace and plane as graded cell grids, via barrel, pad-sized port with its current column), loop L = Im(Z)/omega",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "19186 filaments, 9762 nodes, 9425 mesh currents",
+    "dofs": 9425,
+    "frequency_hz": 1000000.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 2.0,
+       "value": 6.573512300719859e-09,
+       "dofs": 1505
+      },
+      {
+       "scale": 1.0,
+       "value": 6.518300456910171e-09,
+       "dofs": 3796
+      },
+      {
+       "scale": 0.5,
+       "value": 6.504075208276682e-09,
+       "dofs": 9425
+      }
+     ],
+     "extrapolated": 6.499138040458408e-09,
+     "observed_order": 1.9565239123588687,
+     "error_estimate_pct": 0.07596650182746194,
+     "last_change_pct": -0.21871285583208444,
+     "monotone": true,
+     "extrapolation_band_pct": 0.06040360398296453
+    },
+    "entities": [
+     {
+      "benchmark": "V5b"
+     }
+    ],
+    "runtime_s": 237.5666331250104,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "PyPEEC 5.8.0 voxel PEEC, 0.25 mm voxels, port across the gap (1 mm), 0.3 mm via column; optional cross-check (first-order staircase convergence, J1 trial)",
+      "value": 6.4619174537260206e-09,
+      "runtime_s": 3.4958359579904936,
+      "diff_pct_tool_vs_this": 0.6524031737105056
+     },
+     {
+      "method": "Ruehli/Grover rectangular trace loop without a return plane (tier 0)",
+      "value": null,
+      "applicable": false,
+      "note": "a return plane 0.2 mm below changes L completely; no closed form applies"
+     }
+    ],
+    "R_ohm": 0.02973513549347345,
+    "grid": {
+     "h_min_m": 5e-05,
+     "h_max_m": 0.0005,
+     "nx": 101,
+     "ny": 81
+    },
+    "levels_R_ohm": [
+     0.02939224266668174,
+     0.029556409822675975,
+     0.02973513549347345
+    ],
+    "cross_check_spread": {
+     "methods": [
+      "tool (tier-1 PEEC)",
+      "PyPEEC 5.8.0 voxel PEEC"
+     ],
+     "values": [
+      6.504075208276682e-09,
+      6.4619174537260206e-09
+     ],
+     "spread_pct": 0.650281943691152,
+     "note": "spread (max - min) / mean of the tool and the available PEEC cross-checks: an uncertainty indicator until a COMSOL/Maxwell reference exists"
+    }
+   }
+  },
+  {
+   "benchmark": "V5b",
+   "quantity": "L_dc_tier2",
+   "tool_value": 2.175529795531298e-08,
+   "reference_value": 2.2191585041830856e-08,
+   "unit": "H",
+   "error_pct": -1.966002363938758,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.6792690059999437,
+   "reference_source": "SELF-REF across tiers: the tool's own tier-1 PEEC value of the same loop (not validated against COMSOL/Maxwell)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 2,
+    "method": "tier-2 3D FEM on a graded tensor grid split into tetrahedra (DOLFINx): P1 DC conduction (CG + BoomerAMG) for R, IR drop and the 3D current density of 1 A; L = 2W/I^2 with W the exact magnetic energy of that current (cell-wise J as rectangular bars, Hoer-Love/Ruehli partial inductances); full profile: N1curl magnetostatic field solve (CG + hypre AMS) on the coarse level as a cross-check",
+    "solver": "DOLFINx P1 conduction (PETSc CG/BoomerAMG) + exact magnetic energy integral of the FEM current (Hoer-Love/Ruehli bars, in-house) + N1curl magnetostatic cross-check (PETSc CG/hypre AMS, coarse level)",
+    "solver_version": "DOLFINx 0.11.0 + PETSc 3.25.6 + gmsh 4.15.2",
+    "mesh": "tensor grid 51 x 45 x 19 hexahedra -> 261630 tetrahedra (Kuhn split), 0.35 mm at the forward-path copper edges graded to 1.75 mm in the copper and 14 mm in the air",
+    "dofs": 2474,
+    "dofs_note": "P1 conduction DOFs of the fine level (L comes from the energy integral of that current; the N1curl field DOFs are in dofs_magnetostatic)",
+    "dofs_magnetostatic": 179649,
+    "cells": 261630,
+    "frequency_hz": 0.0,
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.6,
+       "value": 2.16075209591396e-08,
+       "dofs": 1464
+      },
+      {
+       "scale": 1.0,
+       "value": 2.175529795531298e-08,
+       "dofs": 2474
+      }
+     ],
+     "extrapolated": 2.175529795531298e-08,
+     "observed_order": null,
+     "error_estimate_pct": 0.6792690059999437,
+     "last_change_pct": 0.6792690059999437,
+     "monotone": null,
+     "extrapolation_band_pct": null,
+     "note": "two mesh levels: error estimate = last change (no extrapolation)"
+    },
+    "convergence_per_quantity": {
+     "L_dc": {
+      "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+      "levels": [
+       {
+        "scale": 1.6,
+        "value": 2.16075209591396e-08,
+        "dofs": 1464
+       },
+       {
+        "scale": 1.0,
+        "value": 2.175529795531298e-08,
+        "dofs": 2474
+       }
+      ],
+      "extrapolated": 2.175529795531298e-08,
+      "observed_order": null,
+      "error_estimate_pct": 0.6792690059999437,
+      "last_change_pct": 0.6792690059999437,
+      "monotone": null,
+      "extrapolation_band_pct": null,
+      "note": "two mesh levels: error estimate = last change (no extrapolation)"
+     },
+     "R_dc": {
+      "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+      "levels": [
+       {
+        "scale": 1.6,
+        "value": 0.019625390071678645,
+        "dofs": 1464
+       },
+       {
+        "scale": 1.0,
+        "value": 0.019855234548149713,
+        "dofs": 2474
+       }
+      ],
+      "extrapolated": 0.019855234548149713,
+      "observed_order": null,
+      "error_estimate_pct": 1.157601416964809,
+      "last_change_pct": 1.157601416964809,
+      "monotone": null,
+      "extrapolation_band_pct": null,
+      "note": "two mesh levels: error estimate = last change (no extrapolation)"
+     }
+    },
+    "levels": [
+     {
+      "h_min_m": 0.0005600000000000001,
+      "cells": 146880,
+      "dofs_conduction": 1464,
+      "bars": 1850,
+      "runtime_s": 17.323965958028566,
+      "L_dc_integral": 2.16075209591396e-08,
+      "R_dc": 0.019625390071678645
+     },
+     {
+      "h_min_m": 0.00035,
+      "cells": 261630,
+      "dofs_conduction": 2474,
+      "bars": 3125,
+      "runtime_s": 4.88726999994833,
+      "L_dc_integral": 2.175529795531298e-08,
+      "R_dc": 0.019855234548149713
+     }
+    ],
+    "boundary_conditions": "conduction: 1 V / 0 V on the port terminal faces, insulated elsewhere; magnetic energy: open space (exact integral); field cross-check: n x A = 0 on the air box one region size beyond the cut, eps A gauge 1e-6/(mu0 (10 mm)^2); electrostatics: given net potentials, eps_r in the laminate, natural boundary",
+    "solver_detail": {
+     "conduction": "CG + BoomerAMG, rtol 1e-12",
+     "magnetostatics": "CG + hypre AMS, rtol 1e-07",
+     "electrostatics": "not requested"
+    },
+    "cross_checks": [
+     {
+      "method": "N1curl magnetostatic field energy on the coarse level (lower bound: with a given current the conforming A-formulation underestimates W; converges at first order near thin-copper edges)",
+      "value": 1.9581337850754608e-08,
+      "dofs": 179649,
+      "iterations": 17,
+      "t_solve_s": 13.100415749999229
+     },
+     {
+      "method": "tier-1 sheet-grid PEEC (V5b L_dc row, finest grid)",
+      "value": 2.2191585041830856e-08,
+      "diff_pct_tool_vs_this": -1.966002363938758
+     }
+    ],
+    "runtime_s": 22.74728629202582,
+    "separation": {
+     "net_separation_cells": 0,
+     "antipad_cells": 0,
+     "corner_separation_cells": 0
+    },
+    "notes": [
+     "V5b U-loop: port column between the trace end and the plane",
+     "copper follows the grid (Manhattan edges exact, others as a staircase within one edge cell)",
+     "vias and through-hole barrels: cell columns carrying each barrel's conductance (25 um plating)",
+     "peak |E| is at sharp staircase corners and grows under refinement: screening value only"
+    ],
+    "entities": [
+     {
+      "benchmark": "V5b"
+     }
+    ],
+    "quantity_note": "tier-2 L_dc of the U-loop over its return plane"
+   }
+  },
+  {
+   "benchmark": "V6a",
+   "quantity": "Rac_Rdc",
+   "tool_value": 4.049689921606957,
+   "reference_value": 4.049727622042174,
+   "unit": "1",
+   "error_pct": -0.0009309375527387599,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact Bessel J0/J1, isolated round wire",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D eddy-current A_z (frequency domain), imposed conductor currents, loss integral",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 92530 elements, 46367 vertices",
+    "dofs": 185264,
+    "frequency_hz": 1000000.0,
+    "boundary_conditions": "A_z = 0 on the outer circle; total current imposed per conductor (uniform driving field)",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 2.0,
+       "value": 4.049185397796181,
+       "dofs": 11779
+      },
+      {
+       "scale": 1.0,
+       "value": 4.049580188584157,
+       "dofs": 46693
+      },
+      {
+       "scale": 0.5,
+       "value": 4.049689921606957,
+       "dofs": 185264
+      }
+     ],
+     "extrapolated": 4.049732163347978,
+     "observed_order": 1.8470905740654633,
+     "error_estimate_pct": 0.0010430749323085706,
+     "last_change_pct": 0.0027096648119761774,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0008162080077275132
+    },
+    "entities": [
+     {
+      "benchmark": "V6a"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5.500511905862164e-06,
+     "lc_max_m": 3.125e-05,
+     "d_min_m": 0.00013201228574069194,
+     "d_max_m": 0.0003,
+     "lc_inside_m": 3.125e-05,
+     "balls": []
+    },
+    "runtime_s": 131.10627966595348,
+    "cross_checks": [
+     {
+      "method": "skin-depth shell r/(2 delta) + 1/4 (tier 0)",
+      "value": 4.03752626844244,
+      "diff_pct_tool_vs_this": 0.30126499137823987
+     }
+    ],
+    "skin_depth_m": 6.600614287034597e-05,
+    "loop": {
+     "R_ac_ohm_per_m": 0.08868885959616252,
+     "R_dc_ohm_per_m": 0.021900160583436596,
+     "Rac_Rdc": 4.049689921599898,
+     "L_ohm_per_m": 1.5176724499850946e-07
+    },
+    "per_conductor": {
+     "wire": {
+      "R_ac": 0.08868885959631712,
+      "R_dc": 0.021900160583436596,
+      "Rac_Rdc": 4.049689921606957,
+      "area": 7.853823689771757e-07,
+      "E0": [
+       0.08868885959616252,
+       0.9535817238857591
+      ]
+     }
+    }
+   }
+  },
+  {
+   "benchmark": "V6b",
+   "quantity": "Rac_Rdc",
+   "tool_value": 5.166236365995708,
+   "reference_value": 5.166312020286675,
+   "unit": "1",
+   "error_pct": -0.0014643771160149715,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0014643771160149715,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D eddy-current A_z (frequency domain), imposed conductor currents, loss integral",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 212421 elements, 106306 vertices",
+    "dofs": 425034,
+    "frequency_hz": 1000000.0,
+    "boundary_conditions": "A_z = 0 on the outer circle; total current imposed per conductor (uniform driving field)",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 2.0,
+       "value": 5.164789026792268,
+       "dofs": 27351
+      },
+      {
+       "scale": 1.0,
+       "value": 5.165972578107553,
+       "dofs": 106800
+      },
+      {
+       "scale": 0.5,
+       "value": 5.166236365995708,
+       "dofs": 425034
+      }
+     ],
+     "extrapolated": 5.166312020286675,
+     "observed_order": 2.1656720286708895,
+     "error_estimate_pct": 0.0014643771160149715,
+     "last_change_pct": 0.00510599727668914,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0011974839468305559
+    },
+    "entities": [
+     {
+      "benchmark": "V6b"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5.500511905862164e-06,
+     "lc_max_m": 0.001,
+     "d_min_m": 0.00013201228574069194,
+     "d_max_m": 0.01,
+     "lc_inside_m": 3.125e-05,
+     "balls": []
+    },
+    "runtime_s": 332.283927084005,
+    "cross_checks": [],
+    "skin_depth_m": 6.600614287034597e-05,
+    "loop": {
+     "R_ac_ohm_per_m": 0.22628281212002063,
+     "R_dc_ohm_per_m": 0.0438003211668732,
+     "Rac_Rdc": 5.166236367489504,
+     "L_ohm_per_m": 4.1993501101038007e-07
+    },
+    "per_conductor": {
+     "go": {
+      "R_ac": 0.11314140602729594,
+      "R_dc": 0.0219001605834366,
+      "Rac_Rdc": 5.166236365995708,
+      "area": 7.853823689771756e-07,
+      "E0": [
+       0.11314140606596636,
+       1.3192647462768237
+      ]
+     },
+     "return": {
+      "R_ac": 0.11314140609303536,
+      "R_dc": 0.021900160583436596,
+      "Rac_Rdc": 5.166236368997486,
+      "area": 7.853823689771757e-07,
+      "E0": [
+       -0.11314140605405427,
+       -1.319264744873894
+      ]
+     }
+    }
+   }
+  },
+  {
+   "benchmark": "V6c",
+   "quantity": "Rac_Rdc",
+   "tool_value": 1.4836325039000313,
+   "reference_value": 1.4836395875924309,
+   "unit": "1",
+   "error_pct": -0.0004774537198107834,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.0004774537198107834,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D eddy-current A_z (frequency domain), imposed conductor currents, loss integral",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 176065 elements, 88081 vertices",
+    "dofs": 352228,
+    "frequency_hz": 10000000.0,
+    "boundary_conditions": "A_z = 0 on the outer circle; total current imposed per conductor (uniform driving field)",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 2.0,
+       "value": 1.4831405207335313,
+       "dofs": 78619
+      },
+      {
+       "scale": 1.4142135623730951,
+       "value": 1.4835801297408449,
+       "dofs": 174104
+      },
+      {
+       "scale": 1.0,
+       "value": 1.4836325039000313,
+       "dofs": 352228
+      }
+     ],
+     "extrapolated": 1.4836395875924309,
+     "observed_order": 6.1385877267820295,
+     "error_estimate_pct": 0.0004774537198107834,
+     "last_change_pct": 0.003530130207365187,
+     "monotone": true,
+     "extrapolation_band_pct": 0.00042662629557135335
+    },
+    "entities": [
+     {
+      "benchmark": "V6c"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 5.218243775819435e-06,
+     "lc_max_m": 0.0026666666666666666,
+     "d_min_m": 2.087297510327774e-05,
+     "d_max_m": 0.004,
+     "lc_inside_m": 1.3999999999999998e-05,
+     "balls": []
+    },
+    "runtime_s": 99.68214037496364,
+    "cross_checks": [
+     {
+      "method": "skin-depth shell, no proximity (tier 0)",
+      "value": null,
+      "applicable": false,
+      "note": "not applicable: t/delta = 1.68 < 2; return plane present: proximity crowding not in the skin-shell model",
+      "shell_value": 1.0
+     }
+    ],
+    "skin_depth_m": 2.087297510327774e-05,
+    "loop": {
+     "R_ac_ohm_per_m": 1.065985561159439,
+     "R_dc_ohm_per_m": 0.5159999999999987,
+     "Rac_Rdc": 2.065863490619073,
+     "L_ohm_per_m": 1.7342177503183778e-07
+    },
+    "per_conductor": {
+     "trace": {
+      "R_ac": 0.7290994019165851,
+      "R_dc": 0.4914285714285702,
+      "Rac_Rdc": 1.4836325039000313,
+      "area": 3.500000000000008e-08,
+      "E0": [
+       1.045011206022356,
+       10.618558729618513
+      ]
+     },
+     "plane": {
+      "R_ac": 0.3368861592428085,
+      "R_dc": 0.024571428571428522,
+      "Rac_Rdc": 13.710483224998049,
+      "area": 7.000000000000013e-07,
+      "E0": [
+       -0.020974355137083053,
+       -0.27785275863195563
+      ]
+     }
+    }
+   }
+  },
+  {
+   "benchmark": "V7a",
+   "quantity": "E_peak",
+   "tool_value": 805240.0929013091,
+   "reference_value": 802278.1617244771,
+   "unit": "V/m",
+   "error_pct": 0.36919005379199954,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact image line-charge solution",
+   "tool_location_m": [
+    0.0010000390394378808,
+    -6.248032794662251e-06
+   ],
+   "peak_location_error_mm": 0.006248154758077382,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D electrostatics, peak |E| on the conductor surface by consistent flux recovery (eps-weighted boundary projection of the FE residual)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 571961 elements, 287494 vertices",
+    "dofs": 1146949,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "conductors at +-V/2 (half model: V = 0 on the symmetry line x = 0); open circle 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 812916.5551943175,
+       "dofs": 73078
+      },
+      {
+       "scale": 0.5,
+       "value": 807941.5409731183,
+       "dofs": 288129
+      },
+      {
+       "scale": 0.25,
+       "value": 805240.0929013091,
+       "dofs": 1146949
+      }
+     ],
+     "extrapolated": 802030.236136579,
+     "observed_order": 0.8809676994038186,
+     "error_estimate_pct": 0.4002164282723589,
+     "last_change_pct": -0.33548355274707214,
+     "monotone": true,
+     "extrapolation_band_pct": 0.2593750019492713
+    },
+    "entities": [
+     {
+      "benchmark": "V7a"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 1.25e-06,
+     "lc_max_m": 0.001,
+     "d_min_m": 5e-05,
+     "d_max_m": 0.03,
+     "lc_inside_m": null,
+     "balls": []
+    },
+    "runtime_s": 188.71385150001151,
+    "cross_checks": [
+     {
+      "method": "naive V/gap screen (tier 0, screen only)",
+      "value": 500000.0,
+      "diff_pct_tool_vs_this": 61.048018580261825
+     },
+     {
+      "method": "tier-0 conservative flag bound (rounded-edge two-cylinder model x 1.25)",
+      "value": 1500000.0,
+      "diff_pct_tool_vs_this": -46.31732713991273
+     },
+     {
+      "method": "exact image solution",
+      "value": 802278.1617244771,
+      "diff_pct_tool_vs_this": 0.36919005379199954
+     }
+    ],
+    "h_peak_m": 1.2496387573346614e-06,
+    "peak_conductor": "cyl_pos",
+    "er_at_peak": 1.0
+   },
+   "location_tolerance_mm": 0.1
+  },
+  {
+   "benchmark": "V7b",
+   "quantity": "E_peak",
+   "tool_value": 6935454.717062588,
+   "reference_value": 6878280.943506353,
+   "unit": "V/m",
+   "error_pct": 0.831221841995446,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "SELF-REF",
+   "self_ref_ok": true,
+   "convergence_note": null,
+   "error_estimate_pct": 0.831221841995446,
+   "reference_source": "SELF-REF: the tool's own converged solution (Richardson over 3 mesh levels); not validated against COMSOL/Maxwell until reference files are supplied",
+   "tool_location_m": [
+    0.00025000543931498573,
+    1.793628710541628e-05
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2D electrostatics, peak |E| on the conductor surface by consistent flux recovery (eps-weighted boundary projection of the FE residual)",
+    "solver": "pcb-em-sim fem2d (scikit-fem P2 Lagrange + gmsh)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "gmsh 4.15.2 triangles: 208005 elements, 105450 vertices",
+    "dofs": 418905,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "conductors at +-V/2 (half model: V = 0 on the symmetry line x = 0); open circle 0 V",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 0.5,
+       "value": 6995811.870051793,
+       "dofs": 104848
+      },
+      {
+       "scale": 0.3535533905932738,
+       "value": 6960254.637946481,
+       "dofs": 211715
+      },
+      {
+       "scale": 0.25,
+       "value": 6935454.717062588,
+       "dofs": 418905
+      }
+     ],
+     "extrapolated": 6878280.943506353,
+     "observed_order": 1.0396150122589456,
+     "error_estimate_pct": 0.831221841995446,
+     "last_change_pct": -0.35758175773075607,
+     "monotone": true,
+     "extrapolation_band_pct": 0.48968426281013044
+    },
+    "entities": [
+     {
+      "benchmark": "V7b"
+     }
+    ],
+    "mesh_spec_finest": {
+     "lc_min_m": 1.09375e-06,
+     "lc_max_m": 0.001,
+     "d_min_m": 1.75e-05,
+     "d_max_m": 0.003,
+     "lc_inside_m": null,
+     "balls": [
+      [
+       0.0002675,
+       1.75e-05,
+       2.2749999999999997e-05,
+       1.0937499999999999e-07
+      ]
+     ]
+    },
+    "runtime_s": 41.36757408303674,
+    "cross_checks": [
+     {
+      "method": "naive V/gap screen (tier 0, screen only)",
+      "value": 2000000.0,
+      "diff_pct_tool_vs_this": 246.77273585312938
+     },
+     {
+      "method": "tier-0 conservative flag bound (rounded-edge two-cylinder model x 1.25)",
+      "value": 11153111.206565972,
+      "diff_pct_tool_vs_this": -37.81596373772727
+     }
+    ],
+    "h_peak_m": 1.0908290165212802e-07,
+    "peak_conductor": "trace_pos",
+    "er_at_peak": 1.0
+   }
+  },
+  {
+   "benchmark": "V8a",
+   "quantity": "H",
+   "tool_value": 35.77996087508164,
+   "reference_value": 35.77708763999664,
+   "unit": "A/m",
+   "error_pct": 0.008030936206760488,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact Biot-Savart, circular filament on axis",
+   "tool_location_m": [
+    0.0,
+    0.0,
+    0.005
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 PEEC filament currents + exact Biot-Savart of straight segments (polygonal loop)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "128 filaments, 129 nodes, 1 mesh currents",
+    "dofs": 1,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 35.822975220931426
+      },
+      {
+       "scale": 0.5,
+       "value": 35.78857640988719
+      },
+      {
+       "scale": 0.25,
+       "value": 35.77996087508164
+      }
+     ],
+     "extrapolated": 35.77708197639947,
+     "observed_order": 1.9973464416711293,
+     "error_estimate_pct": 0.008046767715904237,
+     "last_change_pct": -0.02407921807301369,
+     "monotone": true,
+     "extrapolation_band_pct": 0.006435044790465282
+    },
+    "entities": [
+     {
+      "benchmark": "V8a"
+     }
+    ],
+    "runtime_s": 4.6979999170289375,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [
+     {
+      "method": "exact on-axis formula I R^2 / (2 (R^2 + z^2)^1.5) (tier 0)",
+      "value": 35.77708763999664,
+      "diff_pct_tool_vs_this": 0.008030936206759876
+     }
+    ],
+    "probe_m": [
+     0,
+     0,
+     0.005
+    ]
+   }
+  },
+  {
+   "benchmark": "V8b",
+   "quantity": "H_center",
+   "tool_value": 36.388525443790684,
+   "reference_value": 36.385850724238225,
+   "unit": "A/m",
+   "error_pct": 0.007350988088008309,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact Biot-Savart, rectangular filament",
+   "tool_location_m": [
+    0.0,
+    0.0,
+    0.005
+   ],
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 PEEC currents of the round-wire loop (r 0.25 mm, 448 filaments) + exact Biot-Savart per filament",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "448 filaments, 5 nodes, 445 mesh currents",
+    "dofs": 445,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "single PEEC solution (currents of a series loop are exact); the field is exact Biot-Savart of the filament currents",
+     "levels": [],
+     "extrapolated": null,
+     "error_estimate_pct": null,
+     "monotone": null,
+     "observed_order": null,
+     "last_change_pct": null,
+     "extrapolation_band_pct": null
+    },
+    "entities": [
+     {
+      "benchmark": "V8b"
+     }
+    ],
+    "runtime_s": 0.6866886669886298,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "probe_m": [
+     0.0,
+     0.0,
+     0.005
+    ],
+    "cross_checks": [
+     {
+      "method": "exact Biot-Savart of the centre-line filament (tier 0)",
+      "value": 36.38585072423822
+     }
+    ],
+    "grid": "41 x 41 points, z = 5 mm, 1681 used (excluded within 0.2 mm of copper)"
+   }
+  },
+  {
+   "benchmark": "V8b",
+   "quantity": "H_peak",
+   "tool_value": 36.63786424555874,
+   "reference_value": 36.63394517202661,
+   "unit": "A/m",
+   "error_pct": 0.010697929239474465,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact Biot-Savart max of |H| over the 41 x 41 map grid",
+   "tool_location_m": [
+    0.004,
+    0.0,
+    0.005
+   ],
+   "peak_location_error_mm": 0.0,
+   "map_file": "full_maps/V8b_H.csv",
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 PEEC currents of the round-wire loop (r 0.25 mm, 448 filaments) + exact Biot-Savart per filament; peak of |H| over the map grid",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "448 filaments, 5 nodes, 445 mesh currents",
+    "dofs": 445,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "single PEEC solution (currents of a series loop are exact); the field is exact Biot-Savart of the filament currents",
+     "levels": [],
+     "extrapolated": null,
+     "error_estimate_pct": null,
+     "monotone": null,
+     "observed_order": null,
+     "last_change_pct": null,
+     "extrapolation_band_pct": null
+    },
+    "entities": [
+     {
+      "benchmark": "V8b"
+     }
+    ],
+    "runtime_s": 0.6866886669886298,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "h_peak_m": 0.00025,
+    "cross_checks": [],
+    "grid": "41 x 41 points, z = 5 mm, 1681 used (excluded within 0.2 mm of copper)"
+   },
+   "location_tolerance_mm": 0.5
+  },
+  {
+   "benchmark": "V8b",
+   "quantity": "map_L2",
+   "tool_value": 0.0001296193741004933,
+   "reference_value": 0.0,
+   "unit": "1",
+   "error_pct": 0.01296193741004933,
+   "tolerance_pct": 10.0,
+   "tolerance_source": "brief",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "relative L2 of |H| map vs exact Biot-Savart on the grid above (the value is the error itself)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": "full_maps/V8b_H.csv",
+   "provenance": {
+    "tier": 1,
+    "method": "tier-1 PEEC currents of the round-wire loop (r 0.25 mm, 448 filaments) + exact Biot-Savart per filament; relative L2 of the H map vs exact filament Biot-Savart",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "solver_version": "pcb-em-sim 0.2.0; numpy 2.5.5 + scipy 1.18.1 + shapely 2.2.0",
+    "mesh": "448 filaments, 5 nodes, 445 mesh currents",
+    "dofs": 445,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "open space (PEEC: no truncation); 1 V lumped port, 1 A normalised",
+    "convergence": {
+     "method": "single PEEC solution (currents of a series loop are exact); the field is exact Biot-Savart of the filament currents",
+     "levels": [],
+     "extrapolated": null,
+     "error_estimate_pct": null,
+     "monotone": null,
+     "observed_order": null,
+     "last_change_pct": null,
+     "extrapolation_band_pct": null
+    },
+    "entities": [
+     {
+      "benchmark": "V8b"
+     }
+    ],
+    "runtime_s": 0.6866886669886298,
+    "accuracy_note": "Tier-1 PCB loop-L accuracy: about 1-2 % at DC (three engines agree in the J1 trials) and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell (the 1 MHz return-current redistribution is the uncertain part).",
+    "cross_checks": [],
+    "grid": "41 x 41 points, z = 5 mm, 1681 used (excluded within 0.2 mm of copper)"
+   }
+  }
+ ],
+ "summary": {
+  "passed": 13,
+  "failed": 0,
+  "self_ref": 26,
+  "self_ref_converged": 26,
+  "not_run": 0
+ }
+}

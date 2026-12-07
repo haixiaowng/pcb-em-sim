@@ -1,0 +1,47 @@
+pcb-em-sim 0.2.0 benchmarks, profile full, Apple M3 (8 cores), 489.3 s
+benchmark quantity      tool value     reference unit     error %  tol %  status                       loc. err mm  reference source
+------------------------------------------------------------------------------------------------------------------------------------
+V1a       Z0                50.611        50.617 ohm       -0.013      3  PASS                                   -  Hammerstad & Jensen 1980, t=0 (Z0 < 0.03 %)
+V1a       eeff              3.3257        3.3255 1         +0.008      3  PASS                                   -  Hammerstad & Jensen 1980, t=0 (< 0.2 %)
+V1b       Z0                50.158        50.158 ohm       -0.001      3  SELF-REF ok                            -  own converged solution (not validated)
+V1b       eeff              3.3025        3.3022 1         +0.011      3  SELF-REF ok                            -  own converged solution (not validated)
+V2        Z0                47.879        47.912 ohm       -0.070      3  PASS                                   -  Cohn 1954 exact conformal map, t=0
+V3        Z0_even           62.597        62.597 ohm       -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+V3        Z0_odd            31.635        31.638 ohm       -0.007      3  SELF-REF ok                            -  own converged solution (not validated)
+V3        C11          1.39523e-10   1.39519e-10 F/m       +0.003     3*  SELF-REF ok                            -  own converged solution (not validated)
+V3        C12         -3.90408e-11  -3.90378e-11 F/m       -0.008     3*  SELF-REF ok                            -  own converged solution (not validated)
+V3        L11          2.86213e-07   2.86220e-07 H/m       -0.003     3*  SELF-REF ok                            -  own converged solution (not validated)
+V3        L12          1.07509e-07   1.07509e-07 H/m       +0.001     3*  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+V3        NEXT             0.16386       0.16384 1         +0.009    10*  SELF-REF ok                            -  own converged solution (not validated)
+V3        FEXT           -0.047903     -0.047903 1         +0.001    10*  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+V4a       R_dc         3.28493e-04   3.28473e-04 ohm       +0.006      3  PASS                                   -  exact rho ln(b/a)/(2 pi t)
+V4b       V_probe1     8.26744e-04   8.26744e-04 V         +0.001      3  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+V4b       V_probe2     4.57946e-04   4.57947e-04 V         -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+V4b       V_probe3     2.59645e-04   2.59645e-04 V         +0.000      3  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+V4b       V_probe4     4.57946e-04   4.57946e-04 V         +0.000      3  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+V4b       V_probe5     2.73299e-04   2.73301e-04 V         -0.001      3  SELF-REF ok                            -  own converged solution (not validated)
+V4b       V_probe6     1.29694e-04   1.29694e-04 V         -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+V4b       V_probe7     2.59645e-04   2.59647e-04 V         -0.001      3  SELF-REF ok                            -  own converged solution (not validated)
+V4b       V_probe8     1.29694e-04   1.29694e-04 V         +0.002      3  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+V4b       V_probe9     7.12955e-05   7.12955e-05 V         +0.001      3  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+V4b       J_map_L2       0.0049859   0.00000e+00 1         +0.499     10  SELF-REF ok                            -  own converged solution (not validated)
+V5a       L_dc         4.15071e-08   4.17432e-08 H         -0.565      5  PASS                                   -  thin-wire partial inductance (Ruehli/Grover) + mu0/8pi internal, +-0.5
+V5a       L_1MHz       4.01136e-08   4.03025e-08 H         -0.469      5  PASS                                   -  thin-wire partial inductance (surface current) + exact Bessel internal
+V5a       L_dc_tier2   4.12922e-08   4.17432e-08 H         -1.080      5  PASS                                   -  thin-wire partial inductance (Ruehli/Grover) + mu0/8pi internal, +-0.5
+V5b       L_dc         2.21916e-08   2.21855e-08 H         +0.027      5  SELF-REF ok                            -  own converged solution (not validated)
+V5b       L_1MHz       6.50408e-09   6.49914e-09 H         +0.076      5  SELF-REF ok                            -  own converged solution (not validated)
+V5b       L_dc_tier2   2.17553e-08   2.21916e-08 H         -1.966      5  SELF-REF ok                            -  own converged solution (not validated)
+V6a       Rac_Rdc           4.0497        4.0497 1         -0.001     10  PASS                                   -  exact Bessel J0/J1, isolated round wire
+V6b       Rac_Rdc           5.1662        5.1663 1         -0.001     10  SELF-REF ok                            -  own converged solution (not validated)
+V6c       Rac_Rdc           1.4836        1.4836 1         -0.000     10  SELF-REF ok                            -  own converged solution (not validated)
+V7a       E_peak       8.05240e+05   8.02278e+05 V/m       +0.369     10  PASS                              0.0062  exact image line-charge solution
+V7b       E_peak       6.93545e+06   6.87828e+06 V/m       +0.831     10  SELF-REF ok                            -  own converged solution (not validated)
+V8a       H            3.57800e+01   3.57771e+01 A/m       +0.008     10  PASS                                   -  exact Biot-Savart, circular filament on axis
+V8b       H_center     3.63885e+01   3.63859e+01 A/m       +0.007     10  PASS                                   -  exact Biot-Savart, rectangular filament
+V8b       H_peak       3.66379e+01   3.66339e+01 A/m       +0.011     10  PASS                              0.0000  exact Biot-Savart max of |H| over the 41 x 41 map grid
+V8b       map_L2       1.29619e-04   0.00000e+00 1         +0.013     10  PASS                                   -  relative L2 of |H| map vs exact Biot-Savart on the grid above (the val
+------------------------------------------------------------------------------------------------------------------------------------
+13 passed, 0 failed; 26 SELF-REF rows (26 converged within tolerance; self-referenced, not validated against COMSOL/Maxwell)
+* tool's own self-ref acceptance level (C/L matrix entries 3 %, NEXT/FEXT 10 %); the brief fixes none for these quantities
+JSON written to /tmp/j6full2/benchmarks_full.json
+~/opt/envs/pcbem/bin/python -m pcb_em_sim benchmarks --json  --maps-dir   1224.57s user 834.18s system 420% cpu 8:09.74 total

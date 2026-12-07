@@ -79,7 +79,7 @@ version = { attr = "pcb_em_sim.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-pcb_em_sim = ["data/*.json", "data/*.yaml", "data/*.ini", "config/*.yaml", "ui/static/**/*", "ui/templates/*", "report/templates/*"]
+pcb_em_sim = ["data/*.json", "data/verification/*.json", "data/verification/*.txt", "data/verification/full_maps/*.csv", "data/*.yaml", "data/*.ini", "config/*.yaml", "ui/static/**/*", "ui/templates/*", "report/templates/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]
