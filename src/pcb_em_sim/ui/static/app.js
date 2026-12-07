@@ -183,9 +183,9 @@ function renderNetResults() {
   host.innerHTML = nets.map((n) => `<div data-net="${esc(n)}" title="${esc(n)}">${esc(n)}</div>`).join("") || `<span class="muted small">no net matches</span>`;
   $$("div", host).forEach((d) => d.addEventListener("click", () => toggleNet(d.dataset.net, true)));
 }
-function setHighlight(nets) {
+function setHighlight(nets, focusLayer = null) {
   S.highlight = [...new Set(nets)];
-  board?.setHighlightNets(S.highlight);
+  board?.setHighlightNets(S.highlight, focusLayer);
   $("#net-selected").innerHTML = S.highlight.map((n) => `<span class="chip" data-net="${esc(n)}" title="click to remove">${esc(n)}</span>`).join("");
   $$("#net-selected .chip").forEach((c) => c.addEventListener("click", () => setHighlight(S.highlight.filter((x) => x !== c.dataset.net))));
 }
@@ -662,6 +662,7 @@ async function openRun(id) {
   buildFieldSelect();
   $("#colorbar").hidden = true; $("#xs-panel").hidden = true; board?.setFieldMap(null); board?.setRegion(null); board?.setSuggestion([]);
   setHighlight([]);
+  updateRefineBoxes();
   renderFindingsFilters();
   renderFindings();
   renderProvenanceEmpty();
@@ -682,6 +683,7 @@ async function loadChildren() {
       for (const r of res?.refinements_not_run || []) S.childRefs.push({ quantity: "—", note: r.reason || r.status, run: c.run_id, region: r.region });
     }
     if (S.children.length) renderResultsTab();
+    updateRefineBoxes();
   } catch (e) { /* runs list unavailable */ }
 }
 
@@ -779,7 +781,7 @@ function selectFinding(f, fly = true) {
     if (li >= 0 && !board.layers[li].visible) { board.setLayerVisible(li, true); const t = $$("[data-testid=layer-toggle]")[li]; if (t) t.checked = true; }
     board.flyTo(x, y, Math.max(2, Math.min(zoom, 30)));
   }
-  setHighlight(f.nets || []);
+  setHighlight(f.nets || [], loc.layer || null);
   board?.setSuggestion(suggestionShapes(f));
   const rm = relatedMap(f);
   if (rm && (!S.currentMap || S.currentMap.meta.id !== rm.id)) showField(rm.id);
@@ -860,7 +862,7 @@ function renderResultProvenance(rid) {
     board.setSelected({ id: rid, x, y, bbox: loc.bbox_m ? loc.bbox_m.map((v) => v * 1e3) : null });
     board.flyTo(x, y, Math.max(board.view.zoom, 10));
   }
-  setHighlight(r.nets || []);
+  setHighlight(r.nets || [], loc.layer || null);
   const xs = (S.results?.field_maps || []).find((m) => m.frame === "cross_section" && m.result_id === rid);
   if (xs) showField(xs.id);                       // the 2D cross-section behind this number
   $("#provenance").innerHTML = `<h3>${esc(r.quantity)} · tier ${esc(String(r.tier))}</h3>
@@ -926,6 +928,14 @@ document.addEventListener("click", (e) => {
 });
 
 // ------------------------------------------------------------------------------------------------ results tab
+function updateRefineBoxes() {
+  const all = [...(S.results?.refinements || []), ...(S.childRefs || [])].filter((r) => r.region?.bbox_m && r.tier2);
+  board?.setRefineBoxes(all.map((r) => {
+    const b = r.region.bbox_m.map((v) => v * 1e3);
+    return { x0: b[0], y0: b[1], x1: b[2], y1: b[3], label: `tier 2 ${r.quantity}: ${fmt(r.tier1?.value, r.tier1?.unit)} → ${fmt(r.tier2.value, r.tier2.unit)} (${r.difference_pct >= 0 ? "+" : ""}${sig(r.difference_pct, 2)} %)` };
+  }));
+}
+
 function tableCard(title, headers, rows, onRow, note = "") {
   const id = "t" + Math.random().toString(36).slice(2, 8);
   const html = `<div class="card"><h2>${esc(title)} <span class="cnt">${rows.length}</span>${note ? `<span class="muted small">${note}</span>` : ""}</h2>
@@ -1024,6 +1034,11 @@ async function loadRuns() {
   }));
 }
 $("#runs-refresh").addEventListener("click", loadRuns);
+setInterval(() => { if (S.tab === "runs" && !document.hidden && $$("#runs-table .status.running, #runs-table .status.queued").length) loadRuns(); }, 3000);
+window.addEventListener("hashchange", () => {
+  const m = location.hash.match(/run=([^&]+)/);
+  if (m && decodeURIComponent(m[1]) !== S.runId) openRun(decodeURIComponent(m[1]));
+});
 
 // ------------------------------------------------------------------------------------------------ verification
 async function loadVerification() {

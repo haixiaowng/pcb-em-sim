@@ -258,3 +258,10 @@ def test_gerber_zip_upload(client, tmp_path):
     assert s["source"]["format"] == "gerber" and s["n_copper_layers"] == 4
     blob = c.get(f"/api/uploads/{d['upload_id']}/scene").content
     assert scene_summary(blob)["n_vertices"] > 1000
+
+
+def test_datasheet_pdf_served_inline(mppt_upload):
+    c, _runs, d = mppt_upload
+    r = c.get(f"/api/uploads/{d['upload_id']}/pdf/lm5107.pdf")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content[:4] == b"%PDF"
+    assert c.get(f"/api/uploads/{d['upload_id']}/pdf/nothere.pdf").json().get("ok") is False

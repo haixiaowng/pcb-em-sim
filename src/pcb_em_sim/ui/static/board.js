@@ -131,11 +131,13 @@ export class BoardView {
   setLayerVisible(i, v) { if (this.layers[i]) { this.layers[i].visible = v; this._publish(); this.render(); } }
   setLayerOpacity(i, a) { if (this.layers[i]) { this.layers[i].opacity = a; this.render(); } }
   setOption(k, v) { this.opts[k] = v; this.render(); }
-  setHighlightNets(names) { this.highlight = new Set(names); this.render(); }
+  // focusLayer: the layer of the selected finding; the nets are highlighted strongly there, faintly elsewhere
+  setHighlightNets(names, focusLayer = null) { this.highlight = new Set(names); this.hlFocus = focusLayer; this.render(); }
   setMarkers(ms) { this.markers = ms || []; this.render(); }
   setSelected(sel) { this.selected = sel; this.render(); }
   setRegion(r) { this.region = r; this.render(); }
   setSuggestion(shapes) { this.suggestion = shapes || []; this.render(); }
+  setRefineBoxes(boxes) { this.refineBoxes = boxes || []; this.render(); }
   footprint(ref) {
     if (!this.scene) return null;
     const f = this.scene.footprints.find((q) => q.ref === ref);
@@ -291,7 +293,8 @@ export class BoardView {
         const L = this.layers[i];
         if (!L.visible) continue;
         const c = L.color;
-        gl.uniform4f(this.loc.uColor, 0.55 + 0.45 * c[0], 0.55 + 0.45 * c[1], 0.45 + 0.35 * c[2], 0.95);
+        const strong = !this.hlFocus || this.hlFocus === L.name;
+        gl.uniform4f(this.loc.uColor, 0.45 + 0.55 * c[0], 0.45 + 0.55 * c[1], 0.40 + 0.5 * c[2], strong ? 0.85 : 0.22);
         for (const [ni, s, cnt] of L.nets) if (hlIdx.has(ni)) gl.drawArrays(gl.TRIANGLES, s, cnt);
       }
     };
@@ -382,6 +385,15 @@ export class BoardView {
         c.lineWidth = sel ? 2.5 : 1.8; c.strokeStyle = SEV_COLORS[m.sev] || "#ccc"; c.stroke();
         c.fillStyle = "#fff"; c.fillText(String(m.rank), sx, sy + 0.5);
       }
+    }
+    // tier-2 refinement regions with their tier-1 -> tier-2 difference
+    for (const rb of this.refineBoxes || []) {
+      const [a, b] = this.toScreen(rb.x0, rb.y0), [d, e] = this.toScreen(rb.x1, rb.y1);
+      c.save(); c.setLineDash([6, 4]); c.lineWidth = 1.3; c.strokeStyle = "rgba(179,146,240,.9)"; c.strokeRect(a, b, d - a, e - b);
+      c.font = "11px ui-monospace, Menlo, monospace"; c.fillStyle = "rgba(179,146,240,.95)"; c.textAlign = "left"; c.textBaseline = "top";
+      const tw = c.measureText(rb.label).width;
+      c.fillStyle = "rgba(11,13,16,.85)"; c.fillRect(a, e + 2, tw + 8, 15);
+      c.fillStyle = "rgba(196,170,250,1)"; c.fillText(rb.label, a + 4, e + 3); c.restore();
     }
     // suggested layout change (geometry from the finding's suggestion.modification)
     if (this.suggestion && this.suggestion.length) {
