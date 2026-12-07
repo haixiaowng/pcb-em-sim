@@ -130,7 +130,7 @@ def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, 
                shorts: Sequence[tuple[str, str]] = (), grid: GridSpec = GridSpec(),
                extra_keys: tuple[Sequence[float], Sequence[float]] = ((), ()),
                copper_edge_keys: bool = True, max_filaments: int | None = None,
-               description: str = "") -> tuple[PeecModel, SheetModelInfo]:
+               body_height: float | None = None, description: str = "") -> tuple[PeecModel, SheetModelInfo]:
     """Build the PEEC model of copper sheets in a window (see the module docstring).
 
     ``port`` = (plus pad, minus pad); ``port_column`` adds the port's vertical current column (pads on
@@ -138,6 +138,9 @@ def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, 
     ``copper_edge_keys``: put grid lines on every copper edge (exact Manhattan copper; benchmarks) or only on
     pads and vias (boards: copper outlines are then followed by the cells, staircase). ``max_filaments``: the grid
     is coarsened in 1.25x steps until the estimated filament count fits (the dense solve scales as N^2-N^3).
+    ``body_height``: model the port component and the closed switches as current paths (posts on the pads up to
+    this height above the copper surface, joined by a bridge) instead of ideal zero-length links; tier 2 meshes
+    the same bodies, so both tiers solve the same loop.
     """
     x0, y0, x1, y1 = window
     win = sbox(x0, y0, x1, y1)
@@ -148,7 +151,14 @@ def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, 
         if copper_edge_keys:
             kx, ky = _edge_keys(list(geoms.values()) + [p.geometry for p in pads], g.h_min)
         else:
-            kx, ky = _edge_keys([p.geometry.envelope for p in pads], g.h_min)
+            # boards: lines on the pads and on the outline of the forward-path copper (every net except the one
+            # with the largest copper area in the window, normally the return plane), simplified to the cell size
+            area: dict[str, float] = {}
+            for L in layers:
+                area[L.net] = area.get(L.net, 0.0) + geoms[L.name].area
+            ret = max(area, key=area.get) if area else None
+            fwd = [geoms[L.name].simplify(g.h_max, preserve_topology=False) for L in layers if L.net != ret]
+            kx, ky = _edge_keys([p.geometry.envelope for p in pads] + fwd, g.h_min)
         for v in (vias if copper_edge_keys else ()):        # boards: a via joins the cell it falls in
             r = v.drill / 2
             kx += [v.x - r, v.x + r]
@@ -255,8 +265,53 @@ def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, 
             raise ValueError(f"pad {p.name}: no copper cell on {p.layer}")
         pad_node[p.name] = n
     info.node_of_pad = pad_node
+    zmid = 0.5 * (max(zs.values()) + min(zs.values())) if zs else 0.0
+    padspec = {p.name: p for p in pads}
+    sheet_t = {L.name: L.thickness for L in layers}
+
+    def body(a: str, b: str) -> tuple[int, int, dict, dict]:
+        """Component current path a -> b: two posts of the pad footprints up to ``body_height`` above the
+        copper surface (below it for bottom-side parts) joined by a bridge bar; returns the post-top nodes."""
+        out = []
+        for nm in (a, b):
+            ps = padspec[nm]
+            z = zs[ps.layer]
+            sgn = 1.0 if z >= zmid else -1.0
+            surf = z + sgn * sheet_t[ps.layer] / 2
+            c = ps.geometry.centroid
+            bx0, by0, bx1, by1 = ps.geometry.bounds
+            out.append((nm, c.x, c.y, surf, surf + sgn * body_height, bx1 - bx0, by1 - by0))
+        (na, xa, ya, sa, ta, wa, ha), (nb, xb, yb, sb, tb, wb, hb) = out
+        top_a = m.add_node((xa, ya, ta))
+        top_b = m.add_node((xb, yb, tb))
+        wbr = max(min(wa, ha, wb, hb), 1e-5)
+        m.add_bar(top_a, top_b, wbr, wbr, sigma=SIGMA_CU * PAD_SIGMA_FACTOR, kind="body", name=f"{a}-{b} body")
+        post_a = {"p0": (xa, ya, min(sa, ta)), "p1": (xa, ya, max(sa, ta)), "width": wa, "thickness": ha}
+        post_b = {"p0": (xb, yb, min(sb, tb)), "p1": (xb, yb, max(sb, tb)), "width": wb, "thickness": hb}
+        return top_a, top_b, post_a, post_b
+
+    def post(node: int, top: int, spec: dict) -> None:
+        p0 = np.array(spec["p0"])
+        p1 = np.array(spec["p1"])
+        lo_is_node = abs(m.nodes[node][2] - p0[2]) < abs(m.nodes[node][2] - p1[2])
+        m.add_bar(node if lo_is_node else top, top if lo_is_node else node, spec["width"], spec["thickness"],
+                  wdir=(1.0, 0, 0), sigma=SIGMA_CU * PAD_SIGMA_FACTOR, kind="body", p0=p0, p1=p1)
+
     for a, b in shorts:
-        m.add_contact(pad_node[a], pad_node[b], kind="short", name=f"{a}-{b}")
+        if body_height:
+            ta, tb, pa_, pb_ = body(a, b)
+            post(pad_node[a], ta, pa_)
+            post(pad_node[b], tb, pb_)
+        else:
+            m.add_contact(pad_node[a], pad_node[b], kind="short", name=f"{a}-{b}")
+    if port and body_height:
+        pa, pb = port
+        ta, tb, pa_, pb_ = body(pa, pb)
+        post(pad_node[pa], ta, pa_)
+        # the source sits in the minus pad's post (the port column), so the post's field is counted
+        col = dict(pb_, wdir=(1.0, 0, 0))
+        m.set_port(tb, pad_node[pb], column=col, name=f"{pa}/{pb}")
+        port = None
     if port:
         pa, pb = port
         col = None
@@ -321,8 +376,13 @@ def loop_window(board, loop: HotLoop, side_min: float = 30e-3, side_max: float =
     return (cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
 
 
+#: height of the component current path above the copper (port component and closed switches), flagged default
+BODY_HEIGHT_M = 0.3e-3
+
+
 def loop_from_board(board, loop: HotLoop, *, grid: GridSpec = GridSpec(h_min=0.2e-3, h_max=1.0e-3),
-                    max_filaments: int = 4000, plating: float = VIA_PLATING_M
+                    max_filaments: int = 4000, plating: float = VIA_PLATING_M,
+                    body_height: float | None = BODY_HEIGHT_M
                     ) -> tuple[PeecModel, SheetModelInfo, list[dict]]:
     """PEEC model of a hot loop on a board (see :class:`HotLoop`). The grid is coarsened by 1.3x steps until the
     model has at most ``max_filaments`` filaments (grid lines on the pads and vias; copper outlines followed by the cells). Returns (model, info, assumptions)."""
@@ -340,11 +400,14 @@ def loop_from_board(board, loop: HotLoop, *, grid: GridSpec = GridSpec(h_min=0.2
         {"field": "via_plating_thickness", "value": plating, "unit": "m", "category": "solver",
          "reason": "barrel plating is not in the board files; 25 um assumed (PEEC via resistance)"},
         {"field": f"loop[{loop.name}].switches", "value": [f"{r}.{a}-{b}" for r, a, b in loop.shorts], "unit": "",
-         "category": "solver", "reason": "closed switches modelled as ideal zero-impedance shorts between their "
-                                         "pads (package and die inductance not included)"},
+         "category": "solver", "reason": "closed switches modelled as perfectly conducting paths between their "
+                                         "pads (posts + bridge, no package or die inductance beyond that path)"},
         {"field": f"loop[{loop.name}].port", "value": f"{loop.port[0]}.{loop.port[1]}/{loop.port[2]}", "unit": "",
          "category": "solver", "reason": "the port component is replaced by a lumped port between its "
-                                         "equipotential pads (its own ESL is not part of the board loop L)"}]
+                                         "equipotential pads, its current path modelled as posts + bridge"},
+        {"field": "component_body_height", "value": body_height, "unit": "m", "category": "solver",
+         "reason": "height of the component current path above the copper is not in the board files; "
+                   "0.3 mm assumed (port component and closed switches; same in tier 1 and tier 2)"}]
     sheets: list[SheetLayer] = []
     for lay in board.copper_layer_names:
         z, t = zt.get(lay, (None, None))
@@ -392,7 +455,8 @@ def loop_from_board(board, loop: HotLoop, *, grid: GridSpec = GridSpec(h_min=0.2
     m, info = loop_model(sheets, win, vias=vias, pads=pads,
                          port=(f"{loop.port[0]}.{loop.port[1]}", f"{loop.port[0]}.{loop.port[2]}"),
                          shorts=[(f"{r}.{a}", f"{r}.{b}") for r, a, b in loop.shorts], grid=grid,
-                         copper_edge_keys=False, max_filaments=max_filaments, description=f"hot loop {loop.name}")
+                         copper_edge_keys=False, max_filaments=max_filaments, body_height=body_height,
+                         description=f"hot loop {loop.name}")
     m.meta.update(loop=loop.name, nets=nets, sheets=[s.name for s in sheets],
                   entities=[{"kind": "net", "name": n} for n in nets]
                   + [{"kind": "pad", "ref": r, "number": a} for r, *ps in [loop.port] + list(loop.shorts) for a in ps])
