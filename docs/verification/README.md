@@ -1,0 +1,174 @@
+# Verification: benchmarks, COMSOL / Maxwell reference scripts and `verify`
+
+pcb-em-sim checks its solvers in three steps:
+
+1. **`pcb-em-sim benchmarks`** solves the V1-V8 suite (report "Verification plan") and compares every case
+   with an exact or published reference (PASS / FAIL), or, where none exists, with its own converged
+   solution (**SELF-REF**, never shown as validated).
+2. **`pcb-em-sim export-reference`** writes each benchmark (or a board region) as one JSON model and renders it
+   into three scripts that solve the same model in COMSOL (MPh or `comsolbatch`) and Ansys Maxwell (PyAEDT).
+3. **`pcb-em-sim verify --refs DIR`** reads what those scripts wrote (or hand-made COMSOL exports) and prints the
+   pass/fail table against the tool. This is how the SELF-REF rows become real PASS/FAIL rows.
+
+The committed full-profile run on this machine is [`benchmarks_full.json`](benchmarks_full.json) (printed table:
+[`benchmarks_full.txt`](benchmarks_full.txt), maps in [`full_maps/`](full_maps/)). A copy ships in the package for the UI (`pcb_em_sim.verification.full_record()`).
+
+## The workflow: run the scripts, then verify
+
+```bash
+# 1. on this machine: the tool's own numbers (full profile, ~8 min on an Apple M3; --quick ~3 min)
+pcb-em-sim benchmarks --json bench/benchmarks.json          # maps go to bench/maps/
+
+# 2. the reference models and scripts (all 15 benchmarks, < 1 s)
+pcb-em-sim export-reference --all --out refmodels/
+#    or one benchmark:              --benchmark V5b
+#    or a board region (tier-2 box of a hot loop, board frame in mm):
+pcb-em-sim export-reference --board examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb \
+    --region 118,77,132,91 --port C4:1:2 --short Q1:2:3 --short Q2:2:3 --name mppt_buck --out refmodels/
+#    (or --run RUN_DIR --region ...: the board comes from the run's manifest.json and the loop from its
+#     results.json loop table when one lies in the region)
+
+# 3. on the COMSOL / Ansys machine, in refmodels/ (any one of the three per model):
+python V5b_mph.py                        # MPh 1.4 + COMSOL >= 6.1      (pip install mph)
+comsolcompile V5b_comsol.java && comsolbatch -inputfile V5b_comsol.class -batchlog V5b.log
+python V5b_pyaedt.py --non-graphical     # PyAEDT 1.11 + AEDT >= 2024 R2 (pip install pyaedt==1.11.0)
+#    each writes refmodels/refs/V5b.csv (+ refs/<id>_<field>.csv maps)
+
+# 4. back here: compare
+pcb-em-sim verify --refs refmodels/refs --results bench/benchmarks.json
+#    without --results, verify runs `benchmarks --quick` for the benchmarks the reference files name
+```
+
+`verify` exits with status 1 on any FAIL or any malformed reference file, 0 otherwise.
+
+Each script starts with a header that says how to run it, what it writes and **what to check before trusting
+the numbers** (mesh convergence with `--mesh-scale 0.5` / a halved adaptive error, skin-depth resolution, the
+open boundary, current balance). The scripts were generated against the MPh 1.4, COMSOL 6.2 Java and PyAEDT 1.11
+APIs but have **not been run against COMSOL or Maxwell here** (no licence on this machine): the unit tests
+type-check the Java files against a stub of the COMSOL API calls they use, run every Python script against fake
+MPh / PyAEDT modules, and check that every model number is in the scripts' code. If a COMSOL feature tag
+differs in your version, build that feature once in the GUI, save the model as Java and compare the call.
+
+## Model JSON (`<id>_model.json`, `schema: "pcbem.reference_model/1"`)
+
+The single source the tool's solver and all three scripts are built from (interfaces.md section 6). SI units
+throughout. Top level: `id`, `description`, `dimension` (`2d` | `2.5d` | `3d`), `physics` (`electrostatics` |
+`dc_conduction` | `magnetoquasistatic` | `magnetostatics`), `frequency_hz`, `geometry`, `materials`,
+`excitations`, `probes`, `outputs`, `parameters`, `notes`, `reference` (`{kind: exact | self-ref |
+board_region}`).
+
+| geometry `type` | fields | used by |
+|---|---|---|
+| `rectangle` | `x, y` (lower-left), `width, height`, optional `corner_radius` (= height/2: fully rounded edges) | 2D |
+| `circle` | `x, y, radius` (+ `z, thickness` for a 2.5D sheet) | 2D, 2.5D |
+| `segment` | `x0, y0, x1, y1` (+ `z0, z1` in 3D): zero-thickness conductor / filament | 2D, 3D |
+| `wire` | `x0..z1, radius`: straight round wire | 3D |
+| `box`, `cylinder` | `x, y, z, width, height, depth` / `x, y, z, radius, height` | 3D |
+| `circle_filament` | `x, y, z, radius` | 3D |
+| `polygon` | `points [[x, y], ...]`, `holes`, `z` (centre), `thickness`, `net`, `layer`: board copper | regions |
+| `via` | `x, y, drill, z0, z1, plating`: plated barrel | regions |
+| `prism` | `points, z0, z1`: port / switch body (posts + bridge) | regions |
+| `cut` | `x0, y0, ux, uy, z0, z1, width`: the port-bridge cut that carries the loop current | regions |
+
+Every primitive has a `name`, a `material` (or `role: hole`) and a `role` (`domain`, `conductor`, `dielectric`,
+`hole`, `port`). Materials: `{name, sigma, er, mur, loss_tangent?}`. Excitations: `voltage`, `ground`,
+`terminal` (one Maxwell-matrix terminal), `current` (A, + into the conductor; `<primitive>_rim` = its outer
+edge), `open_boundary` (outer-boundary value), and for regions `loop_current`. Probes: `global`, `point`
+`{name, x, y, z, quantity}`, `grid` `{name, quantity, x0, x1, y0, y1, z, nx, ny, exclude_within_m}`,
+`boundary_max` `{target, quantity}`.
+
+How each physics is set up in the scripts:
+
+| model | COMSOL (MPh / Java) | Maxwell (PyAEDT) |
+|---|---|---|
+| 2D electrostatics (V1, V2, V3, V7) | `es`; area conductors removed (equipotential holes), segments as interior boundaries; C = 2 W / V^2 with the dielectric and with er = 1; V3 from three energy solves; peak \|E\| and location with a Maximum operator | Maxwell 2D ElectrostaticXY; capacitance matrix (`assign_matrix(MatrixElectric)`), C0 by setting er = 1 and re-solving; peak \|E\| from a field export on a ring 0.1 % outside the edge |
+| 2.5D DC conduction (V4) | 3D `ec` on the 35 um sheet, swept mesh; Terminal (current) / Ground on the via walls / rim; V at cut points; J by grid data export | Maxwell 3D DC Conduction; current / 0 V on the hole walls; V by field export at the probes; J on the grid |
+| 2D eddy currents (V6) | 2D `mf`, single-conductor Coil per conductor; stationary + frequency domain; Rac/Rdc = 2 Q_ac / Q_dc | Maxwell 2D AC MagneticXY; solid current; ohmic loss / (I^2 R_dc) |
+| 3D loop inductance (V5) | 3D `mf`, single-conductor Coil on all copper with a Gap Feed on an interior cut; L = 2 W / I^2 (DC), 4 <W> / \|I\|^2 (1 MHz) | Maxwell 3D Magnetostatic + AC Magnetic; current on a cross-section sheet; L matrix |
+| filament H (V8) | 3D `mf` Edge Current in an air sphere; H at cut points, map by grid export (orientation checked from Hz at the centre) | Maxwell 3D Magnetostatic, 0.1 mm round wire (outside a round wire the field equals the filament's) |
+| board region | `ec` Terminal 1 A / Ground on the port pads (port body excluded) for R_dc; `mf` coil around the loop with a gap feed in the port bridge for L_dc; \|H\| map 1 mm above the top copper | Maxwell 3D DC Conduction (R_dc) + Magnetostatic (L_dc, H map) |
+
+## Reference files read by `verify`
+
+Put them in one folder (the scripts' `refs/`); file names start with the benchmark id. Quantity names are the
+tool's (`pcb-em-sim benchmarks --list`): `Z0`, `eeff`, `Z0_even`, `Z0_odd`, `C11`, `C12`, `L11`, `L12`, `NEXT`,
+`FEXT`, `R_dc`, `V_probe1` ... `V_probe9`, `L_dc`, `L_1MHz`, `Rac_Rdc`, `E_peak`, `H`, `H_center`, `H_peak`.
+
+### Scalars: `<id>.csv`
+
+```
+benchmark_id,quantity,unit,value,x,y,z,source,solver,solver_version,mesh_info
+V2,Z0,ohm,47.91,,,,COMSOL via MPh,COMSOL Multiphysics,6.2.0.290,mesh1 48211 elements
+V7a,E_peak,V/m,8.0228e5,0.001,0.0,0.0,COMSOL via MPh,COMSOL Multiphysics,6.2.0.290,mesh1 91102 elements
+```
+
+* `x, y, z` (m) are blank for global quantities; for a peak (E_peak, H_peak) they give its location, and
+  `verify` checks it within max(0.1 mm, 2 mesh cells at the tool's peak).
+* Units are converted to the tool's SI unit when they carry an SI prefix (`nH`, `pF/m`, `mOhm`, `V/mm`,
+  `A/mm^2`, `Ω`); anything else is an error with file and line.
+
+### Scalars, COMSOL table export: `<id>.txt`
+
+A Results > Table export (Global Evaluation etc.) with headers: `%` lines, the **last** names the columns as
+`name (unit)`, then whitespace-separated value rows. Name the columns after the tool's quantities (set the
+expression's *description* to `Z0`, or evaluate an expression named so); a physics prefix is ignored
+(`es.Z0` matches `Z0`). With several rows (a mesh-refinement sweep) the last row is used.
+
+```
+% Model:              V2.mph
+% Version:            COMSOL 6.2.0.290
+% Date:               Dec 6 2026, 12:00
+% Table:              Global Evaluation 1
+% Z0 (ohm)
+47.91
+```
+
+### Field maps: `<id>_<field>.csv`
+
+`x,y,z,<field>x,<field>y,<field>z` in m and SI field units (A/m for H, A/m^2 for J), one row per point; extra
+columns (`Hx_im` ...) are ignored. The tool writes its own maps in the same format (`V8b_H.csv`, `V4b_J.csv`).
+
+### Field maps, COMSOL data export: `<id>_<field>.txt`
+
+A Results > Export > Data file: `%` header lines (`% Dimension`, `% Nodes`, `% Length unit: m|mm|um`, ...), the
+last one naming the columns, e.g.
+
+```
+% x                       y                        z                        mf.Hx (A/m)    mf.Hy (A/m)    mf.Hz (A/m)
+```
+
+then whitespace-separated rows. Coordinates are scaled by the length unit; physics prefixes are stripped; a
+single norm column (`mf.normH`) is compared by magnitude only; complex values (`1.2E-3+4.5E-4i`) use the real
+part. Without a parsable header, the columns are taken as x, y[, z] (`% Dimension`) and the components.
+
+### How maps are compared
+
+The reference is interpolated onto the tool's grid (no interpolation when the points coincide; linear
+interpolation in the map plane otherwise; tool points outside the reference's extent are dropped and counted).
+Points within the model's `exclude_within_m` (0.2 mm) of conductors and via holes are excluded (report
+Tolerances, clarification 3). Three numbers per map, each a row of the table:
+
+* `map_L2` / `J_map_L2`: relative L2 of the vector field, `||F_tool - F_ref|| / ||F_ref||`, tolerance 10 %;
+* `<field>_map_peak`: max |F| on the grid, tool vs reference, tolerance 10 %, plus the distance between the two
+  peak locations (tolerance max(0.1 mm, 2 grid spacings); symmetric maps with tied peaks use the nearest tie).
+
+## The table `verify` prints
+
+```
+benchmark | quantity | tool value | reference value | unit | error % | tol % | status | peak loc. err mm | reference source
+V2        | Z0       | 47.8787    | 47.91           | ohm  | -0.065  | 3     | PASS   | -                | COMSOL via MPh (COMSOL Multiphysics 6.2.0.290) [V2.csv:2]
+V5b       | L_dc     | 2.21916e-08| 2.205e-08       | H    | +0.642  | 5     | PASS (was SELF-REF) | -   | ...
+...
+14 passed, 0 failed; 2 former SELF-REF row(s) now checked against an external reference
+```
+
+* error % is signed, `100 (tool - reference) / reference`; tolerances are the brief's (Z0 / eeff 3 %, DC R and
+  IR drop 3 %, loop L 5 %, AC R 10 %, peak E / H 10 %, map L2 10 %) and, for C/L matrix entries (3 %) and
+  NEXT/FEXT (10 %), the tool's own acceptance levels;
+* a row the tool labels SELF-REF becomes PASS/FAIL against the external reference (`(was SELF-REF)`);
+* malformed files are listed as `error: file:line: what is wrong (what to do)` and count as failures;
+  reference values that match no tool row are listed as notes; `--json OUT` writes the comparison
+  (`schema: "pcbem.verify/1"`).
+
+Board-region references (`refs/<region id>.csv`) have no benchmark row: compare their `R_dc` / `L_dc` with the
+run's `results.json` (`refinements`: tier 2, `tables.loop_inductance`: tier 1).

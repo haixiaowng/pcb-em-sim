@@ -90,3 +90,17 @@ The magnetic page `docs/verification/magnetic.html` (J5) shows the V5/V8 table w
 columns, the V8b H map against the exact field and the buck hot loop of the primary board (current per layer at DC
 and 1 MHz, |H| map 1 mm above the copper, L(f) and R(f)). Rebuild it with
 `python scripts/magnetic_overview.py --rerun` (about 1 min).
+
+### Checking against COMSOL / Maxwell (J6)
+
+```bash
+pcb-em-sim export-reference --all --out refmodels/       # <id>_model.json + <id>_mph.py / _comsol.java / _pyaedt.py
+pcb-em-sim export-reference --run runs/mppt --region 118,77,132,91 --port C4:1:2 --out refmodels/   # a board region
+# run any of the scripts on the COMSOL / Ansys machine; they write refmodels/refs/<id>.csv (+ maps)
+pcb-em-sim verify --refs refmodels/refs --results bench/benchmarks.json      # exit 1 on any FAIL
+```
+
+`verify` also reads COMSOL table (`.txt`) and data exports, converts prefixed units, interpolates maps and turns
+SELF-REF rows into PASS/FAIL. Formats and the workflow: [`docs/verification/README.md`](docs/verification/README.md).
+The full benchmark profile on this machine (Apple M3, 489 s: 13 PASS, 0 FAIL, 26 SELF-REF converged) is committed
+as `docs/verification/benchmarks_full.json` / `.txt`.

@@ -381,6 +381,17 @@ or A_z = 0). Probes: `global` {quantity}, `point` {name, x, y, z, quantity}, `gr
 z, nx, ny, exclude_within_m}, `boundary_max` {target, quantity}. The tool may solve a symmetric half of a model
 (noted in `notes`); the model always describes the full physical problem.
 
+**J6 extensions.** Region export: `--run RUN_DIR --region x0,y0,x1,y1` (board from the run's `manifest.json`)
+or `--board BOARD --region ...`, with `--port REF:PAD:PAD` (the switch / capacitor body that closes the loop),
+`--short REF:PAD:PAD` (repeatable; conducting switches), `--nets N1,N2` (default: the loop's nets) and `--name ID`;
+region coordinates in mm, board frame. Region models have `reference.kind = "board_region"`, primitives
+`polygon` {points, holes, z, thickness, net, layer}, `via` {x, y, drill, z0, z1, plating}, `prism` {points, z0, z1},
+`cut` {x0, y0, ux, uy, z0, z1, width} and role `port`; excitation `loop_current`; outputs `R_dc` (port body
+excluded), `L_dc` (loop closed through the port body) and an `H` grid map. Scripts may also write raw solver
+exports to `refs/raw/` (ignored by `verify`). Python API: `pcb_em_sim.verification.export.export_model(model, out)`,
+`export_cli(...)`; `pcb_em_sim.verification.full_record()` returns the packaged full-profile benchmark document
+(`docs/verification/benchmarks_full.json`, maps under `full_maps/`) for the UI.
+
 ## 7. `pcb-em-sim verify --refs DIR [--results BENCHMARKS_JSON]`
 
 Without `--results` it runs `benchmarks --quick` itself. Reads, per benchmark:
@@ -390,6 +401,17 @@ Without `--results` it runs `benchmarks --quick` itself. Reads, per benchmark:
 Prints `benchmark | quantity | tool value | reference value | unit | error % (signed) | tolerance % | PASS/FAIL | peak location error (mm) | reference source`,
 for maps the relative L2 error, peak value error and peak-location distance, then the summary line `N passed, M failed`. Exit code non-zero on any FAIL.
 A SELF-REF case with an external reference becomes PASS/FAIL against that reference.
+
+**J6 extensions.** Options `--json OUT` (writes `schema: "pcbem.verify/1"`: `{created, results, tool_version, benchmarks_profile,
+rows: [{benchmark, quantity, tool_value, reference_value, unit, error_pct, tolerance_pct, status, tool_status,
+peak_location_error_mm, location_tolerance_mm?, reference_source, reference_file, map?}], errors: ["file:line: message"],
+unmatched, not_compared, ignored_files, notes, summary: {passed, failed, file_errors, self_ref_now_checked,
+unmatched_references, tool_rows_without_reference}}`), `--workers N` and `-q`. Without `--results` only the benchmarks named by the reference
+files are run. Map rows: the L2 row keeps the tool's quantity name (`map_L2`, `J_map_L2`) and a
+`<field>_map_peak` row compares max |F|; references are linearly interpolated onto the tool's grid (exact match
+when the points coincide), points within `exclude_within_m` of conductors are dropped, and peak locations of
+mirror-symmetric maps match the nearest tied peak. Units with SI prefixes are converted; a malformed file is
+reported as `file:line: message` and counts as a failure (exit 1). Formats in `docs/verification/README.md`.
 
 ## 8. `pcb-em-sim analyse BOARD [--datasheets DIR] [--stackup FILE] [--overrides FILE] [--thresholds FILE] [--analyses dc,loops,clearance,impedance,acr[,thermal,pdn]] [--profile smoke|full] [--refine REGION]... [--out DIR]`
 

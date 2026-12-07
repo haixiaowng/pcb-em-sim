@@ -114,7 +114,21 @@ def _project_cards() -> str:
              "width:100%;margin-top:6px;border:1px solid #ddd'>" if (ver / "figures" / "loop_hmap.png").exists() else "")
     card = ("<div style='display:inline-block;vertical-align:top;background:#fff;border:1px solid #d0d7de;"
             "border-radius:6px;padding:8px 12px;margin:0 10px 10px 0;width:{w}px;min-height:96px'>{body}</div>")
-    cards = [
+    full = ver / "benchmarks_full.json"
+    cards = []
+    if full.exists():
+        try:
+            d_ = json.loads(full.read_text())
+            s_, m_ = d_["summary"], d_.get("machine", {})
+            cards.append(card.format(w=300, body=(
+                "<a href='verification/full.html'><b>J6: full benchmarks + COMSOL/Maxwell check</b></a><br>"
+                f"V1-V8 full profile on {html.escape(str(m_.get('cpu')))}: <b>{s_['passed']} PASS, {s_['failed']} FAIL, "
+                f"{s_['self_ref']} SELF-REF ({s_['self_ref_converged']} converged)</b>, {d_.get('wall_time_s', 0):.0f} s"
+                "<br><code>export-reference</code> writes MPh / COMSOL Java / PyAEDT scripts; <code>verify</code> "
+                "turns SELF-REF rows into PASS/FAIL")))
+        except (ValueError, KeyError):
+            pass
+    cards += [
         card.format(w=440, body="<a href='verification/magnetic.html'><b>J5: loop inductance and H maps</b></a>"
                     "<br>tier-1 PEEC (L(f), R(f), |H| maps), tier-2 3D FEM region refinement (L, R, IR drop, "
                     "|J|, peak E), PyPEEC/FastHenry cross-checks" + summ + thumb),

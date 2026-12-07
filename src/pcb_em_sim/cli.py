@@ -32,7 +32,8 @@ def _fmt_m(v: float | None, unit: str = "mm", scale: float = 1e3, nd: int = 3) -
     return "-" if v is None else f"{v * scale:.{nd}f} {unit}"
 
 
-def print_board_summary(s: dict, out=sys.stdout) -> None:
+def print_board_summary(s: dict, out=None) -> None:
+    out = out or sys.stdout
     src = s["source"]
     w, h = s["board_size_m"]
     print(f"Board    {s.get('name')}  ({src['format']} {src.get('format_version') or ''}, {src['path']})", file=out)
@@ -93,7 +94,8 @@ def cmd_import(a: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------------------------
 # datasheets
 # ---------------------------------------------------------------------------------------------
-def print_datasheet_summary(doc: dict, out=sys.stdout) -> None:
+def print_datasheet_summary(doc: dict, out=None) -> None:
+    out = out or sys.stdout
     from .datasheets.units import fmt_si
 
     for f in doc["files"]:
