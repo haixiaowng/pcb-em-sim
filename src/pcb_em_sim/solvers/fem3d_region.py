@@ -78,10 +78,10 @@ class RegionGeometry:
 
 
 #: in-plane cell size at the forward-path copper edges / largest in-plane copper cell / air growth / air extent
-REGION_PROFILES = {"smoke": {"h_min": 0.5e-3, "h_max": 2.5e-3, "growth": 1.8, "field_level": None, "rtol": 1e-7},
+REGION_PROFILES = {"smoke": {"h_min": 0.4e-3, "h_max": 2.0e-3, "growth": 1.8, "field_level": None, "rtol": 1e-7},
                    "full": {"h_min": 0.35e-3, "h_max": 1.75e-3, "growth": 1.7, "field_level": 0, "rtol": 1e-7}}
 #: the coarse level's cell sizes relative to the profile's (two levels -> provenance.convergence)
-COARSE_FACTOR = 1.3
+COARSE_FACTOR = 1.6
 METHOD = ("tier-2 3D FEM on a graded tensor grid split into tetrahedra (DOLFINx): P1 DC conduction (CG + "
           "BoomerAMG) for R, IR drop and the 3D current density of 1 A; L = 2W/I^2 with W the exact magnetic energy "
           "of that current (cell-wise J as rectangular bars, Hoer-Love/Ruehli partial inductances); full profile: "
@@ -554,13 +554,13 @@ def solve_level(geom: RegionGeometry, h_min: float, h_max: float, growth: float,
 
 def solve_region(geom: RegionGeometry, profile: str = "smoke", *, voltages: dict | None = None,
                  map_height: float | None = 1e-3, map_n: int = 41, maps_dir=None, map_name: str | None = None) -> dict:
-    """Two mesh levels (coarse = 1.3 x the cell sizes, then the profile's), the convergence blocks, the N1curl
+    """Two mesh levels (coarse = COARSE_FACTOR x the cell sizes, then the profile's), the convergence blocks, the N1curl
     field cross-check (full profile, coarse level) and an |H| map from the fine level's current (Biot-Savart)."""
     from pathlib import Path
 
     from . import biot_savart as bs
     from .convergence import richardson
-    from .fem3d import SOLVER, versions
+    from .fem3d import versions
     prof = REGION_PROFILES.get(profile, REGION_PROFILES["smoke"])
     t0 = time.perf_counter()
     scales = [COARSE_FACTOR, 1.0]
@@ -609,12 +609,23 @@ def solve_region(geom: RegionGeometry, profile: str = "smoke", *, voltages: dict
                                 "current the conforming A-formulation underestimates W; converges at first order "
                                 "near thin-copper edges)", "value": field["L_dc_field"], "dofs": field["dofs"],
                       "iterations": field["iterations"], "t_solve_s": field["t_magnetostatic_s"]})
-    prov = {"tier": 2, "method": METHOD, "solver": SOLVER, "solver_version": versions(),
+    ran = ["DOLFINx P1 conduction (PETSc CG/BoomerAMG)",
+           "exact magnetic energy integral of the FEM current (Hoer-Love/Ruehli bars, in-house)"]
+    if field is not None:
+        ran.append("N1curl magnetostatic cross-check (PETSc CG/hypre AMS, coarse level)")
+    if voltages:
+        ran.append("P1 electrostatics (PETSc CG/BoomerAMG)")
+    solver_ran = " + ".join(ran)
+    prov = {"tier": 2, "method": METHOD, "solver": solver_ran, "solver_version": versions(),
             "mesh": (f"tensor grid {fine['grid'][0]} x {fine['grid'][1]} x {fine['grid'][2]} hexahedra -> "
                      f"{fine['cells']} tetrahedra (Kuhn split), {fine['h_min_m'] * 1e3:.3g} mm at the forward-path "
                      f"copper edges graded to {fine['h_max_m'] * 1e3:.3g} mm in the copper and "
                      f"{8 * fine['h_max_m'] * 1e3:.3g} mm in the air"),
-            "dofs": fine["dofs_conduction"], "dofs_magnetostatic": field["dofs"] if field else None,
+            "dofs": fine["dofs_conduction"],
+            "dofs_note": "P1 conduction DOFs of the fine level (L comes from the energy integral of that current; "
+                         + ("the N1curl field DOFs are in dofs_magnetostatic)" if field else
+                            "no field solve ran in this profile)"),
+            "dofs_magnetostatic": field["dofs"] if field else None,
             "cells": fine["cells"], "frequency_hz": 0.0, "convergence": conv.get("L_dc"),
             "convergence_per_quantity": conv,
             "levels": [{k: o[k] for k in ("h_min_m", "cells", "dofs_conduction", "bars", "runtime_s", "L_dc_integral",
@@ -637,7 +648,7 @@ def solve_region(geom: RegionGeometry, profile: str = "smoke", *, voltages: dict
             "E_peak_location_m": fine.get("E_peak_location_m"), "E_voltages": fine.get("E_voltages"),
             "J_per_layer": fine["J_per_layer"], "terminals": fine["terminals"], "ir_drop_V_per_A": fine["R_dc"],
             "L_dc_field": field["L_dc_field"] if field else None, "map": mp, "provenance": prov, "levels": lv,
-            "dofs": fine["dofs_conduction"], "cells": fine["cells"], "runtime_s": rt, "tier": 2, "solver": SOLVER,
+            "dofs": fine["dofs_conduction"], "cells": fine["cells"], "runtime_s": rt, "tier": 2, "solver": solver_ran,
             "method": METHOD, "status": "ok"}
 
 
@@ -750,4 +761,20 @@ def refine_loop(board, loop, *, bbox=None, profile: str = "smoke", body_height: 
                margin_m=3 * (board.thickness_m or 1.6e-3))
     out["provenance"]["entities"] = [{"loop": loop.name, "port": list(loop.port),
                                       "shorts": [list(s) for s in loop.shorts]}]
+    # independent R_dc: the J3 sheet-DC FEM on the true copper polygons of the same cut (also what tier 1 reports)
+    out["R_dc_check"] = None
+    try:
+        from .peec_board import dc_resistance_fem
+        rd = dc_resistance_fem(board, loop, window=tuple(geom.region), h=0.5e-3, plating=geom.via_plating)
+    except Exception as e:  # noqa: BLE001 - a cross-check only
+        rd = None
+        out["provenance"].setdefault("warnings", []).append(f"sheet-DC FEM R_dc cross-check failed: {e}")
+    if rd is not None:
+        d = 100 * (out["R_dc"] - rd["R_dc"]) / rd["R_dc"]
+        out["R_dc_check"] = {"method": rd["method"], "value": rd["R_dc"], "diff_pct": d, "tolerance_pct": 3.0,
+                             "status": "agrees" if abs(d) <= 3.0 else "UNRESOLVED", "per_net": rd["per_net"],
+                             "note": "tier-2 R_dc vs the conforming sheet-DC FEM of the same copper cut; beyond 3 % "
+                                     "the tier-2 grid has not resolved the copper (see the R_dc convergence)"}
+        out["provenance"]["cross_checks"].append({"method": rd["method"] + " (same copper cut)", "quantity": "R_dc",
+                                                  "value": rd["R_dc"], "diff_pct_tool_vs_this": d})
     return out

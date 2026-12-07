@@ -111,6 +111,52 @@ def _edge_keys(geoms: Sequence[BaseGeometry], tol: float) -> tuple[list[float], 
     return xs, ys
 
 
+#: cut-cell sheets (partial cells and face widths, see _cut_cells). Off by default: the partial cells' filaments sit
+#: on the cell centre lines, partly outside the copper, which lowered the MPPT buck-loop L by 3-4 %; the loop R_dc
+#: is instead taken from the conforming sheet-DC FEM (see dc_resistance_fem)
+CUT_CELLS = False
+#: sub-samples per cell side for the cut-cell copper fractions (area and face widths)
+CUT_SAMPLES = 4
+#: a cell whose centre is outside the copper still carries a node when this fraction of it is copper
+CUT_MIN_AREA = 0.25
+
+
+def _cut_cells(G: BaseGeometry, xl: np.ndarray, yl: np.ndarray, CX: np.ndarray, CY: np.ndarray):
+    """Copper cells and face widths of a sheet on the tensor grid (cut cells by sub-sampling).
+
+    A cell is copper when its centre is in the copper or at least ``CUT_MIN_AREA`` of it is; a link between two
+    copper cells has the width (fraction of the face length) of the copper crossing their shared face. Staircased
+    diagonal or curved copper then keeps its conduction: with centre sampling alone, a strip at 45 degrees
+    conducts only through its 4-connected staircase (the tier-1 R_dc of the MPPT buck loop came out 10-20 % above
+    the tier-2 3D FEM and the J3 sheet-DC FEM on the true polygons). Manhattan copper on grid lines is unchanged
+    (fractions exactly 0 or 1). Returns (mask, fx, fy): fx[i, j] for the face between cells (i, j) and
+    (i + 1, j), fy[i, j] for (i, j) and (i, j + 1), as fractions of the face length."""
+    nx, ny = CX.shape
+    if G is None or G.is_empty:
+        z = np.zeros((nx, ny), bool)
+        return z, np.zeros((nx - 1, ny)), np.zeros((nx, ny - 1))
+    if not CUT_CELLS:                                  # centre sampling, full-width links
+        return shapely.contains_xy(G, CX, CY), np.ones((nx - 1, ny)), np.ones((nx, ny - 1))
+    n = CUT_SAMPLES
+    u = (np.arange(n) + 0.5) / n
+    dx, dy = np.diff(xl), np.diff(yl)
+    sx = (xl[:-1, None] + dx[:, None] * u[None, :])          # (nx, n) sub-sample x per cell
+    sy = (yl[:-1, None] + dy[:, None] * u[None, :])          # (ny, n)
+    # area fraction: n x n sub-points per cell
+    PX = np.broadcast_to(sx[:, None, :, None], (nx, ny, n, n))
+    PY = np.broadcast_to(sy[None, :, None, :], (nx, ny, n, n))
+    frac = shapely.contains_xy(G, PX.ravel(), PY.ravel()).reshape(nx, ny, n * n).mean(axis=2)
+    mask = shapely.contains_xy(G, CX, CY) | (frac >= CUT_MIN_AREA)
+    # x faces at x = xl[i + 1], n points along y in cell row j
+    FX = np.broadcast_to(xl[1:-1, None, None], (nx - 1, ny, n))
+    FY = np.broadcast_to(sy[None, :, :], (nx - 1, ny, n))
+    fx = shapely.contains_xy(G, FX.ravel(), FY.ravel()).reshape(nx - 1, ny, n).mean(axis=2)
+    GX = np.broadcast_to(sx[:, None, :], (nx, ny - 1, n))
+    GY = np.broadcast_to(yl[None, 1:-1, None], (nx, ny - 1, n))
+    fy = shapely.contains_xy(G, GX.ravel(), GY.ravel()).reshape(nx, ny - 1, n).mean(axis=2)
+    return mask, fx, fy
+
+
 @dataclass
 class SheetModelInfo:
     window: tuple[float, float, float, float]
@@ -170,28 +216,35 @@ def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, 
         cx, cy = (xl[:-1] + xl[1:]) / 2, (yl[:-1] + yl[1:]) / 2
         CX, CY = np.meshgrid(cx, cy, indexing="ij")
         pad_masks = {p.name: (p.layer, shapely.contains_xy(p.geometry, CX, CY)) for p in pads}
-        masks = {}
+        masks, faces = {}, {}
         for L in layers:
-            mask = shapely.contains_xy(geoms[L.name], CX, CY) if not geoms[L.name].is_empty \
-                else np.zeros(CX.shape, bool)
+            # conducting copper of the sheet: its polygons, its pads and the holes of the vias joining it (the
+            # barrel meets the whole pad ring, as in tier 2, not one cell in a drilled-out hole)
+            parts = [geoms[L.name]] + [p.geometry for p in pads if p.layer == L.name]
+            parts += [shapely.Point(v.x, v.y).buffer(v.drill / 2 + v.plating, 16) for v in vias
+                      if L.name in v.layers]
+            G = shapely.union_all([q for q in parts if q is not None and not q.is_empty]) if len(parts) > 1 \
+                else parts[0]
+            mask, fx, fy = _cut_cells(G, xl, yl, CX, CY)
             for lay, pm in pad_masks.values():
                 if lay == L.name:
-                    mask |= pm                                 # pads are copper of their layer
-            masks[L.name] = mask
+                    mask |= pm
+            masks[L.name], faces[L.name] = mask, (fx, fy)
         for v in vias:                                         # the via's own cell is copper of each sheet it joins
             i = int(np.clip(np.searchsorted(xl, v.x) - 1, 0, len(cx) - 1))
             j = int(np.clip(np.searchsorted(yl, v.y) - 1, 0, len(cy) - 1))
             for l in v.layers:
                 if l in masks:
                     masks[l][i, j] = True
-        nlinks = sum(int((mk[:-1, :] & mk[1:, :]).sum() + (mk[:, :-1] & mk[:, 1:]).sum()) for mk in masks.values())
-        return xl, yl, cx, cy, CX, CY, pad_masks, masks, nlinks * g.nt + len(vias)
+        nlinks = sum(int((mk[:-1, :] & mk[1:, :] & (faces[k][0] > 0)).sum()
+                         + (mk[:, :-1] & mk[:, 1:] & (faces[k][1] > 0)).sum()) for k, mk in masks.items())
+        return xl, yl, cx, cy, CX, CY, pad_masks, masks, faces, nlinks * g.nt + len(vias)
 
-    for _ in range(16):
-        xl, yl, cx, cy, CX, CY, pad_masks, masks, nfil = layout(grid)
+    for _ in range(40):
+        xl, yl, cx, cy, CX, CY, pad_masks, masks, faces, nfil = layout(grid)
         if max_filaments is None or nfil <= max_filaments:
             break
-        grid = GridSpec(grid.h_min * 1.25, grid.h_max * 1.25, grid.growth, grid.nt)
+        grid = GridSpec(grid.h_min * 1.1, grid.h_max * 1.1, grid.growth, grid.nt)
     dx, dy = np.diff(xl), np.diff(yl)
     m = PeecModel(description or "PCB loop (sheet-grid PEEC)")
     info = SheetModelInfo(window, xl, yl)
@@ -208,18 +261,20 @@ def loop_model(layers: Sequence[SheetLayer], window: tuple[float, float, float, 
         for pname, (lay, pm) in pad_masks.items():
             if lay == L.name:
                 padm |= pm
-        # x links
-        both = mask[:-1, :] & mask[1:, :]
+        # x / y links: width = the copper length across the shared cell face (cut cells, see _cut_cells)
+        fx, fy = faces[L.name]
+        both = mask[:-1, :] & mask[1:, :] & (fx > 0)
         for i, j in zip(*np.nonzero(both)):
             sig = L.sigma * (PAD_SIGMA_FACTOR if padm[i, j] and padm[i + 1, j] else 1.0)
-            m.add_bar(idx[i, j], idx[i + 1, j], dy[j], L.thickness, wdir=(0, 1.0, 0), sigma=sig, nt=grid.nt,
-                      group=gi)
-        both = mask[:, :-1] & mask[:, 1:]
+            m.add_bar(idx[i, j], idx[i + 1, j], fx[i, j] * dy[j], L.thickness, wdir=(0, 1.0, 0), sigma=sig,
+                      nt=grid.nt, group=gi)
+        nl = int(both.sum())
+        both = mask[:, :-1] & mask[:, 1:] & (fy > 0)
         for i, j in zip(*np.nonzero(both)):
             sig = L.sigma * (PAD_SIGMA_FACTOR if padm[i, j] and padm[i, j + 1] else 1.0)
-            m.add_bar(idx[i, j], idx[i, j + 1], dx[i], L.thickness, wdir=(1.0, 0, 0), sigma=sig, nt=grid.nt,
-                      group=gi)
-        info.links += int((mask[:-1, :] & mask[1:, :]).sum() + (mask[:, :-1] & mask[:, 1:]).sum())
+            m.add_bar(idx[i, j], idx[i, j + 1], fy[i, j] * dx[i], L.thickness, wdir=(1.0, 0, 0), sigma=sig,
+                      nt=grid.nt, group=gi)
+        info.links += nl + int(both.sum())
     info.grid = grid
 
     def cell_node(layer: str, x: float, y: float, within: float | None = None) -> int | None:
@@ -376,6 +431,74 @@ def loop_window(board, loop: HotLoop, side_min: float = 30e-3, side_max: float =
     return (cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
 
 
+def loop_chain(board, loop: HotLoop) -> list[tuple[str, tuple[str, str], tuple[str, str]]] | None:
+    """The loop as a series chain of nets: [(net, (ref, entry pad), (ref, exit pad)), ...] from the port's plus pad
+    through the closed switches back to its minus pad; None when it is not a simple chain (parallel switches, a
+    net with more than two loop pads)."""
+    ref, pa, pb = loop.port
+    net_of = lambda r, n: board.pad(r, n).net               # noqa: E731
+    end_net = net_of(ref, pb)
+    left = list(loop.shorts)
+    chain, entry = [], (ref, pa)
+    for _ in range(len(loop.shorts) + 1):
+        net = net_of(*entry)
+        cand = [(s, k) for s in left for k in (1, 2) if net_of(s[0], s[k]) == net]
+        if net == end_net:
+            if cand:
+                return None
+            chain.append((net, entry, (ref, pb)))
+            return chain if not left else None
+        if len(cand) != 1:
+            return None
+        (sr, a, b), k = cand[0]
+        left.remove((sr, a, b))
+        chain.append((net, entry, (sr, (a, b)[k - 1])))
+        entry = (sr, (a, b)[2 - k])
+    return None
+
+
+def dc_resistance_fem(board, loop: HotLoop, *, window: tuple | None = None, h: float = 0.5e-3,
+                      plating: float = VIA_PLATING_M) -> dict | None:
+    """Loop R_dc with the conforming sheet-DC FEM (J3: P1 triangles on the true copper polygons, barrels from
+    every via and through-hole pad, clipped to the PEEC window): the sum over the chain of nets (1 A in at the
+    entry pad, 0 V at the exit pad; closed switches and the port component ideal). None when the loop is not a
+    simple series chain. The cell grid of the PEEC follows non-Manhattan copper as a staircase (a 45 degree strip
+    conducts 10-35 % worse at 0.25-0.5 mm cells), so this is the more accurate loop R_dc."""
+    import time as _time
+
+    from shapely.geometry import box as _box
+
+    from . import sheet_dc as S
+    chain = loop_chain(board, loop)
+    if chain is None:
+        return None
+    t0 = _time.perf_counter()
+    win = window or loop_window(board, loop)
+    W = _box(*win)
+    parts, dofs = [], 0
+    for net, (ra, na), (rb, nb) in chain:
+        m, _ = S.model_from_board(board, net, h=h, plating=plating)
+        for L in m.layers:
+            L.geometry = L.geometry.intersection(W)
+        m.layers = [L for L in m.layers if not L.geometry.is_empty]
+        names = {L.name for L in m.layers}
+        vias = []
+        for v in m.vias:
+            v.layers = [l for l in v.layers if l in names]
+            if len(v.layers) >= 2 and W.contains(_box(v.x - 1e-9, v.y - 1e-9, v.x + 1e-9, v.y + 1e-9)):
+                vias.append(v)
+        m.vias = vias
+        m.terminals = [S.pad_terminal(board, m, ra, na, current=1.0), S.pad_terminal(board, m, rb, nb, voltage=0.0)]
+        r = S.solve_sheet_dc(m)
+        R = float(r.terminal_voltage[m.terminals[0].name])
+        dofs += int(r.dofs)
+        parts.append({"net": net, "from": f"{ra}.{na}", "to": f"{rb}.{nb}", "R_ohm": R, "dofs": int(r.dofs)})
+    return {"R_dc": sum(p["R_ohm"] for p in parts), "per_net": parts, "dofs": dofs, "h_m": h,
+            "runtime_s": _time.perf_counter() - t0, "window_m": list(win),
+            "method": "J3 sheet-DC FEM (P1 triangles on the true copper polygons, barrels from vias and "
+                      "through-hole pads), sum over the loop's chain of nets, closed switches and port ideal"}
+
+
 #: height of the component current path above the copper (port component and closed switches), flagged default
 BODY_HEIGHT_M = 0.3e-3
 
@@ -467,7 +590,8 @@ def loop_from_board(board, loop: HotLoop, *, grid: GridSpec = GridSpec(h_min=0.2
 #: filament budgets. Measured on the MPPT buck loop (fine references 6.12 nH DC / 2.80 nH at 1 MHz with 11k
 #: filaments): 2.7k filaments were +5 % / +37 % off (the return current under the forward path is not resolved
 #: with ~1 mm cells), 7k filaments +2 % / +3 %, 9.7k +2 % / +2 %.
-LOOP_PROFILES = {"smoke": {"max_filaments": 7000, "levels": 2}, "full": {"max_filaments": 12000, "levels": 2}}
+LOOP_PROFILES = {"smoke": {"max_filaments": 7000, "levels": 2, "h_dc": 0.8e-3},
+                 "full": {"max_filaments": 12000, "levels": 2, "h_dc": 0.4e-3}}
 ACCURACY_NOTE = ("Tier-1 PCB loop-L accuracy: about 1-2 % at DC and about 3-5 % at 1 MHz until benchmark V5b is "
                  "run against COMSOL/Maxwell; on boards the cell grid follows the copper as a staircase, so the "
                  "Richardson error estimate below adds to that.")
@@ -503,6 +627,26 @@ def analyse_loop(board, loop: HotLoop, freqs: Sequence[float] = (0.0, 1e6), *, p
         models.append(m)
         infos.append(info)
     res, m, info = sols[-1], models[-1], infos[-1]
+    # loop R_dc from the conforming sheet-DC FEM; R(f) of the grid scaled by R_dc(FEM) / R_dc(grid)
+    R_grid = [float(v) for v in res.R]
+    rdc = None
+    try:
+        rdc = dc_resistance_fem(board, loop, window=info.window, h=prof.get("h_dc", 0.5e-3))
+    except Exception as e:  # noqa: BLE001 - the PEEC result stands without the calibration
+        info.warnings.append(f"sheet-DC FEM R_dc not available: {type(e).__name__}: {e}")
+    R_out, r_note = R_grid, "R(f) of the PEEC cell grid (loop is not a simple series chain of nets)"
+    if rdc is not None and 0.0 in list(freqs):
+        k0 = list(freqs).index(0.0)
+        fac = rdc["R_dc"] / R_grid[k0]
+        R_out = [v * fac for v in R_grid]
+        rdc["grid_R_dc"] = R_grid[k0]
+        rdc["factor"] = fac
+        r_note = (f"R_dc from the sheet-DC FEM ({rdc['R_dc'] * 1e3:.4g} mOhm; the cell grid gives "
+                  f"{R_grid[k0] * 1e3:.4g} mOhm), R(f) = R_grid(f) x {fac:.4f}")
+        assumptions.append({"field": f"loop[{loop.name}].R_ac_scaling", "value": fac, "unit": "1",
+                            "category": "solver",
+                            "reason": "R(f) of the PEEC cell grid scaled by R_dc(sheet-DC FEM) / R_dc(grid): the "
+                                      "staircase bias of the grid conduction is taken as frequency-independent"})
     rt = _time.perf_counter() - t0
     conv_by_f = []
     for k, f in enumerate(freqs):
@@ -526,10 +670,10 @@ def analyse_loop(board, loop: HotLoop, freqs: Sequence[float] = (0.0, 1e6), *, p
                             "1 V lumped port between the port component's pads, 1 A normalised",
         convergence=conv_by_f[-1], convergence_per_frequency=conv_by_f, entities=m.meta.get("entities", []),
         window_m=list(info.window), runtime_s=rt, accuracy_note=ACCURACY_NOTE, warnings=info.warnings,
-        sheets=m.meta.get("sheets"), vias=info.vias)
+        sheets=m.meta.get("sheets"), vias=info.vias, R_method=r_note, R_dc_fem=rdc, R_ohm_grid=R_grid)
     out = {"loop": loop.name, "freqs_hz": [float(f) for f in freqs], "L_h": [float(v) for v in res.L],
-           "R_ohm": [float(v) for v in res.R], "provenance": prov, "assumptions": assumptions, "map": None,
-           "model": m, "result": res}
+           "R_ohm": R_out, "R_ohm_grid": R_grid, "R_dc_fem": rdc, "provenance": prov, "assumptions": assumptions,
+           "map": None, "model": m, "result": res}
     if map_height is not None:
         zt = max(n[2] for n in m.nodes) + max(m.f_t) / 2
         z = zt + map_height

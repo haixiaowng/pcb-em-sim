@@ -97,6 +97,34 @@ def _row(label, b, ref, t):
     return "<tr>" + "".join(s) + "</tr>"
 
 
+def _project_cards() -> str:
+    """Cards linking the other project pages, with the J5 benchmark summary and H-map thumbnail when present."""
+    import json
+    ver = OUT / "verification"
+    j5 = ver / "j5_benchmarks_quick.json"
+    summ = ""
+    if j5.exists():
+        try:
+            s_ = json.loads(j5.read_text())["summary"]
+            summ = (f"<br><b>V5/V8 quick: {s_['passed']} PASS, {s_['failed']} FAIL, {s_['self_ref']} SELF-REF "
+                    f"({s_['self_ref_converged']} converged)</b>")
+        except (ValueError, KeyError):
+            summ = ""
+    thumb = ("<img src='verification/figures/loop_hmap.png' alt='buck loop |H| map and L(f)' style='display:block;"
+             "width:100%;margin-top:6px;border:1px solid #ddd'>" if (ver / "figures" / "loop_hmap.png").exists() else "")
+    card = ("<div style='display:inline-block;vertical-align:top;background:#fff;border:1px solid #d0d7de;"
+            "border-radius:6px;padding:8px 12px;margin:0 10px 10px 0;width:{w}px;min-height:96px'>{body}</div>")
+    cards = [
+        card.format(w=440, body="<a href='verification/magnetic.html'><b>J5: loop inductance and H maps</b></a>"
+                    "<br>tier-1 PEEC (L(f), R(f), |H| maps), tier-2 3D FEM region refinement (L, R, IR drop, "
+                    "|J|, peak E), PyPEEC/FastHenry cross-checks" + summ + thumb),
+        card.format(w=250, body="<a href='verification/index.html'><b>J4: solver verification</b></a><br>tier-0/1 "
+                    "benchmarks V1-V4, V6-V7, cross-section field figures, board |J| maps"),
+        card.format(w=200, body="<a href='datasheets/datasheet_review.html'><b>J3: datasheet review</b></a><br>"
+                    "extracted component values for review")]
+    return "<div>" + "".join(cards) + "</div>"
+
+
 def main() -> None:
     IMG.mkdir(parents=True, exist_ok=True)
     m = machine_info()
@@ -104,6 +132,7 @@ def main() -> None:
              f"<style>{CSS}</style><body>",
              "<h1>pcb-em-sim: board import cross-check (J2)</h1>",
              "<p class=meta>Also: <a href='verification/index.html'>tier-0/1 solver verification (J4): benchmarks, field figures, board |J| maps</a> &middot; <a href='datasheets/datasheet_review.html'>datasheet review (J3)</a> &middot; <a href='verification/magnetic.html'>loop inductance, PEEC, tier-2 3D FEM and H maps (J5)</a></p>",
+             _project_cards(),
              f"<div class=meta>pcb-em-sim {__version__} &middot; {date.today().isoformat()} &middot; "
              f"{html.escape(str(m['cpu']))}, {m['cores']} cores, {m['ram_gb']} GB, {html.escape(m['os'])}</div>",
              "<p class=note>Every format is imported into the same board model (SI units, KiCad frame) and compared "
@@ -177,7 +206,7 @@ def main() -> None:
     page = "\n".join(parts)
     (OUT / "index.html").write_text(page, encoding="utf-8")
     # the project root page (served by the review gate) is the same page with paths relative to the root
-    (ROOT / "index.html").write_text(page.replace("src='import/", "src='docs/import/").replace("href='verification/", "href='docs/verification/")
+    (ROOT / "index.html").write_text(page.replace("src='import/", "src='docs/import/").replace("src='verification/", "src='docs/verification/").replace("href='verification/", "href='docs/verification/")
                                   .replace("href='datasheets/", "href='docs/datasheets/"), encoding="utf-8")
     print(f"wrote {OUT / 'index.html'} and {ROOT / 'index.html'}")
 

@@ -117,7 +117,8 @@ def summarise(rows: list[dict]) -> dict:
     n_fail = sum(r["status"] == "FAIL" for r in rows)
     n_sr = sum(r["status"] == "SELF-REF" for r in rows)
     n_sr_ok = sum(r["status"] == "SELF-REF" and r.get("self_ref_ok") is True for r in rows)
-    return {"passed": n_pass, "failed": n_fail, "self_ref": n_sr, "self_ref_converged": n_sr_ok}
+    n_nr = sum(r["status"] == "NOT RUN" for r in rows)
+    return {"passed": n_pass, "failed": n_fail, "self_ref": n_sr, "self_ref_converged": n_sr_ok, "not_run": n_nr}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -162,6 +163,9 @@ def print_table(doc: dict, out: TextIO = sys.stdout) -> None:
     print(f"{s['passed']} passed, {s['failed']} failed; {s['self_ref']} SELF-REF rows "
           f"({s['self_ref_converged']} converged within tolerance; self-referenced, not validated against "
           f"COMSOL/Maxwell)", file=out)
+    if s.get("not_run"):
+        print(f"{s['not_run']} optional row(s) NOT RUN (tier 2 needs DOLFINx: create the conda environment from "
+              "environment.yml, see README)", file=out)
     if any(r.get("tolerance_source") == "tool" for r in doc["rows"]):
         print("* tool's own self-ref acceptance level (C/L matrix entries 3 %, NEXT/FEXT 10 %); the brief fixes "
               "none for these quantities", file=out)

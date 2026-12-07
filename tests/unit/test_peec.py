@@ -96,7 +96,78 @@ def test_board_hot_loop_smoke(tmp_path):
     assert L[1] < L[0]
     assert out["provenance"]["tier"] == 1
     assert Path(out["map"]["file"]).exists()
-    assert out["provenance"]["runtime_s"] < 30
+    # R_dc from the conforming sheet-DC FEM (the cell grid's staircase over-estimates it by 10-20 % here)
+    fem = out["R_dc_fem"]
+    assert fem is not None and [p["net"] for p in fem["per_net"]] == ["/DCDC_HV+", "/DC/DC/SW_NODE", "GND"]
+    assert out["R_ohm"][0] == pytest.approx(fem["R_dc"], rel=1e-9) and 1.3e-3 < fem["R_dc"] < 1.7e-3
+    assert out["R_ohm_grid"][0] > out["R_ohm"][0]
+    # measured 7-12 s on an 8-core laptop under load (brief: about 1-5 s; deviation logged)
+    assert out["provenance"]["runtime_s"] < 20
+
+
+@pytest.mark.skipif(not _BOARDS, reason="example board not present")
+def test_board_loop_stays_closed_on_fine_grids():
+    """Through-hole barrels meet the whole pad ring: with cells smaller than the drill the barrel's own cell used
+    to be an island in the drilled-out hole and the loop opened (0.25 mm cells, MPPT buck loop)."""
+    from pcb_em_sim.board.loader import load_board
+    from pcb_em_sim.solvers.peec_board import GridSpec, HotLoop, loop_from_board
+    b = load_board(_BOARDS[0])
+    loop = HotLoop("buck", ("C4", "1", "2"), [("Q1", "2", "3"), ("Q2", "2", "3")])
+    m, info, _ = loop_from_board(b, loop, grid=GridSpec(h_min=0.25e-3, h_max=1.25e-3), max_filaments=None)
+    M, minfo = peec.mesh_matrix(m)               # raises "the loop is open" when a barrel is cut off
+    assert M.shape[0] > 0
+
+
+def test_loop_chain_and_strip_resistance():
+    """loop_chain orders the nets of a series loop; the cut-cell option conducts a 45-degree strip within 7 %."""
+    from shapely import affinity
+    from shapely.geometry import box
+    from pcb_em_sim.solvers import peec_board as PB
+
+    class _Pad:
+        def __init__(self, net):
+            self.net = net
+
+    class _Board:
+        nets = {("C", "1"): "VIN", ("C", "2"): "GND", ("Q1", "2"): "VIN", ("Q1", "3"): "SW", ("Q2", "2"): "SW",
+                ("Q2", "3"): "GND"}
+
+        def pad(self, r, n):
+            return _Pad(self.nets[(r, n)])
+    loop = PB.HotLoop("x", ("C", "1", "2"), [("Q2", "2", "3"), ("Q1", "2", "3")])
+    ch = PB.loop_chain(_Board(), loop)
+    assert [c[0] for c in ch] == ["VIN", "SW", "GND"]
+    assert ch[0][1] == ("C", "1") and ch[0][2] == ("Q1", "2") and ch[-1][2] == ("C", "2")
+    par = PB.HotLoop("p", ("C", "1", "2"), [("Q1", "2", "3"), ("Q1", "2", "3"), ("Q2", "2", "3")])
+    assert PB.loop_chain(_Board(), par) is None
+    # 45-degree strip, 20 mm x 2 mm, pads 1 mm long at both ends, 0.5 mm cells
+    import scipy.sparse as sp
+    import scipy.sparse.linalg as spl
+    Lh, w, t = 20e-3, 2e-3, 35e-6
+    rot = lambda g: affinity.rotate(g, 45, origin=(0, 0))      # noqa: E731
+    res = {}
+    for cut in (False, True):
+        old = PB.CUT_CELLS
+        PB.CUT_CELLS = cut
+        try:
+            m, _ = PB.loop_model([PB.SheetLayer("s", 0.0, t, rot(box(-Lh / 2, -w / 2, Lh / 2, w / 2)))],
+                                 (-12e-3, -12e-3, 12e-3, 12e-3),
+                                 pads=[PB.PadSpec("a", "s", rot(box(-Lh / 2, -w / 2, -Lh / 2 + 1e-3, w / 2))),
+                                       PB.PadSpec("b", "s", rot(box(Lh / 2 - 1e-3, -w / 2, Lh / 2, w / 2)))],
+                                 port=("a", "b"), grid=PB.GridSpec(h_min=0.5e-3, h_max=0.5e-3),
+                                 copper_edge_keys=False)
+        finally:
+            PB.CUT_CELLS = old
+        a = m.arrays()
+        M, inf = peec.mesh_matrix(m)
+        Mf = M[:, :m.n_filaments].tocsr()
+        rhs = np.zeros(M.shape[0])
+        rhs[inf["port_mesh"]] = 1.0
+        Im = spl.spsolve((Mf @ sp.diags(a["R"]) @ Mf.T).tocsc(), rhs)
+        I = (Mf.T @ Im) / Im[inf["port_mesh"]]
+        res[cut] = float(I @ (a["R"] * I)) / (1.72e-8 * (Lh - 2e-3) / (w * t))
+    assert res[True] == pytest.approx(1.0, abs=0.07)
+    assert res[False] > res[True]                 # centre sampling: the staircase conducts worse
 
 
 def test_tier2_wire_loop_coarse():
@@ -182,5 +253,29 @@ def test_tier2_board_region_smoke(tmp_path):
     assert v["C4.1"] == pytest.approx(out["R_dc"], rel=1e-6) and v["C4.2"] == pytest.approx(0.0, abs=1e-9)
     assert 0 < v["Q2.3"] < v["Q2.2"] <= v["Q1.3"] < v["Q1.2"] < v["C4.1"]      # IR drop falls along the loop
     assert out["E_peak_v_per_m"] > 0 and out["map"]["file"] and Path(out["map"]["file"]).exists()
+    # R_dc agrees with the conforming sheet-DC FEM of the same copper cut within 3 %
+    chk = out["R_dc_check"]
+    assert chk is not None and chk["status"] == "agrees" and abs(chk["diff_pct"]) <= 3.0
+    assert "N1curl" not in out["provenance"]["solver"]          # smoke: no field solve, the provenance says so
+    assert out["provenance"]["convergence"]["levels"][0]["scale"] >= 1.6
     assert out["provenance"]["separation"]["corner_separation_cells"] >= 0
     assert rt < 60
+
+
+def test_tier2_rows_not_run_without_dolfinx(monkeypatch):
+    """A pip-only install (no DOLFINx): the tier-2 benchmark rows say NOT RUN with the install hint, not FAIL."""
+    from pcb_em_sim.errors import FeatureUnavailable
+    from pcb_em_sim.solvers import fem3d, fem3d_region
+    from pcb_em_sim.verification import cases_magnetic as CM
+    from pcb_em_sim.verification.runner import summarise
+
+    def _missing():
+        raise FeatureUnavailable("tier 2 (local 3D FEM) needs FEniCSx/DOLFINx ... see README")
+    monkeypatch.setattr(fem3d, "import_dolfinx", _missing)
+    monkeypatch.setattr(fem3d_region, "import_dolfinx", _missing)
+    rows = [CM._tier2_or_not_run("V5a", "L_dc_tier2", "H", lambda: CM._run_v5a_tier2("quick")),
+            CM._tier2_or_not_run("V5b", "L_dc_tier2", "H", lambda: CM._run_v5b_tier2("quick", 22e-9))]
+    for r in rows:
+        assert r["status"] == "NOT RUN" and "DOLFINx" in r["provenance"]["reason"]
+    s = summarise(rows)
+    assert s["failed"] == 0 and s["not_run"] == 2

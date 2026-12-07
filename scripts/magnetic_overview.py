@@ -176,7 +176,8 @@ def board_loop() -> dict:
     plt.close(fig)
     prov = out["provenance"]
     t2 = _tier2(b, loop, res, refs)
-    return {"tier2": t2, "freqs": FREQS, "L": out["L_h"], "R": out["R_ohm"], "runtime_s": rt, "prov": prov,
+    return {"tier2": t2, "freqs": FREQS, "L": out["L_h"], "R": out["R_ohm"], "R_dc_fem": out.get("R_dc_fem"),
+            "runtime_s": rt, "prov": prov,
             "assumptions": out["assumptions"], "map": out["map"], "n_fil": m.n_filaments,
             "smoke": {"L": smoke["L_h"], "R": smoke["R_ohm"], "runtime_s": smoke["provenance"].get("runtime_s")}}
 
@@ -297,6 +298,24 @@ def _assumption_text(a) -> str:
     return str(a)
 
 
+def _rdc_note(loop: dict, o: dict) -> str:
+    """Where both R_dc values come from and how they compare with the conforming sheet-DC FEM."""
+    fem, chk = loop.get("R_dc_fem"), o.get("R_dc_check")
+    parts = []
+    if fem:
+        nets = ", ".join(f"{p['net']} {p['R_ohm'] * 1e3:.3f}" for p in fem["per_net"])
+        parts.append(f"Tier-1 R_dc comes from the J3 sheet-DC FEM on the true copper polygons of the 30 mm window "
+                     f"({fem['R_dc'] * 1e3:.3f} mΩ: {nets} mΩ; R(f) of the PEEC grid scaled by "
+                     f"{fem.get('factor', 1):.3f}): the PEEC cell grid follows diagonal and round copper as a "
+                     f"staircase and gives {fem.get('grid_R_dc', 0) * 1e3:.3f} mΩ.")
+    if chk:
+        parts.append(f"Tier-2 R_dc against the same FEM on the tier-2 copper cut ({chk['value'] * 1e3:.3f} mΩ): "
+                     f"{chk['diff_pct']:+.1f} %, <b>{chk['status']}</b> (tolerance {chk['tolerance_pct']:g} %).")
+    parts.append("Through-hole barrels carry a large share of R (25 µm plating assumed); both tiers join each barrel "
+                 "to the whole pad ring.")
+    return "<p class=note>" + " ".join(parts) + "</p>"
+
+
 def _tier2_section(loop: dict, fig) -> list[str]:
     t2 = loop["tier2"]
     o, pv = t2["out"], t2["out"]["provenance"]
@@ -327,9 +346,7 @@ def _tier2_section(loop: dict, fig) -> list[str]:
             "cells).</p>",
             "<div class=tw><table><tr><th>quantity</th><th>tier 1 (PEEC, 30 mm window)</th><th>tier 2 (3D FEM region)"
             "</th><th>difference %</th><th>tier-2 two-level change %</th></tr>" + rows + "</table></div>",
-            "<p class=note>R_dc is dominated by the through-hole barrels of Q1 and Q2 (25 µm plating assumed; with "
-            "12.5 µm tier 2 gives 1.81 mΩ). Tier 1 joins each barrel to one cell node per layer, tier 2 through the "
-            "whole pad ring; the R difference between the tiers is an open item. L agrees within 1 %.</p>",
+            _rdc_note(loop, o),
             fig("loop_tier2_hmap.png", f"|H| at DC 1 mm above the top copper over the tier-2 region: tier 1 (left), "
                 f"tier 2 (middle) and their difference (right). Relative L2 {t2['map_l2_pct']:.1f} % over the whole "
                 f"map, {t2['map_l2_far_pct']:.1f} % more than 2 mm from the port pads: the difference sits above C4, "

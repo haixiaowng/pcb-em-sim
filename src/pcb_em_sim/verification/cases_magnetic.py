@@ -207,9 +207,22 @@ def _run_v5a(profile: str, maps_dir: Path | None = None) -> list[dict]:
                           res, conv, "V5a", f, rt, cross_checks=crs,
                           R_ohm=float(res.R[k]), subdivision_levels=list(levels))
         rows.append(exact_row("V5a", q, float(Ls[-1][k]), "H", prov))
-    # tier 2
-    rows.append(_run_v5a_tier2(profile))
+    # tier 2 (optional: a pip-only install has no DOLFINx; the tier-1 rows above stay valid)
+    rows.append(_tier2_or_not_run("V5a", "L_dc_tier2", "H", lambda: _run_v5a_tier2(profile)))
     return rows
+
+
+def _tier2_or_not_run(case_id: str, quantity: str, unit: str, run) -> dict:
+    """Run a tier-2 row; without DOLFINx return a 'NOT RUN' row (not a failure) carrying the install hint."""
+    from ..errors import FeatureUnavailable
+    try:
+        return run()
+    except FeatureUnavailable as e:
+        return {"benchmark": case_id, "quantity": quantity, "tool_value": None, "reference_value": None,
+                "unit": unit, "error_pct": None, "tolerance_pct": None, "status": "NOT RUN", "self_ref_ok": None,
+                "reference_source": "not run: DOLFINx unavailable (tier 2 is optional)",
+                "tool_location_m": None, "peak_location_error_mm": None, "map_file": None,
+                "provenance": {"tier": 2, "not_run": True, "reason": str(e)}}
 
 
 def _run_v5a_tier2(profile: str) -> dict:
@@ -237,7 +250,17 @@ def _run_v5a_tier2(profile: str) -> dict:
         symmetry="octant (x >= 0, y >= 0, z >= 0); L = 8 x octant energy",
         cross_checks=[{"method": "tier-1 PEEC (same loop)", "value": None,
                        "note": "see the V5a L_dc row"}])
-    return exact_row("V5a", "L_dc_tier2", float(f["L"]), "H", prov, ref_quantity="L_dc")
+    row = exact_row("V5a", "L_dc_tier2", float(f["L"]), "H", prov, ref_quantity="L_dc")
+    # the finest mesh is the tool value (a lower bound: the conforming A formulation underestimates W); the
+    # Richardson value is reported beside it when the three levels converge monotonically at a stable order
+    ext, order = conv.get("extrapolated"), conv.get("observed_order")
+    if ext is not None and conv.get("monotone") and order and 0.5 <= order <= 3.0:
+        ref = row.get("reference_value")
+        row["provenance"]["extrapolated"] = {
+            "value": float(ext), "observed_order": float(order),
+            "error_pct": 100 * (float(ext) - ref) / ref if ref else None,
+            "note": "Richardson extrapolation of the three mesh levels; the row's tool value stays the finest mesh"}
+    return row
 
 
 def v5b_solve(scale: float, freqs=(0.0, 1e6)) -> tuple[peec.PeecResult, dict]:
@@ -293,7 +316,8 @@ def _run_v5b(profile: str, maps_dir: Path | None = None) -> list[dict]:
             grid={"h_min_m": g["h_min"], "h_max_m": g["h_max"], "nx": g["nx"], "ny": g["ny"]},
             levels_R_ohm=[float(R[k]) for R in Rs], cross_check_spread=spread)
         rows.append(self_ref_row("V5b", q, float(Ls[-1][k]), "H", prov))
-    rows.append(_run_v5b_tier2(profile, float(Ls[-1][0])))
+    L1 = float(Ls[-1][0])
+    rows.append(_tier2_or_not_run("V5b", "L_dc_tier2", "H", lambda: _run_v5b_tier2(profile, L1)))
     return rows
 
 

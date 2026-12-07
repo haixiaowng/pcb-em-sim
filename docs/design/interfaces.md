@@ -311,13 +311,20 @@ Tier-1 PEEC and tier-2 3D APIs (J5) used by `analyse --analyses loops` and `anal
   profile="smoke"|"full", map_height=1e-3, map_n=41, maps_dir=None)` -> `{"loop", "freqs_hz", "L_h", "R_ohm",
   "provenance", "assumptions", "map", "model", "result"}`. Window: the loop's pads and forward-path copper bbox plus
   5 mm, clamped to 30-40 mm per side. Each (layer, net) is its own sheet of cell-centre bars on a graded tensor grid
-  (cells 0.2-1.0 mm); pads are equipotential; vias and through-hole barrels are equal-GMD bars with the barrel
-  resistance (25 um plating); the port component and closed switches are post + bridge paths 0.3 mm above the pad
-  surface (`provenance.assumptions`). Profiles: smoke 7000 / full 12000 filaments (coarse level at 0.7 x the budget), always two grid levels;
-  `provenance.convergence[freq]` = Richardson block over the two levels; `provenance.accuracy_note` states the tier-1
-  accuracy (1-2 % at DC, about 3-5 % at 1 MHz until V5b is checked against COMSOL/Maxwell). MPPT buck loop
-  (C4, Q1/Q2 2-3): about 13 s (smoke) / 19 s (full) per loop; L = 6.23 / 2.90 nH (smoke) and 6.25 /
-  2.85 nH (full) at DC / 1 MHz against 6.12 / 2.80 nH from an 11k-filament reference grid.
+  (cells 0.2-1.0 mm, coarsened in 1.1x steps to the filament budget); pads are equipotential; vias and
+  through-hole barrels are equal-GMD bars with the barrel resistance (25 um plating), and every cell of the drilled
+  hole is copper of each sheet the barrel joins (the barrel meets the whole pad ring); the port component and closed
+  switches are post + bridge paths 0.3 mm above the pad surface (`provenance.assumptions`). Profiles: smoke 7000 /
+  full 12000 filaments (coarse level at 0.7 x the budget), always two grid levels; `provenance.convergence[freq]`
+  = Richardson block over the two levels; `provenance.accuracy_note` states the tier-1 accuracy (1-2 % at DC,
+  about 3-5 % at 1 MHz until V5b is checked against COMSOL/Maxwell). R_dc: when the loop is a series chain of nets
+  (`loop_chain`), `dc_resistance_fem` solves each net with the J3 sheet-DC FEM on the true copper polygons of the
+  window (1 A in at the entry pad, 0 V at the exit pad) and `R_ohm` = the PEEC grid's R(f) x R_dc(FEM) /
+  R_dc(grid) (`R_ohm_grid`, `R_dc_fem` and `provenance.R_method` keep both); the cell grid follows diagonal and
+  round copper as a staircase (a 45 degree strip conducts 6-37 % worse at 0.5 mm cells). `CUT_CELLS` (off) gives
+  partial cells and face widths instead; it lowered the loop L by 3-4 %. MPPT buck loop (C4, Q1/Q2 2-3): 9-12 s
+  (smoke) / 20-22 s (full) per loop on an 8-core laptop (brief: about 1-5 s, deviation logged); L = 6.23 / 2.91 nH
+  (smoke) and 6.06 / 2.74 nH (full) at DC / 1 MHz; R_dc 1.50 mOhm (grid alone 1.71-1.79).
 - H map CSV (`<loop>_H.csv`, `V8b_H.csv`): header `x,y,z,Hx,Hy,Hz` in m and A/m, rows y-outer / x-inner; at AC
   the values are the real parts and `Hx_im,Hy_im,Hz_im` columns are appended (peak phasors, 1 A port current).
 - `pcb_em_sim.solvers.fem3d` (tier 2, DOLFINx; `FeatureUnavailable` when DOLFINx is missing):
@@ -333,7 +340,7 @@ Tier-1 PEEC and tier-2 3D APIs (J5) used by `analyse --analyses loops` and `anal
   DC, same columns as above), "min", "max", "peak_location_m", ...}, "region_m", "margin_m", "nets", "vias",
   "dofs", "cells", "runtime_s", "tier": 2, "solver", "method", "status": "ok", "provenance", "levels"}`.
   `provenance`: `tier` 2, `solver` (DOLFINx ...), `solver_version`, `mesh`, `dofs` (conduction), `dofs_magnetostatic`,
-  `cells`, `convergence` (L_dc over two mesh levels, coarse = 1.3 x the cell sizes) and `convergence_per_quantity`
+  `cells`, `convergence` (L_dc over two mesh levels, coarse = 1.6 x the cell sizes) and `convergence_per_quantity`
   (`L_dc`, `R_dc`, `E_peak_v_per_m`), `cross_checks` (N1curl field energy), `separation` (cells cleared so that
   different nets never touch), `boundary_conditions`, `solver_detail`, `notes`, `entities`.
   Method: the cut region (loop pads bbox + 3 x the board thickness) as a graded tensor grid split into Kuhn
@@ -342,12 +349,12 @@ Tier-1 PEEC and tier-2 3D APIs (J5) used by `analyse --analyses loops` and `anal
   the exact magnetic energy of that current (cell-wise J as rectangular bars, Hoer-Love/Ruehli integrals); the
   full profile adds the N1curl field solve on the coarse level as a cross-check (a lower bound); electrostatics
   (P1) for `voltages` = {net: V} (default: the port's plus net at 1 V, the other nets at 0 V) gives the peak |E|
-  in dielectric/air, a screening value (staircase corners are sharp). Profiles: smoke h_min 0.5 mm (MPPT buck
-  loop 23 x 23 mm: 35-50 s), full 0.35 mm (about 120 s). Measured: V5b 21.58 nH vs 22.20 nH tier 1 (-2.8 %); MPPT
-  buck loop L_dc 6.38 (smoke) / 6.30 nH (full) vs 6.23 / 6.25 nH tier 1, field energy 6.25 nH; R_dc 1.42-1.49
-  vs 1.80 mOhm tier 1: R is dominated by the through-hole barrels of Q1/Q2 (25 um plating assumed; with 12.5 um
-  tier 2 gives 1.81 mOhm); tier 1 joins each barrel to one cell node per layer, tier 2 through the whole pad ring;
-  the R difference between the tiers is open (L, which J7 compares, agrees within 1 %).
+  in dielectric/air, a screening value (staircase corners are sharp). Profiles: smoke h_min 0.4 mm (MPPT buck
+  loop 23 x 23 mm: about 35 s), full 0.35 mm (about 50-120 s); two levels, coarse = 1.6 x the cell sizes.
+  `R_dc_check` compares R_dc with the J3 sheet-DC FEM of the same copper cut (`peec_board.dc_resistance_fem`),
+  status `agrees` within 3 % else `UNRESOLVED`. Measured: V5b 21.6 nH vs 22.2 nH tier 1 (-2.8 %); MPPT buck loop
+  L_dc 6.37 (smoke) / 6.30 nH (full) vs 6.1-6.2 nH tier 1; R_dc 1.485 / 1.487 mOhm vs 1.528 mOhm sheet-DC FEM
+  (-2.7 %) and 1.50 mOhm tier 1 (whose R_dc is the same FEM on its 30 mm window; its cell grid alone gives 1.79).
   `solve_region(RegionGeometry, profile, voltages=None, map_height, maps_dir)` and `u_loop_geometry(params)` /
   `board_region_geometry(board, loop)` are the building blocks.
 - `pcb_em_sim.verification.peec_validators`: `cross_checks_wire_loop(a, b, r, profile)` and
