@@ -333,12 +333,12 @@ def refine_loop(board, loop, *, bbox: tuple[float, float, float, float] | None =
             if Rg.contains(shapely.Point(*v.at)):
                 ls = [l for l in _board_layer_names(board, v.layers) if (l, net) in copper]
                 if len(ls) >= 2:
-                    vias.append((v.at[0], v.at[1], v.drill, ls))
+                    vias.append((v.at[0], v.at[1], v.drill, ls, net))
         for p in board.pads_of_net(net):
             if p.kind == "thru_hole" and p.drill and p.drill[0] > 0 and Rg.contains(shapely.Point(*p.at)):
                 ls = [l for l in _board_layer_names(board, p.layers) if (l, net) in copper]
                 if len(ls) >= 2:
-                    vias.append((p.at[0], p.at[1], min(p.drill), ls))
+                    vias.append((p.at[0], p.at[1], min(p.drill), ls, net))
     bodies = []                                   # (role, layer, sgn, surf, rect_a, rect_b, name_a, name_b)
     for role, (ref, a, b) in [("port", loop.port)] + [("short", sh) for sh in loop.shorts]:
         lay = _side_layer(board, ref)
@@ -393,9 +393,11 @@ def refine_loop(board, loop, *, bbox: tuple[float, float, float, float] | None =
     lay_tag = {lay: 10 + i for i, lay in enumerate(board.copper_layer_names)}
     net_id = {n: i + 1 for i, n in enumerate(sorted(nets, key=lambda n: area.get(n, 0.0)))}   # return net last
     n_sep = 0
+    ids_by_layer = {}
     for lay in board.copper_layer_names:
         z, t = zlay[lay]
         ids = np.zeros(CX.shape, np.int32)
+        ids_by_layer[lay] = ids
         for (l2, net), g in copper.items():
             if l2 == lay:
                 ids[shapely.contains_xy(g, CX, CY) & (ids == 0)] = net_id[net]
@@ -416,7 +418,8 @@ def refine_loop(board, loop, *, bbox: tuple[float, float, float, float] | None =
         ks = np.flatnonzero((cz > z - t / 2) & (cz < z + t / 2))
         for k in ks:
             role[:, :, k][ids > 0] = lay_tag[lay]
-    for x, y, d, ls in vias:
+    n_antipad = 0
+    for x, y, d, ls, vnet in vias:
         r = (d / 2 + VIA_PLATING_M) * math.sqrt(math.pi) / 2
         zz = [zlay[l][0] for l in ls]
         m2 = (np.abs(CX - x) < r) & (np.abs(CY - y) < r)
@@ -426,6 +429,23 @@ def refine_loop(board, loop, *, bbox: tuple[float, float, float, float] | None =
             m2 = np.zeros(CX.shape, bool)
             m2[i, j] = True
         tl = max(zlay[l][1] for l in ls)
+        # antipads: copper of other nets on the layers the barrel passes is cleared around the column (and one
+        # cell beyond), otherwise an unresolved antipad would short the via into e.g. the ground plane
+        dil = m2.copy()
+        dil[1:, :] |= m2[:-1, :]
+        dil[:-1, :] |= m2[1:, :]
+        dil[:, 1:] |= m2[:, :-1]
+        dil[:, :-1] |= m2[:, 1:]
+        for lay2, (z2, t2) in zlay.items():
+            if not (min(zz) - tl / 2 <= z2 <= max(zz) + tl / 2):
+                continue
+            lid = ids_by_layer[lay2]
+            clear = dil & (lid > 0) & (lid != net_id[vnet])
+            if clear.any():
+                n_antipad += int(clear.sum())
+                lid[clear] = 0
+                for k in np.flatnonzero((cz > z2 - t2 / 2) & (cz < z2 + t2 / 2)):
+                    role[:, :, k][clear] = 0
         ks = np.flatnonzero((cz > min(zz) - tl / 2) & (cz < max(zz) + tl / 2))    # through the drill hole too
         for k in ks:
             sl = role[:, :, k]
@@ -478,7 +498,7 @@ def refine_loop(board, loop, *, bbox: tuple[float, float, float, float] | None =
     sig_orig = np.zeros(ncells)
     sig_orig[flat >= 10] = sigma_cu
     via_area = None
-    for x, y, d, ls in vias[:1]:
+    for x, y, d, ls, _ in vias[:1]:
         r_in = d / 2
         via_area = (math.pi * ((r_in + VIA_PLATING_M) ** 2 - r_in ** 2), math.pi * (r_in + VIA_PLATING_M) ** 2)
     sig_orig[flat == 2] = sigma_cu * ((via_area[0] / via_area[1]) if via_area else 1.0)
@@ -567,7 +587,7 @@ def refine_loop(board, loop, *, bbox: tuple[float, float, float, float] | None =
             "converged_reason": mag["converged_reason"], "cond_iterations": int(cond_its), "vias": len(vias),
             "grid": [nx, ny, nz], "h_min_m": prof["h_min"], "h_max_m": prof["h_max"], "t_mesh_s": t_mesh,
             "t_solve_s": mag["t_solve_s"], "runtime_s": rt, "nets": nets, "dolfinx": dolfinx.__version__,
-            "body_height_m": body_height, "copper_cells": int(np.sum(flat >= 10)), "net_separation_cells": n_sep,
+            "body_height_m": body_height, "copper_cells": int(np.sum(flat >= 10)), "net_separation_cells": n_sep, "antipad_cells": n_antipad,
             "air_box_m": [float(v) for v in (x0, y0, z0, x1, y1, z1)], "tier": 2, "solver": SOLVER,
             "method": "dolfinx hex tensor grid: P1 DC conduction (BoomerAMG) + N1curl magnetostatics (AMS), "
                       "L = 2W/I^2",
