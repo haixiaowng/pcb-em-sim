@@ -18,7 +18,7 @@ from .references import reference, tolerance, tolerance_source
 
 #: modules that register cases when imported (J5 adds the PEEC / Biot-Savart / tier-2 cases)
 CASE_MODULES = ["pcb_em_sim.verification.cases_fem2d", "pcb_em_sim.verification.cases_dc",
-                "pcb_em_sim.verification.cases_magnetic"]
+                "pcb_em_sim.verification.cases_magnetic", "pcb_em_sim.verification.cases_thermal_pdn"]
 
 PROFILES = ("quick", "full")
 
@@ -33,6 +33,7 @@ class Case:
     model: Callable[[], ReferenceModel]
     run: Callable[[str, Path | None], list[dict]]
     weight: float = 1.0                            # rough relative run time (scheduling: longest first)
+    exportable: bool = True                        # export-reference renders it (T1/P1: closed-form references)
 
 
 _REGISTRY: dict[str, Case] = {}
@@ -136,4 +137,17 @@ def self_ref_row(case_id: str, quantity: str, value: float, unit: str, prov: dic
             "reference_source": f"SELF-REF: the tool's own converged solution (Richardson over {nlev} mesh levels); "
                                 "not validated against COMSOL/Maxwell until reference files are supplied",
             "tool_location_m": location, "peak_location_error_mm": None, "map_file": map_file,
+            "provenance": prov}
+
+
+def analytic_row(case_id: str, quantity: str, value: float, reference_value: float, unit: str, prov: dict, *,
+                 tolerance_pct: float, source: str) -> dict:
+    """A row compared against a closed-form reference computed in the case itself (T1, P1: nice-to-have
+    benchmarks with their own tolerance, not in the pinned V1-V8 reference file). PASS when |error| <= tolerance."""
+    err = 100.0 * (value - reference_value) / abs(reference_value) if reference_value else float("nan")
+    return {"benchmark": case_id, "quantity": quantity, "tool_value": float(value),
+            "reference_value": float(reference_value), "unit": unit, "error_pct": err,
+            "tolerance_pct": float(tolerance_pct), "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+            "status": "PASS" if math.isfinite(err) and abs(err) <= tolerance_pct else "FAIL", "self_ref_ok": None,
+            "reference_source": source, "tool_location_m": None, "peak_location_error_mm": None, "map_file": None,
             "provenance": prov}

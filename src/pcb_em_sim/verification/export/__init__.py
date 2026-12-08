@@ -38,10 +38,15 @@ def benchmark_models(ids: list[str] | None = None) -> list[ReferenceModel]:
     """Models of the registered benchmarks (all, or the given ids / groups)."""
     from ..registry import cases, select
     if not ids:
-        return [c.model() for c in cases().values()]
+        return [c.model() for c in cases().values() if c.exportable]
     sel, unknown = select(",".join(ids))
     if unknown:
         raise PcbEmError(f"unknown benchmark id(s) {', '.join(unknown)}; available: {', '.join(cases())}")
+    noexp = [c.id for c in sel if not c.exportable]
+    if noexp:
+        raise PcbEmError(f"{', '.join(noexp)}: these benchmarks compare with exact closed forms (thermal fin/disc, "
+                         "plane-pair cavity modes) and have no COMSOL/Maxwell export; export-reference covers V1-V8 "
+                         "and board regions")
     return [c.model() for c in sel]
 
 
