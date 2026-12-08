@@ -161,10 +161,10 @@ python3.12 -m venv ~/opt/venvs/pcbem-pip
 ~/opt/venvs/pcbem-pip/bin/pcb-em-sim doctor                                                     # "Tier 2 (DOLFINx): not available"
 ```
 
-What it loses: **tier 2 only.** `analyse --refine` and the tier-2 rows of the benchmarks (V5a / V5b `L_dc_tier2`)
-stop with a clear `FeatureUnavailable: tier 2 needs FEniCSx/DOLFINx ... create the conda environment` message;
-the automatic refinement of the full profile is listed in `refinements_not_run`; the UI's *Refine* buttons show the
-same message. Import, datasheets, tier 0, tier 1, findings with re-simulated suggestions, the report, `verify`,
+What it loses: **tier 2 only.** `analyse --refine` stops with "--refine needs tier 2 (DOLFINx), which is not
+installed in this environment"; the tier-2 benchmark rows (V5a / V5b `L_dc_tier2`) are printed as `NOT RUN` (not a
+failure); the automatic refinement of the full profile is listed in `refinements_not_run` with status
+`tier2_unavailable` and the run completes; a *Refine* started from the UI shows the error of its child run inline. Import, datasheets, tier 0, tier 1, findings with re-simulated suggestions, the report, `verify`,
 `export-reference` and the UI all work. This path is checked by `scripts/check_pip_install.py`
 (log: [`docs/design/pip_install_check.log`](docs/design/pip_install_check.log)). Add `".[dev]"` for pytest and
 Playwright.
@@ -204,7 +204,7 @@ pcb-em-sim ui --runs runs                          # the same run in the web UI
 ## Commands
 
 `pcb-em-sim --help` lists them; every command has `--help`. `python -m pcb_em_sim ...` is the same as
-`pcb-em-sim ...`. Exit codes: 0 ok, 1 a benchmark / verify row failed or an error, 2 bad usage, 3 cancelled
+`pcb-em-sim ...`. Exit codes: 0 ok, 1 a benchmark / verify row failed or an error, 2 bad usage or a command not available, 3 cancelled
 (`analyse`). Contract of every command, JSON schema and run-folder file: [`docs/design/interfaces.md`](docs/design/interfaces.md).
 
 | Command | What it does |
@@ -664,7 +664,7 @@ front end vendors no third-party JavaScript (own WebGL renderer, colour maps gen
   on the multi-threaded FEM parts than the M3 (the M3 full first pass took 420 s; J1's estimate was 2-6 min).
 - **Native Windows is unsupported** (DOLFINx, the JIT tool chain and the process-group handling of runs are POSIX);
   use WSL2.
-- **Memory**: the full profile peaks at about 4-5 GB (dense PEEC of the gate-drive loops); 8 GB is the minimum,
+- **Memory**: the full profile needs several GB (the dense PEEC of a gate-drive loop is about 4 GB); 8 GB is the minimum,
   16 GB comfortable.
 - **Offline**: after the install nothing needs the network; the optional Anthropic layer is used only when
   `ANTHROPIC_API_KEY` is set.

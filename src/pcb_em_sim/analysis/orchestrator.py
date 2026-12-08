@@ -308,8 +308,12 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
                         specs.append(f"finding:{f['id']}")
                         break
                 if specs and not tier2_available():
-                    raise PcbEmError("--refine needs tier 2 (DOLFINx), which is not installed in this environment "
-                                     "(conda environment.yml)")
+                    if refine:
+                        raise PcbEmError("--refine needs tier 2 (DOLFINx), which is not installed in this environment "
+                                         "(conda environment.yml)")
+                    # automatic refinement of the full profile: skip it (pip-only install), never fail the run
+                    skipped += auto_refinements_unavailable(specs, findings)
+                    specs = []
                 for spec in specs:
                     refinements.append(refine_region(ctx, spec, findings, auto=spec not in refine))
                 refinements += skipped
@@ -368,6 +372,23 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
 
 
 _POOLS: list = []
+
+def auto_refinements_unavailable(specs: list[str], findings: list[dict]) -> list[dict]:
+    """``refinements_not_run`` entries for automatic ``finding:<id>`` refinements when DOLFINx is missing.
+
+    A pip-only install has no tier 2; the full profile's automatic refinement is then reported as not run
+    (status ``tier2_unavailable``) instead of failing the whole run. User-requested ``--refine`` still errors.
+    """
+    out = []
+    for spec in specs:
+        fid = spec.split(":", 1)[1] if spec.startswith("finding:") else None
+        f = next((x for x in findings if x.get("id") == fid), {})
+        out.append({"spec": spec, "auto": True, "loop": f.get("loop"), "status": "tier2_unavailable",
+                    "quantity": "loop_L", "tier1": None, "tier2": None, "difference_pct": None,
+                    "message": "tier 2 (DOLFINx) is not installed in this environment (pip-only install); "
+                               "create the conda environment from environment.yml to refine this loop"})
+    return out
+
 
 ACCURACY_LIMITS = [
     {"tier": 0, "physics": "all", "limit": "closed forms: stated accuracy within their validity range (flagged when "

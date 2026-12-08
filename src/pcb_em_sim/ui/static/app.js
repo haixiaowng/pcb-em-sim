@@ -928,7 +928,7 @@ async function pollRefine(rid) {
   renderResultsTab();
 }
 function notRunText(r) {
-  const st = { no_hot_loop: "no hot loop in the region", not_resolvable: "not resolvable on the tier-2 grid" }[r.status] || r.status || "not run";
+  const st = { no_hot_loop: "no hot loop in the region", not_resolvable: "not resolvable on the tier-2 grid", tier2_unavailable: "tier 2 (DOLFINx) not installed" }[r.status] || r.status || "not run";
   return `${st}${r.message || r.reason ? " — " + (r.message || r.reason) : ""}`;
 }
 function refinementHtml(rid, res) {
