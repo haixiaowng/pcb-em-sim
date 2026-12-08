@@ -1,23 +1,23 @@
 {
  "chromium_headless": {
-  "board_open_s": 0.59,
+  "board_open_s": 0.52,
   "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
-  "raf_idle_fps": 24.5,
+  "raf_idle_fps": 20.1,
   "zoom": {
    "frames": 175,
-   "mean_ms": 34.76,
-   "p95_ms": 66.7,
-   "fps_mean": 28.8
+   "mean_ms": 50.38,
+   "p95_ms": 83.3,
+   "fps_mean": 19.8
   },
   "pan": {
    "frames": 175,
-   "mean_ms": 36.86,
-   "p95_ms": 66.7,
-   "fps_mean": 27.1
+   "mean_ms": 50.09,
+   "p95_ms": 50.1,
+   "fps_mean": 20.0
   },
   "browser": "chromium",
   "headless": true,
-  "board": "mppt_smoke",
+  "board": "mppt_v2",
   "date": "2026-12-08",
   "machine": {
    "cpu": "Apple M3",
