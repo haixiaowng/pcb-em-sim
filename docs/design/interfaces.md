@@ -656,7 +656,8 @@ ignores dot-folders and `benchmarks/`. A run whose manifest says `running` but w
   map_id, file}}, `range_abs`, `provenance`. Cross-section maps are not differenced (their `E_peak` results are).
 - UI: tab `tab-compare`; runs-table checkboxes `compare-pick` (`data-run-id`) and button `compare-runs`; inside
   `compare-view`: rows `compare-finding` (`data-status`), `compare-result` (`data-quantity`, `data-a`, `data-b`),
-  colour bars `compare-colorbar` (`data-unit`, `data-min`, `data-max`). HTTP: `GET /api/compare?a=&b=[&refresh=1]` ->
+  colour bars `compare-colorbar` (`data-unit`, `data-min`, `data-max`), the per-layer table `compare-map-table` with one
+  `compare-map-row` cell per map difference (`data-layer`, `data-quantity`; click selects it). HTTP: `GET /api/compare?a=&b=[&refresh=1]` ->
   `{ok, compare, map_base, html_url}` (runs `pcb-em-sim compare --no-html` into `RUNS/.ui/compare/<a>__vs__<b>/`,
   reused while newer than both results.json files), `GET /api/compare/<a>/<b>/map/<diff_*|rel_*>`,
   `GET /api/compare/<a>/<b>/compare.html[?download=1]`.
