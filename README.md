@@ -231,7 +231,7 @@ pcb-em-sim import board_odb.tgz              # ODB++ folder or .tgz; IPC-2581 .x
 
 Output for the primary board (abridged):
 
-```text
+```
 Board    mppt-2420-hc  (kicad 20171130, examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb)
 Size     100.000 x 100.000 mm, thickness 1.600 mm [file]
 Counts   4 copper layers, 99 nets, 172 footprints, 440 pads, 282 vias, 1263 tracks, 38 zones
