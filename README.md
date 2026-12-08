@@ -2,9 +2,26 @@
 
 Tiered PCB electromagnetic field simulator with a local web UI. Full documentation arrives with job J9.
 
-## Install (conda environment, macOS arm64 / Linux)
+## Install
 
-See `docs/design/dependencies.md` and `environment.yml`.
+<!-- install:macos:begin -->
+```bash
+# macOS on Apple Silicon (osx-arm64). User space only: no root, no Homebrew, nothing outside $PCBEM_OPT.
+# Run from the repository checkout (the folder that contains environment.yml).
+uname -m                                         # must print arm64
+export PCBEM_OPT="${PCBEM_OPT:-$HOME/opt}"       # install root; the tests expect $HOME/opt/envs/pcbem
+export MAMBA_ROOT_PREFIX="$PCBEM_OPT/mamba"      # micromamba package cache
+mkdir -p "$PCBEM_OPT/bin"
+curl -Ls https://micro.mamba.pm/api/micromamba/osx-arm64/latest | tar -xj -C "$PCBEM_OPT" bin/micromamba
+"$PCBEM_OPT/bin/micromamba" --version
+"$PCBEM_OPT/bin/micromamba" create -y -p "$PCBEM_OPT/envs/pcbem" -f environment.yml
+"$PCBEM_OPT/envs/pcbem/bin/python" -m pip install --no-deps -e .
+"$PCBEM_OPT/envs/pcbem/bin/python" -m playwright install chromium webkit   # browsers for the UI tests only
+"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" --version
+"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" doctor
+"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" benchmarks --quick                 # ends with "N passed, 0 failed; ..."
+```
+<!-- install:macos:end -->
 
 ## Datasheet extraction (`pcb-em-sim datasheets`)
 
