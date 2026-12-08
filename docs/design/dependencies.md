@@ -39,7 +39,7 @@ bundled or installed by the environment file.
 | fenics-ffcx | 0.11.0 | LGPL-3.0-or-later | form compiler (JIT) | needs the env's C compiler on PATH; `pcb_em_sim.env.import_dolfinx()` prepends `sys.prefix/bin` |
 | fenics-ufl | 2026.1.0 | LGPL-3.0-or-later | form language | |
 | petsc / petsc4py | 3.25.6 | BSD-2-Clause | linear solvers | real build |
-| hypre | 3.2.1 | Apache-2.0 OR MIT | AMS / BoomerAMG preconditioners | |
+| hypre | 3.2.0 | Apache-2.0 OR MIT | AMS / BoomerAMG preconditioners | |
 | mpich | 5.0.1 | MPICH licence (permissive, BSD-style) | MPI | |
 | mpi4py | 4.1.2 | BSD-3-Clause | MPI bindings | |
 | compilers | 2.0.0 | BSD-3-Clause (metapackage; clang/LLVM: Apache-2.0 WITH LLVM-exception) | JIT compilation | |

@@ -1,8 +1,73 @@
 # pcb-em-sim
 
-Tiered PCB electromagnetic field simulator with a local web UI. Full documentation arrives with job J9.
+**A fast, traceable first-pass electromagnetic field check of a PCB, before you open COMSOL or Ansys Maxwell.**
+
+Give it a board (KiCad 5-9 `.kicad_pcb`, Gerber RS-274X/X2 + Excellon, ODB++ or IPC-2581) and the datasheets of
+its parts. It finds the power nets, switching stages, hot loops, high-voltage gaps and fast trace classes, runs a
+tiered field analysis on them (closed forms everywhere, Python-native 2D / 2.5D FEM and PEEC where it matters,
+local 3D FEM with DOLFINx on flagged regions) and tells you, ranked by impact, **where the problems are and what to
+change**: named nets, reference designators, coordinates and layers, the simulated number, the threshold that
+triggered it, and a concrete layout change that was re-simulated where cheap (before → after).
+
+Every number comes from a solver or a closed form and carries its provenance: tier, method, solver and version,
+mesh / DOFs, frequency, boundary conditions, convergence indicator and the board entities it came from. Defaults,
+inferred values and low-confidence datasheet values are listed with their reasons, never silently used. Every
+benchmark and every board region can be exported as a COMSOL (MPh / `.java`) or Maxwell (PyAEDT) script whose
+output `pcb-em-sim verify` reads back. It is a first-pass tool, **not** a replacement for COMSOL / Maxwell sign-off
+or EMC certification.
+
+The CLI and a local web UI (`pcb-em-sim ui`, 127.0.0.1 only, fully offline) drive the same engine and read the
+same run folders.
+
+![Board view with a finding selected: |J| map on the 3V3 layer, the finding's nets highlighted, provenance panel](docs/screenshots/ui_04_finding.png)
+
+**Contents:**
+[Architecture](#architecture-option-1-tiered) ·
+[Install](#install) ·
+[Quick start](#quick-start) ·
+[Commands](#commands) ·
+[Worked example: LibreSolar MPPT 2420 HC](#worked-example-libresolar-mppt-2420-hc) ·
+[Accuracy limits per tier](#accuracy-limits-per-tier) ·
+[Verification against COMSOL / Maxwell](#verification-against-comsol--maxwell) ·
+[Dependencies and licences](#dependencies-and-licences) ·
+[Platform notes](#platform-notes) ·
+[Repository map](#repository-map) ·
+[Development and tests](#development-and-tests)
+
+## Architecture (option 1, tiered)
+
+The tool implements option 1 of the research report (`docs/research/approaches_report.md`): a cheap screen on
+everything, accurate 2D / 2.5D solvers on what the screen flags, and 3D FEM only on small regions. Which solver
+handles which physics:
+
+| Physics | Tier 0: closed forms (everywhere) | Tier 1: Python-native 2D / 2.5D FEM and PEEC (where it matters) | Tier 2: local 3D FEM, DOLFINx (flagged regions, `--refine`) |
+|---|---|---|---|
+| DC current density, IR drop | ρL/A per track segment | 2.5D multilayer sheet FEM (scikit-fem P1 + gmsh), all copper layers of a net coupled through via / through-hole barrel resistances, pads as equipotential terminals | 3D DC conduction in the region box: R, IR drop per terminal, 3D current |
+| Loop inductance, near H-field of high-di/dt loops | Grover / Ruehli loop L, Biot-Savart of filaments | in-house FastHenry-style filament PEEC on the copper of the loop nets (every layer, via barrels), port sized to the pad footprint, 30-40 mm window; L(f), R(f); Biot-Savart \|H\| maps | L from the energy of the 3D DC current, N1curl (Nédélec + AMS) magnetostatic cross-check, \|H\| map; both tiers side by side |
+| Clearance E-field | V/gap screen with a conservative rounded-edge bound (flag only) | 2D cross-section FEM per flagged gap class, rounded copper edges r = t/2, flux-recovered peak \|E\| | peak-\|E\| per volt screening in 3D |
+| Trace impedance, crosstalk | Hammerstad-Jensen (thickness-corrected), Kirschning-Jansen coupled microstrip, Cohn stripline; IPC-2141 as a labelled comparison only | 2D cross-section FEM: Maxwell C and L matrices, Z0, ε_eff, even / odd Z0, Zdiff, NEXT / FEXT | — (full-wave is outside option 1) |
+| AC resistance | skin-depth R | 2D eddy-current FEM (A_z) per power trace class at the switching harmonics | — |
+| Datasheets | pdfplumber text + tables, unit-aware patterns, page / bbox / confidence per value; optional Claude layer that only proposes values whose cited text matches the PDF | | |
+
+The research trial code (J1) was moved into the package and cleaned (`pcb_em_sim.tier0`, `pcb_em_sim.solvers.*`,
+`pcb_em_sim.verification`); nothing imports from `docs/research/`.
 
 ## Install
+
+The reference install is a conda-forge environment created **in user space** (no root, no Homebrew, no system
+Python changes) with micromamba from the pinned [`environment.yml`](environment.yml), which pins every package
+(conda part `name=version`, pip part `name==version`). It needs about 2.5 GB of disk for the environment plus
+about 0.5 GB of package cache, and takes about 5-15 minutes depending on the network. Run the commands from the
+repository checkout (the folder that contains `environment.yml`).
+
+`PCBEM_OPT` is the install root (default `~/opt`): micromamba goes to `$PCBEM_OPT/bin`, the environment to
+`$PCBEM_OPT/envs/pcbem`. The locked tests and the scripts expect `~/opt/envs/pcbem/bin/python` unless you set
+`PCBEM_PYTHON`.
+
+### macOS (Apple Silicon, osx-arm64)
+
+Copy and paste as one block. This exact block was run verbatim into a new install root on this machine; the log is
+[`docs/install/install_log_macos.txt`](docs/install/install_log_macos.txt).
 
 <!-- install:macos:begin -->
 ```bash
@@ -23,12 +88,168 @@ curl -Ls https://micro.mamba.pm/api/micromamba/osx-arm64/latest | tar -xj -C "$P
 ```
 <!-- install:macos:end -->
 
-## Datasheet extraction (`pcb-em-sim datasheets`)
+Intel Macs (osx-64) are not tested; the same block with `osx-64` in the URL is expected to work if conda-forge
+has every pinned version for osx-64.
 
-```sh
-~/opt/envs/pcbem/bin/python -m pcb_em_sim datasheets examples/datasheets \
+### Linux and Windows 11 via WSL2 (linux-64)
+
+> **Not run here.** This machine is macOS; the Linux / WSL2 block below is documented from the same
+> `environment.yml` but has **not been executed on Linux**. Haixiao must spot-check it (on a Linux host, in WSL2,
+> or with the Docker file in [`docker/linux-spotcheck/`](docker/linux-spotcheck/), also untested here). What was
+> checked here: the conda part of `environment.yml` solves for linux-64 and linux-aarch64 with
+> `micromamba create --dry-run --platform ...` (log at the end of `docs/install/install_log_macos.txt`).
+
+Prerequisites: `curl`, `bzip2` (for `tar -j`) and `git`, present on standard Ubuntu / Debian images
+(`sudo apt install curl bzip2 git` otherwise). On WSL2 keep the checkout in the Linux file system (`~/...`), not
+under `/mnt/c` (10x slower I/O).
+
+<!-- install:linux:begin -->
+```bash
+# Linux x86_64 or Windows 11 + WSL2 (Ubuntu 22.04 / 24.04): linux-64. User space only, nothing outside $PCBEM_OPT.
+# Run from the repository checkout (the folder that contains environment.yml).
+uname -m                                         # must print x86_64 (aarch64: see the note below)
+export PCBEM_OPT="${PCBEM_OPT:-$HOME/opt}"       # install root; the tests expect $HOME/opt/envs/pcbem
+export MAMBA_ROOT_PREFIX="$PCBEM_OPT/mamba"      # micromamba package cache
+mkdir -p "$PCBEM_OPT/bin"
+curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C "$PCBEM_OPT" bin/micromamba
+"$PCBEM_OPT/bin/micromamba" --version
+"$PCBEM_OPT/bin/micromamba" create -y -p "$PCBEM_OPT/envs/pcbem" -f environment.yml
+"$PCBEM_OPT/envs/pcbem/bin/python" -m pip install --no-deps -e .
+"$PCBEM_OPT/envs/pcbem/bin/python" -m playwright install chromium webkit   # browsers for the UI tests only
+"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" --version
+"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" doctor
+"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" benchmarks --quick                 # ends with "N passed, 0 failed; ..."
+```
+<!-- install:linux:end -->
+
+- **Browser libraries on Linux**: if Playwright's Chromium / WebKit miss system libraries, run
+  `sudo "$PCBEM_OPT/envs/pcbem/bin/python" -m playwright install-deps chromium webkit` once (needs root; only for
+  the UI tests, not for the tool).
+- **WSL2 and the UI**: start it with `pcb-em-sim ui --no-browser --port 8765` and open `http://127.0.0.1:8765` in the
+  Windows browser (WSL2 forwards localhost by default).
+- **linux-aarch64** (ARM servers, Raspberry Pi 5, WSL on ARM): replace `linux-64` by `linux-aarch64` in the curl URL;
+  `uname -m` prints `aarch64`. The pinned conda packages solve for linux-aarch64 (dry run above), but nothing was run
+  there.
+
+### Using the environment
+
+Either call the tools by full path as above, or put the environment first on `PATH` for the shell:
+
+```bash
+export PATH="$HOME/opt/envs/pcbem/bin:$PATH"     # then: pcb-em-sim --version
+```
+
+(`micromamba activate` also works after `eval "$(~/opt/bin/micromamba shell hook -s bash)"`.) The DOLFINx JIT
+needs the environment's C compiler; the tool prepends `sys.prefix/bin` to `PATH` itself, so no activation is needed.
+
+### pip-only path (tier 0 / tier 1 and the UI, no DOLFINx)
+
+DOLFINx is not on PyPI. Without conda, everything except tier 2 installs with pip into any CPython 3.10-3.12:
+
+```bash
+python3.12 -m venv ~/opt/venvs/pcbem-pip
+~/opt/venvs/pcbem-pip/bin/python -m pip install -e ".[core,ui]" -c scripts/constraints-pip.txt   # 55 pinned packages
+~/opt/venvs/pcbem-pip/bin/pcb-em-sim doctor                                                     # "Tier 2 (DOLFINx): not available"
+```
+
+What it loses: **tier 2 only.** `analyse --refine` and the tier-2 rows of the benchmarks (V5a / V5b `L_dc_tier2`)
+stop with a clear `FeatureUnavailable: tier 2 needs FEniCSx/DOLFINx ... create the conda environment` message;
+the automatic refinement of the full profile is listed in `refinements_not_run`; the UI's *Refine* buttons show the
+same message. Import, datasheets, tier 0, tier 1, findings with re-simulated suggestions, the report, `verify`,
+`export-reference` and the UI all work. This path is checked by `scripts/check_pip_install.py`
+(log: [`docs/design/pip_install_check.log`](docs/design/pip_install_check.log)). Add `".[dev]"` for pytest and
+Playwright.
+
+### Browsers for the UI tests
+
+The UI itself only needs a browser you already have (Chrome or Safari on macOS). The headless UI tests
+(`tests/functional/test_J8.py`, `scripts/ui_tour.py`) use Playwright's own browsers, installed once per user into
+`~/Library/Caches/ms-playwright` (macOS) or `~/.cache/ms-playwright` (Linux):
+
+```bash
+~/opt/envs/pcbem/bin/python -m playwright install chromium webkit
+```
+
+### Optional validators: PyPEEC and FastHenry (user-installed)
+
+- **PyPEEC** 5.8.0 (MPL-2.0), an independent PEEC solver used as an extra cross-check column for the magnetic
+  benchmarks (V5a, V5b). Its Qt / VTK viewer stack (about 1 GB) is not needed; install the lean, pinned set:
+  `~/opt/envs/pcbem/bin/python -m pip install --no-deps -r scripts/requirements-crosscheck.txt`.
+- **FastHenry** is **never bundled or installed** by this project: its licence (FastFieldSolvers distribution of the
+  MIT original) does not allow redistribution with this tool, and Haixiao's decision #14 makes it an optional,
+  user-installed validator only. If you build it yourself and put `fasthenry` on `PATH`, the magnetic benchmarks
+  add its numbers as a cross-check column (`provenance.cross_checks`); without it they say "not installed".
+
+Cross-checks are extra columns, never the primary value.
+
+## Quick start
+
+```bash
+export PATH="$HOME/opt/envs/pcbem/bin:$PATH"
+pcb-em-sim analyse examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb --datasheets examples/datasheets \
+    --profile smoke --out runs/mppt_smoke          # about 20-60 s on an Apple M3
+open runs/mppt_smoke/report.html                   # Linux: xdg-open; WSL: explorer.exe "$(wslpath -w runs/mppt_smoke/report.html)"
+pcb-em-sim ui --runs runs                          # the same run in the web UI
+```
+
+## Commands
+
+`pcb-em-sim --help` lists them; every command has `--help`. `python -m pcb_em_sim ...` is the same as
+`pcb-em-sim ...`. Exit codes: 0 ok, 1 a benchmark / verify row failed or an error, 2 bad usage, 3 cancelled
+(`analyse`). Contract of every command, JSON schema and run-folder file: [`docs/design/interfaces.md`](docs/design/interfaces.md).
+
+| Command | What it does |
+|---|---|
+| `import BOARD` | import a board into the unified SI model and print its summary (stackup with flagged defaults) |
+| `datasheets PDF_OR_DIR...` | extract key parameters from datasheets with page / bbox provenance |
+| `analyse BOARD` (`analyze`) | the tiered first pass; writes a run folder with `results.json` and `report.html` |
+| `benchmarks` | run the verification suite V1-V8 |
+| `verify --refs DIR` | compare benchmark results with COMSOL / Maxwell reference files |
+| `export-reference` | write MPh / COMSOL Java / PyAEDT scripts for a benchmark or a board region |
+| `ui` | start the local web UI on 127.0.0.1 |
+| `doctor` | show dependency versions and which tiers can run here |
+
+`compare` (two runs, findings diff and field-map difference) is planned as job J11 and not part of 0.2.0.
+
+### `import` — board model
+
+```bash
+pcb-em-sim import examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb
+pcb-em-sim import examples/boards/esp32-poe-m1/Gerbers --stackup my_stackup.yaml --json board.json --preview layers.png
+pcb-em-sim import board.zip                  # Gerber + Excellon zip (stackup from the .gbrjob if present)
+pcb-em-sim import board_odb.tgz              # ODB++ folder or .tgz; IPC-2581 .xml works the same way
+```
+
+Output for the primary board (abridged):
+
+```text
+Board    mppt-2420-hc  (kicad 20171130, examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb)
+Size     100.000 x 100.000 mm, thickness 1.600 mm [file]
+Counts   4 copper layers, 99 nets, 172 footprints, 440 pads, 282 vias, 1263 tracks, 38 zones
+Stackup (top -> bottom), confidence: default:
+  layer            type         thickness     er   tan d  material   source
+  Top              copper         35.0 um                            default *  copper 3309.1 mm2
+  dielectric 1     dielectric    486.7 um    4.4    0.02  FR4        default *
+  ...
+Assumptions (13, * = default value not read from the input):
+  - copper_thickness[Top] = 3.5e-05 m: the input has no stackup data; report default 35 µm (1 oz) copper
+  - er[dielectric 1] = 4.4 : the input has no stackup data; report default FR-4 relative permittivity εr 4.4
+  ...
+Imported in 0.81 s
+```
+
+KiCad files are read by the package's own s-expression parser (KiCad 5 to 9, including `(setup (stackup ...))`);
+Gerber / Excellon by gerbonara with the stackup from the `.gbrjob`, a `stackup.yaml` or the report's defaults
+(FR-4 εr 4.4, tan δ 0.02, 1.6 mm, 35 µm copper). Every value not read from the input is an assumption with its
+reason. The J2 cross-check page (KiCad vs Gerber copper area per layer within 1 %) is `docs/index.html`.
+
+### `datasheets` — extraction with page-level provenance
+
+```bash
+pcb-em-sim datasheets examples/datasheets \
     --board examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb \
     --out run/ --html run/datasheet_review.html
+pcb-em-sim datasheets lm5107.pdf --overrides run/datasheet_overrides.yaml --no-llm
 ```
 
 - pdfplumber reads the text, words (with boxes) and tables of every page; no PyMuPDF, marker or OCR.
@@ -58,16 +279,25 @@ curl -Ls https://micro.mamba.pm/api/micromamba/osx-arm64/latest | tar -xj -C "$P
   driver (set by the controller) and the key values of switch-node ICs without a datasheet are written to the
   overrides file with `status: default` and listed as assumptions; replace them with `status: overridden`.
 
-## Board analysis (`pcb-em-sim analyse`)
+### `analyse` — the first pass
 
+```bash
+B=examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb
+pcb-em-sim analyse $B --datasheets examples/datasheets --profile smoke --out runs/mppt_smoke      # about a minute
+pcb-em-sim analyse $B --datasheets examples/datasheets --out runs/mppt_full                      # full profile (default), ~7 min on an M3
+pcb-em-sim analyse $B --datasheets examples/datasheets --analyses dc,loops --thresholds my_thresholds.yaml \
+    --stackup my_stackup.yaml --overrides run/datasheet_overrides.yaml --out runs/mppt_dc_loops
+pcb-em-sim analyse $B --datasheets examples/datasheets --analyses loops --profile smoke \
+    --refine 121.34,76.88,128.65,88.65 --out runs/mppt_refine                                  # tier 2 on a region (mm)
+pcb-em-sim analyse $B --datasheets examples/datasheets --analyses loops --profile smoke \
+    --refine finding:loops:loop_L:buck_Q1_Q2_commutation:1MHz --out runs/mppt_refine_f       # tier 2 on a finding
 ```
-pcb-em-sim analyse examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb --datasheets examples/datasheets \
-    --profile smoke --out runs/mppt_smoke                     # about a minute
-pcb-em-sim analyse BOARD --datasheets DIR --out runs/mppt    # full first pass (default profile)
-pcb-em-sim analyse BOARD --datasheets DIR --analyses loops --refine 121.34,76.88,128.65,88.65   # tier 2 on a region
-pcb-em-sim analyse BOARD --refine finding:loops:loop_L:buck_Q1_Q2_commutation:1MHz            # tier 2 on a finding
-pcb-em-sim export-reference --run runs/mppt --region 121.34,76.88,128.65,88.65 --out refmodels  # same region for COMSOL
-```
+
+Profiles: `smoke` (coarse meshes, the commutation loops only, no automatic refinement; for tests and a quick look)
+and `full` (the default: finer meshes, gate-drive loops, every loop re-simulated, automatic tier-2 refinement of the
+top commutation-loop finding). `--analyses` picks from `dc,loops,clearance,impedance,acr`; `--workers 0` runs
+everything in one process. Thresholds live in one file, `src/pcb_em_sim/config/thresholds.yaml`; `--thresholds FILE`
+overrides any entry and the report lists the values used.
 
 What it does (run folder layout and JSON fields: `docs/design/interfaces.md` section 8):
 
@@ -94,61 +324,92 @@ What it does (run folder layout and JSON fields: `docs/design/interfaces.md` sec
    loops on a 0.25 mm cut-cell grid in a tight window: their traces open in the default grid); 2D eddy-current AC R
    per power trace class at the switching harmonics. The commutation-loop PEEC solves and the 2D solves run in
    worker processes in parallel with the sheet DC (gate-drive loops, about 4 GB dense each, stay in the main
-   process); `--workers 0` runs everything in one process.
-3. **Findings** against `src/pcb_em_sim/config/thresholds.yaml` (`--thresholds FILE` overrides any entry): IR drop %
-   of rail, current density (outer / inner), commutation and gate loop L, overshoot L di/dt, peak E (outer / inner),
-   impedance deviation against the interface target, Rac/Rdc. Severity high (>= 2x the threshold), medium (>= 1x),
-   low (>= 0.8x), info (notes: logic nets with only a default edge time and no impedance requirement, electrically
-   short pairs, below-threshold loop improvements). Ranked by severity and impact; each names nets, location, layer,
-   value, threshold, the result id with full provenance and, where an assumed input enters, its **sensitivity**
-   (stage current, gap voltage) as a value range and error bar. Suggestions are concrete and, where cheap,
-   **re-simulated**: widen the hot-spot track, fill free copper or add stitching vias (sheet DC re-solve; a change
-   that does not help is reported as a rejected alternative), widen a gap (2D FEM), change a trace width or pair gap
-   (2D FEM), move the loop capacitor towards the switches (PEEC with the copper re-poured, small signal parts in
-   the way named; the overshoot finding follows); when the move is blocked or gains < 3 %, an extra 100 nF
-   (0603, else 0805/1206) placed where the input rail and ground copper meet next to the switches, re-simulated
-   as the PEEC port (an upper bound: the original capacitor in parallel lowers it further); when a DC neck's
-   local fix (widen / fill / vias) does not help, a parallel path on the nearest layer with room (the net's copper
-   over the neck, 4 stitching vias at its ends) is re-simulated and reported, adopted only if it helps. In the
-   full profile the commutation loops are re-simulated even below their threshold.
+   process).
+3. **Findings** against `config/thresholds.yaml`: IR drop % of rail, current density (outer / inner), commutation and
+   gate loop L, overshoot L di/dt, peak E (outer / inner), impedance deviation against the interface target,
+   Rac/Rdc. Severity high (>= 2x the threshold), medium (>= 1x), low (>= 0.8x), info (notes: logic nets with only a
+   default edge time and no impedance requirement, electrically short pairs, below-threshold loop improvements).
+   Ranked by severity and impact; each names nets, location, layer, value, threshold, the result id with full
+   provenance and, where an assumed input enters, its **sensitivity** (stage current, gap voltage) as a value range.
+   Suggestions are concrete and, where cheap, **re-simulated**: widen the hot-spot track, fill free copper or add
+   stitching vias (sheet DC re-solve; a change that does not help is reported as a rejected alternative), widen a
+   gap (2D FEM), change a trace width or pair gap (2D FEM), move the loop capacitor towards the switches (PEEC with
+   the copper re-poured, small signal parts in the way named); when the move is blocked or gains < 3 %, an extra
+   100 nF placed where the input rail and ground copper meet next to the switches, re-simulated as the PEEC port;
+   when a DC neck's local fix does not help, a parallel path on the nearest layer with room (4 stitching vias at its
+   ends) is re-simulated and adopted only if it helps.
 4. **Refinement** (`--refine x0,y0,x1,y1` in mm or `finding:<id>`; automatic for the top commutation-loop finding
-   in the full profile): DOLFINx tier 2 on the hot loop inside the region, `refinements[]` with tier-1 / tier-2
-   values, `difference_pct` and both provenances. Gate-drive loops are not sent to tier 2 (its 0.4 mm hex grid
-   opens 0.25 mm traces; listed in `refinements_not_run` with the reason), and a tier-2 solve that does not connect
-   the loop is rejected instead of reported.
+   in the full profile): DOLFINx tier 2 on the hot loop inside the region (box with a margin of 3x the stack height,
+   meshed by gmsh), `refinements[]` with tier-1 / tier-2 values, `difference_pct` and both provenances. Gate-drive
+   loops are not sent to tier 2 (its 0.4 mm hex grid opens 0.25 mm traces; listed in `refinements_not_run` with the
+   reason), and a tier-2 solve that does not connect the loop is rejected instead of reported.
 5. **report.html**: one self-contained file (no external resources) with per-layer |J| / IR-drop maps, |H| maps,
-   per-layer |E| maps of the high-voltage gaps (2D FEM peak per gap, else the tier-0 V/gap screen), a 2D |E|
-   cross-section per clearance solve (copper edges, laminate, plane, equipotentials, the flux-recovered peak),
-   findings, suggestions with before/after and sensitivity bars, tables (impedance, differential pairs, IR drop,
-   loops with the after-change L, clearance, AC R), assumptions, thresholds, verification status (SELF-REF rows
-   labelled converged, not validated), accuracy limits and per-number provenance; A4 print stylesheet (provenance
-   details expanded when printing).
+   per-layer |E| maps of the high-voltage gaps, a 2D |E| cross-section per clearance solve, findings, suggestions
+   with before/after and sensitivity bars, tables (impedance, differential pairs, IR drop, loops, clearance, AC R),
+   assumptions, thresholds, verification status (SELF-REF rows labelled converged, not validated), accuracy limits
+   and per-number provenance; A4 print stylesheet.
 
 The run is cancellation-safe: `manifest.json` is updated at every step (status and elapsed time, for the UI to poll);
 SIGTERM gives `status: cancelled` and exit code 3, failures `status: failed` with the error; `results.json` and
-`report.html` appear only when a run completes. Timing of the full first pass on this machine:
-`docs/timing/first_pass_mppt-2420-hc.json` (written by `scripts/timing_first_pass.py`; 349 s on an Apple M3, budget
-600 s). The smoke profile takes about 20 s on the MPPT board on an idle M3; on a shared, loaded machine expect 2-3x.
+`report.html` appear only when a run completes.
 
 Known limits: working voltages from name hints are defaults (override `net_voltages:` in the overrides file);
 interface edge times are typical values, not datasheet values (findings on them are capped at medium); crosstalk
-(NEXT) is not computed on boards yet; the overshoot is the L di/dt estimate, not a transient simulation.
+(NEXT) is computed in the 2D solver and the V3 benchmark but not reported on boards yet; the overshoot is the
+L di/dt estimate, not a transient simulation.
 
-## Local web UI (`pcb-em-sim ui`)
+### `benchmarks` — verification suite V1-V8
 
 ```bash
-~/opt/envs/pcbem/bin/pcb-em-sim ui --runs runs            # prints "Serving on http://127.0.0.1:<port>" and opens the browser
-~/opt/envs/pcbem/bin/pcb-em-sim ui --port 8765 --no-browser
+pcb-em-sim benchmarks --quick                                   # all cases, coarse levels, ~2-6 min on an M3
+pcb-em-sim benchmarks --json runs/benchmarks/benchmarks.json    # full profile, ~8 min; the UI shows the newest file
+pcb-em-sim benchmarks --quick --only V5,V8 --json out/j5.json   # magnetic cases only, about 20-25 s
+pcb-em-sim benchmarks --list
+```
+
+Every case is solved on three mesh levels. Cases with an exact or published reference (V1a, V2, V4a, V5a, V6a,
+V7a, V8a, V8b) print PASS / FAIL against `src/pcb_em_sim/data/reference_values.json` with the fixed tolerances
+(Z0 / ε_eff 3 %, DC R / IR drop 3 %, loop L 5 %, AC R 10 %, peak E / H 10 %, map L2 10 %). All others are
+**SELF-REF**: compared with the tool's own Richardson-extrapolated value and shown as "converged", **never as
+validated or PASS**, until COMSOL / Maxwell reference files for them have been run through `verify`. The last line
+is the summary, e.g. `13 passed, 0 failed; 26 SELF-REF rows (26 converged within tolerance; self-referenced, not
+validated against COMSOL/Maxwell)`. Exit code 1 on any FAIL. Record of the full profile on this machine:
+[`docs/verification/benchmarks_full.txt`](docs/verification/benchmarks_full.txt); overview pages
+`docs/verification/index.html` (cross-sections, tier-0 vs FEM sweeps, |J| maps) and
+`docs/verification/magnetic.html` (V5 / V8 with the PyPEEC / FastHenry columns).
+
+### `export-reference` and `verify` — checking against COMSOL / Maxwell
+
+```bash
+pcb-em-sim export-reference --all --out refmodels/          # <id>_model.json + <id>_mph.py / _comsol.java / _pyaedt.py
+pcb-em-sim export-reference --benchmark V5b --out refmodels/
+pcb-em-sim export-reference --run runs/mppt_full --region 118,77,132,91 --port C4:1:2 --out refmodels/   # a board region
+# on the COMSOL / Ansys machine: refmodels/run_all_comsol.sh [mph|java] or python refmodels/run_all_maxwell.py
+pcb-em-sim verify --refs refmodels/refs --results runs/benchmarks/benchmarks.json --html verify.html   # exit 1 on any FAIL
+pcb-em-sim verify --refs docs/verification/example_refs      # runs benchmarks --quick first when --results is omitted
+```
+
+The scripts are written the way a COMSOL / Ansys user would write them by hand (one section per geometry,
+material, physics, mesh, study and probe step, SI units, comments) and write `refs/<id>.csv` (+ maps) in the
+documented format. `verify` also reads COMSOL table (`.txt`) and data exports, converts prefixed units, interpolates
+maps (relative L2 on a 41 x 41 grid excluding points within 0.2 mm of conductors, peak error and peak-location
+distance), prints the PASS / FAIL table and `N passed, M failed`, and turns SELF-REF rows into PASS / FAIL.
+Formats and the workflow: [`docs/verification/README.md`](docs/verification/README.md).
+
+### `ui` — local web UI
+
+```bash
+pcb-em-sim ui --runs runs                    # prints "Serving on http://127.0.0.1:<port>" and opens the browser
+pcb-em-sim ui --port 8765 --no-browser
 ```
 
 The UI is served on **127.0.0.1 only** (other `--host` values and non-loopback clients are refused; requests whose
 `Host` is not 127.0.0.1 / localhost (DNS rebinding) and state-changing requests from another site's `Origin` get
-403) and works fully
-offline: FastAPI + uvicorn in the package, a frontend of plain ES modules with no build step and no CDN
-(`src/pcb_em_sim/ui/static/`: `app.js`, `board.js` = a small WebGL renderer, `format.js`, `colormaps.js` generated
-from matplotlib by `scripts/make_ui_colormaps.py`). It runs in Chrome and Safari on macOS (both checked by the
-Playwright gate, `tests/functional/test_J8.py`). The UI never computes physics: it starts the same engine as the CLI
-in child processes and shows the numbers of the run folders' JSON files.
+403) and works fully offline: FastAPI + uvicorn in the package, a frontend of plain ES modules with no build step and
+no CDN (`src/pcb_em_sim/ui/static/`: `app.js`, `board.js` = a small WebGL renderer, `format.js`, `colormaps.js`
+generated from matplotlib by `scripts/make_ui_colormaps.py`). It runs in Chrome and Safari on macOS (both checked by
+the Playwright gate, `tests/functional/test_J8.py`). **The UI never computes physics**: it starts the same engine as
+the CLI in child processes and shows the numbers of the run folders' JSON files.
 
 - **Upload & run**: drop a `.kicad_pcb` or a Gerber + Excellon `.zip` (optional `.gbrjob`), an optional
   `stackup.yaml` and the datasheet PDFs. Types and sizes are checked in the browser and on the server (board 200 MB,
@@ -156,117 +417,272 @@ in child processes and shows the numbers of the run folders' JSON files.
   links; member count, size and compression-ratio limits). Errors name the file and the problem
   (`notes.txt: unsupported file type '.txt' ...`, `bad.kicad_pcb: parse error at line 3 ...`). The import summary
   shows layer / net / component counts, size, the stackup confidence and every default; the stackup table
-  highlights default and CAD-default values and writes the edited values (only those) to `stackup.yaml`; the
-  datasheet table links each value to its PDF page (opens in the browser's viewer at `#page=N`), shows the
-  confidence and writes confirmed / overridden values (with units, e.g. `650 kHz`) to the run's overrides file.
-  Choose the analyses, edit thresholds (written as a `thresholds.yaml` with the changed entries), pick
-  smoke / full and start: per-step progress with elapsed times and the log tail update every second; **Cancel**
-  sends SIGTERM to the run (status `cancelled`), then terminates its process group.
-- **Board**: WebGL view of `geometry.json` (pre-tessellated by the server: 83k triangles for the MPPT board in
-  0.15 s) with drag-pan, wheel zoom to the cursor, per-layer visibility and opacity, drills, outline, courtyards and
-  reference designators, net search with highlight (`/`), cursor coordinates in mm. Field maps (|J|, IR drop, |H|
-  at its height, |E| of the gaps) overlay their layer with a colour bar (unit, min, max, linear / log, viridis /
-  cividis / inferno / magma; signed maps use a diverging map) and a hover readout (value, unit, x / y mm). Maps
-  are drawn with bilinear interpolation between the solver's cells (*smooth* off shows the raw cells); |J| and IR
-  drop are clipped to their layer's copper. Overlapping finding markers are spread on a ring with leader lines. 2D
-  cross-section results (|E| or potential with the copper, laminate and plane) open in their own panel.
-  Findings are ranked and filterable by severity, physics and net; a click flies to the location, highlights the
-  nets, shows the related field map and the provenance panel (tier, method, solver + version, mesh, DOFs,
-  frequency, boundary conditions, convergence, entities), the suggestion with its re-simulated before / after,
-  rejected alternatives and the sensitivity to assumed inputs.
+  highlights default values and writes the edited values to `stackup.yaml`; the datasheet table links each value to
+  its PDF page, shows the confidence and writes confirmed / overridden values to the run's overrides file. Choose
+  the analyses, edit thresholds, pick smoke / full and start: per-step progress with elapsed times and the log tail
+  update every second; **Cancel** sends SIGTERM to the run (status `cancelled`).
+- **Board**: WebGL view of `geometry.json` with drag-pan, wheel zoom to the cursor, per-layer visibility and
+  opacity, drills, outline, courtyards and reference designators, net search with highlight (`/`), cursor
+  coordinates in mm. Field maps (|J|, IR drop, |H| at its height, |E| of the gaps) overlay their layer with a colour
+  bar (unit, min, max, linear / log, viridis / cividis / inferno / magma; signed maps use a diverging map) and a
+  hover readout (value, unit, x / y mm); |J| and IR drop are clipped to their layer's copper. 2D cross-section
+  results open in their own panel. Findings are ranked and filterable by severity, physics and net; a click flies to
+  the location, highlights the nets, shows the related field map and the provenance panel, the suggestion with its
+  re-simulated before / after, rejected alternatives and the sensitivity to assumed inputs.
 - **Refine**: *Refine with tier 2* on a finding (enabled only when a recognised hot loop lies inside the finding's
-  region, `findings[].tier2_refinable`; otherwise the panel says why), or draw a region (`r`, then drag) and press
-  *Refine region*:
-  the UI runs `analyse --analyses loops --profile smoke --refine REGION` as a child run `<run>__refine<N>` and shows
-  tier 1, tier 2 and their difference (MPPT buck loop: 5.51 nH tier 1 vs 6.00 nH tier 2, +8.8 % in the smoke
-  profile). A refinement that does not run (`no_hot_loop`, `not_resolvable`, a failed child run) shows its
-  message inline. *Export reference scripts* on a drawn region downloads the MPh / COMSOL Java / PyAEDT scripts of it.
+  region), or draw a region (`r`, then drag) and press *Refine region*: the UI runs `analyse --analyses loops
+  --profile smoke --refine REGION` as a child run and shows tier 1, tier 2 and their difference. *Export reference
+  scripts* on a drawn region downloads the MPh / COMSOL Java / PyAEDT scripts of it.
 - **Results**: impedance per net class, IR drop per load, loop inductance per hot loop, peak E per clearance,
   AC resistance, differential pairs, tier-1 vs tier-2 refinements, assumptions, thresholds and accuracy limits;
   a row click shows that result's provenance on the board.
 - **Runs**: every run folder in `--runs` (UI- or CLI-written) with board, date, profile, analyses, status, run
   time and findings; click to open. Runs whose process died while `running` show as `stale`.
 - **Verification**: the newest `runs/benchmarks/benchmarks*.json`, else the packaged record of the last full run,
-  with PASS / FAIL / SELF-REF (converged / NOT CONVERGED) labels, date and machine; *Run benchmarks* (quick / full)
-  in the background with its log; drop COMSOL / Maxwell reference files (`<id>.csv`, `<id>_<field>.csv` or COMSOL
-  `.txt` exports) to get the `verify` table; download the export-reference scripts of one or all benchmarks.
-- **Downloads**: `report.html` and the whole run folder as a zip (header bar, for the open run).
+  with PASS / FAIL / SELF-REF labels; *Run benchmarks* (quick / full) in the background; drop COMSOL / Maxwell
+  reference files to get the `verify` table; download the export-reference scripts of one or all benchmarks.
+- **Downloads**: `report.html` and the whole run folder as a zip.
 - **Keyboard**: `f` fit, `l` layer panel, `/` net search, `1`-`9` toggle a copper layer, `r` draw a region, `n` / `p`
   next / previous finding, `m` cycle field maps, `Esc` clear, `?` help.
 
-Run-folder layout and DOM hooks: `docs/design/interfaces.md` sections 8 and 9. Uploads are kept in
-`RUNS/.ui/uploads/<id>/`. Measured on the Apple M3 (`docs/timing/ui_performance.json`, `scripts/ui_tour.py`):
-the 4-layer 100 x 100 mm board opens in about 0.4 s and pans / zooms at 60 fps in WebKit (Safari engine, GPU, p95
-frame 17 ms); headless Chromium caps `requestAnimationFrame` at about 25 fps even on an empty page, so its
-numbers there are a browser limit, not the renderer's. Screenshots: `docs/screenshots/ui_*.png`.
+Measured on the Apple M3 (`docs/timing/ui_performance.json`, `scripts/ui_tour.py`): the 4-layer 100 x 100 mm board
+opens in about 0.4 s and pans / zooms at 60 fps in WebKit (Safari engine, p95 frame 17 ms); headless Chromium caps
+`requestAnimationFrame` at about 25 fps even on an empty page, so its number there is a browser limit.
+
+### `doctor`
+
+```bash
+pcb-em-sim doctor          # versions of every dependency group and "Tier 2 (DOLFINx): available / not available"
+pcb-em-sim doctor --json
+```
+
+## Worked example: LibreSolar MPPT 2420 HC
+
+The primary example board is the [LibreSolar MPPT 2420 HC](https://github.com/LibreSolar/mppt-2420-hc) solar charge
+controller: 4 layers, 100 x 100 mm, KiCad 5 format, a 20 A synchronous buck (two MOSFETs Q1 / Q2 driven by an
+LM5107 half-bridge driver, input up to 100 V) plus an LMR16006 auxiliary buck. Board, licence and datasheet sources:
+[`examples/SOURCES.md`](examples/SOURCES.md).
+
+### 1. Commands
+
+```bash
+export PATH="$HOME/opt/envs/pcbem/bin:$PATH"
+B=examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb
+pcb-em-sim import $B                                                   # 4 layers, 99 nets, 172 footprints, 13 defaults
+pcb-em-sim datasheets examples/datasheets --board $B --out runs/mppt_ds --html runs/mppt_ds/review.html
+pcb-em-sim analyse $B --datasheets examples/datasheets --out runs/mppt_full                  # full profile: 420 s
+pcb-em-sim analyse $B --datasheets examples/datasheets --analyses loops --profile smoke \
+    --refine 121.34,76.88,128.65,88.65 --out runs/mppt_refine                                # tier 2 on the buck loop: 64 s
+open runs/mppt_full/report.html
+pcb-em-sim ui --runs runs
+```
+
+The import flags 13 defaults: the KiCad 5 file has no stackup, so copper thickness (35 µm), dielectric thickness
+(1.6 mm board split over 3 layers), εr 4.4 and tan δ 0.02 are the report's FR-4 defaults, highlighted in the report
+and the UI's stackup table (edit them there or pass `--stackup`). The datasheets give 19 selected values (LM5107
+rise / fall times and driver supply range, LMR16006X 700 kHz switching frequency and current limits), none below
+the review threshold. Recognition finds 2 switching stages, 4 hot loops (2 commutation, 2 gate-drive), 7 IR-drop
+paths, 119 high-voltage gaps and 7 trace classes; the 20 A stage current comes from fuse F1 (25 A / 1.25) and is
+an assumption with a sensitivity range.
+
+### 2. What the findings say
+
+Full profile, Apple M3, 420 s wall time (budget 600 s; record:
+[`docs/timing/first_pass_mppt-2420-hc.json`](docs/timing/first_pass_mppt-2420-hc.json)): **18 findings (2 high,
+9 medium, 4 low, 3 info), 9 with a re-simulated after value**. The committed report is
+[`docs/analysis/mppt-2420-hc_full/report.html`](docs/analysis/mppt-2420-hc_full/report.html). The top of the list,
+with the before → after numbers of the re-simulated change:
+
+| # | Severity | Finding (simulated value vs threshold) | Suggested change | Before → after (re-simulated) |
+|---|---|---|---|---|
+| 1 | high | \|J\| 74 A/mm² on `/DC/DC/SHUNT_DCDC_P`, inner layer 3V3, at (130.90, 81.10) mm, 20 A (limit 25 A/mm² inner) | fill the free 3V3 area within 1.5 mm of the neck (1.0 mm² of copper, remove the thermal-relief spokes) | 74.2 → 64.8 A/mm² (−12.7 %); IR drop 19.6 → 19.5 mV |
+| 2 | high | \|J\| 107 A/mm² on `/BAT+`, Top, at (144.40, 131.20) mm (limit 50 A/mm² outer) | parallel `/BAT+` path on 3V3 over (140.4..148.0, 127.2..135.2) mm, 45 mm², stitched with 4 vias (0.3 mm) at each end; filling copper at the neck was re-simulated and rejected (107 → 107) | 107 → 92.6 A/mm² (−13.6 %); IR drop 10.3 → 9.52 mV |
+| 3 | medium | \|J\| 99 A/mm² on `VBUS`, Top, at (146.80, 113.80) mm | parallel `VBUS` path on 3V3, 41 mm², 4 + 4 vias | 99.5 → 91.4 A/mm² (−8.1 %); IR drop 26.8 → 26.3 mV |
+| 4 | medium | \|J\| 93 A/mm² on `/DCDC_HV+`, Top, at (122.80, 88.60) mm | 4 stitching vias (0.3 mm) between Top and 3V3 next to the hot spot | 92.8 → 88.7 A/mm² (−4.4 %) |
+| 5 | medium | gate-drive loop U1 HO → R1 → Q1 → HS return: 17.4 nH at 1 MHz (limit 10 nH) | route the return (`/DC/DC/SW_NODE`) alongside the 18 mm drive track from the Q1 source pin to U1.6, move R1 next to the Q1 gate | (geometry change named; not re-simulated) |
+| 7 | medium | peak \|E\| 1.19 kV/mm in the 0.25 mm gap `Net-(D14-Pad2)` – `GND`, Bottom, at (120.47, 86.33) mm, 114 V worst case over the switching cycle (limit 1.00 kV/mm) | pull the GND copper back to a 0.40 mm gap | 1.19 → 0.94 kV/mm (−21 %), 2D FEM |
+| 8 | medium | peak \|E\| 1.19 kV/mm in the 0.20 mm gap `/DCDC_HV+` – `GND`, Top, at (145.80, 89.10) mm, 100 V | widen to 0.30 mm | 1.19 → 0.95 kV/mm (−20 %) |
+| 18 | info | commutation loop C3 (1 µF) → Q1 → Q2 → GND: 2.68 nH at 1 MHz (5.66 nH DC), below the 5 nH limit | optional: move C3 1.4 mm towards Q1 / Q2 (PEEC with the copper re-poured) | 2.68 → 2.17 nH (−18.9 %) |
+
+How to read them: the DC findings come from the 2.5D sheet FEM with all four layers coupled through the via
+barrels (45,659 DOFs, current balance 7e-13); their sensitivity to the assumed 20 A (15.6 … 25 A) keeps finding 1 at
+"high" over the whole range. The clearance values are the 2D FEM peak on rounded copper edges, not the tier-0
+V/gap value (0.46-0.50 kV/mm for the same gaps: the screen only flags). The info rows on the CAN nets (Z0 89.6 Ω,
+no controlled-impedance interface, edge time is the 2 ns default) explicitly say that no change is needed.
+
+### 3. Tier 2 next to tier 1
+
+`--refine 121.34,76.88,128.65,88.65` cuts the buck commutation loop out with a margin of 3x the stack height and
+solves it with DOLFINx: **loop L_dc 5.51 nH (tier 1, smoke PEEC) vs 6.02 nH (tier 2), +9.2 %** (UI tour run:
+5.51 vs 6.00 nH, +8.8 %; `docs/analysis/mppt-2420-hc_refine/report.html`). In the full profile the same loop gives
+6.06-6.23 nH (tier 1) vs 6.30-6.37 nH (tier 2), and the tier-2 R_dc agrees with the sheet-DC FEM within 3 %. The
+spread between the tiers on this board is larger than on the V5b benchmark (2.8 %): both tiers approximate the
+copper as a staircase in this tight region, which is exactly the kind of number to send to COMSOL / Maxwell with
+`export-reference --run ... --region ...` before relying on it.
+
+### 4. The same run in the UI
 
 | | |
 |---|---|
-| ![import](docs/screenshots/ui_01_import.png) | ![finding](docs/screenshots/ui_04_finding.png) |
-| ![H map](docs/screenshots/ui_tour_01_H_map.png) | ![cross-section](docs/screenshots/ui_tour_03_cross_section.png) |
-| ![results](docs/screenshots/ui_tour_06_refinement.png) | ![verification](docs/screenshots/ui_06_verification.png) |
+| ![Import summary with the stackup defaults highlighted](docs/screenshots/ui_01_import.png) | ![Finding 1 selected: |J| on 3V3, provenance panel](docs/screenshots/ui_04_finding.png) |
+| Upload & run: the import summary flags the 13 stackup defaults | A finding clicked: the view flies to it, highlights `/DCDC_HV+`, shows provenance and the sensitivity |
+| ![IR drop map on Top, log scale, tier-2 label on the buck loop](docs/screenshots/ui_tour_02_ir_drop_log.png) | ![|H| map 1 mm above the buck loop](docs/screenshots/ui_tour_01_H_map.png) |
+| IR drop on Top (log colour bar in V), the tier-2 label 5.51 → 6.00 nH on the buck loop | \|H\| at 1 MHz, 1 mm above the commutation loop (Biot-Savart of the PEEC currents) |
+| ![Results tables](docs/screenshots/ui_tour_05_results_tables.png) | ![2D cross-section of a clearance gap](docs/screenshots/ui_tour_03_cross_section.png) |
+| Results: impedance per class (tier 0 vs tier 1), IR drop per load, loops, peak E per gap, refinements | A clearance gap's 2D \|E\| cross-section with the copper, laminate and plane |
+| ![Tier-2 refinement](docs/screenshots/ui_tour_06_refinement.png) | ![Verification table with SELF-REF labels](docs/screenshots/ui_06_verification.png) |
+| Tier-1 vs tier-2 refinement of the buck loop | Verification: PASS / FAIL and SELF-REF (converged, not validated) |
 
-## Field solvers and verification (`pcb-em-sim benchmarks`)
+(Screenshots from the smoke-profile runs of the Playwright gate and `scripts/ui_tour.py`; numbers differ slightly
+from the full profile above.)
 
-Three solver tiers below full 3D, each returning numbers with provenance (tier, method, solver version, mesh,
-DOFs, boundary conditions, mesh-convergence block, validity range):
+## Accuracy limits per tier
 
-| tier | module | what |
-|---|---|---|
-| 0 | `pcb_em_sim.tier0` | Hammerstad-Jensen microstrip (thickness-corrected), Kirschning-Jansen coupled microstrip, Cohn stripline, IPC-2141 (labelled comparison only), ρL/A and skin-depth R, naive V/gap clearance screen (conservative flag only), Grover/Ruehli loop L, Biot-Savart for filaments. Out-of-range inputs are flagged in `validity`. |
-| 1 | `pcb_em_sim.solvers.xsection` / `fem2d` | 2D cross-section FEM (scikit-fem P2 + gmsh): Maxwell C and L matrices, Z0, ε_eff, even/odd Z0, NEXT/FEXT; peak clearance |E| and its location with rounded copper edges (r = t/2) and consistent flux recovery; AC resistance by 2D eddy current (A_z formulation) for single traces, go-return pairs and trace over plane. Richardson indicator in `provenance.convergence`. |
-| 1 | `pcb_em_sim.solvers.peec` / `peec_board` | In-house filament PEEC (FastHenry-style): exact Hoer-Love/Ruehli partial inductances, mesh-current solve, L(f) and R(f) from DC up, current distribution, H maps by Biot-Savart (`x,y,z,Hx,Hy,Hz` CSV). Board hot loops: `analyse_loop(board, HotLoop("buck", ("C4", "1", "2"), [("Q1", "2", "3"), ("Q2", "2", "3")]))`, 30-40 mm window, about 13 s (smoke) / 19 s (full) per loop. Accuracy: loop L about 1-2 % at DC and about 3-5 % at 1 MHz until V5b is run against COMSOL/Maxwell. |
-| 2 | `pcb_em_sim.solvers.fem3d` / `fem3d_region` | DOLFINx 3D FEM. Wire loop (V5a): N1curl magnetostatics within 2 %. Board regions (`refine_loop`, `analyse --refine`): DC conduction for R, IR drop per terminal and the 3D current, L from the exact energy of that current, N1curl field cross-check, peak-|E| screening, H map, two mesh levels. V5b within 2.8 % of tier 1; MPPT buck loop L_dc 6.30-6.37 nH vs 6.06-6.23 nH tier 1, R_dc within 3 % of the J3 sheet-DC FEM (`R_dc_check`); smoke about 35 s, full 1-2 min. |
-| 1 | `pcb_em_sim.solvers.sheet_dc` | 2.5D DC sheet FEM on board copper: all layers of a net coupled through via and through-hole barrels, current/voltage terminals on pads, potential and |J| per layer, IR drop per load, current balance ≤ 1e-9. `model_from_board(board, "GND")` + `pad_terminal(...)`. |
+Numbers from the benchmark suite on this machine (`docs/verification/benchmarks_full.txt`, full profile: 13 PASS,
+0 FAIL, 26 SELF-REF converged), the tier-0 vs FEM sweeps (`docs/verification/sweeps.json`) and the J1 trials
+(three PEEC engines agreeing at DC). The same table is in every `report.html` and in the UI's Results tab.
 
-Optional cross-checks for the magnetic cases (V5a, V5b) are reported as extra columns in `provenance.cross_checks`,
-never as the primary value: PyPEEC (`pip install pypeec`, MPL-2.0; its tolerance file is shipped in
-`src/pcb_em_sim/data/pypeec_tolerance.yaml` under MPL-2.0) and FastHenry, used only if a user-installed
-`fasthenry` is on PATH (it is never bundled).
+| Tier | Physics | Accuracy (evidence) | Limits |
+|---|---|---|---|
+| 0 | microstrip Z0 (Hammerstad-Jensen) | within 0.1 % of the 2D FEM for w/h 0.1-10 (sweep); IPC-2141 is off by +2.5 … −172 % over the same range and is shown only as a labelled comparison | validity range checked per input and flagged; no solder mask, ideal plane |
+| 0 | clearance V/gap | **screen only, never a peak field**: the naive V/gap value is 0.04-0.68x of the FEM peak, the rounded-edge bound 1.36-3.09x (always conservative) | drives the flag for the tier-1 solve |
+| 0 | ρL/A, skin-depth R, Grover loop L | textbook closed forms within their validity range | straight conductors, no proximity, no return-path detail |
+| 1 | impedance / crosstalk (2D FEM) | V1a Z0 −0.013 %, ε_eff +0.008 %; V2 stripline Z0 −0.07 % vs exact; V3 coupled pair SELF-REF | 2D cross-section: uniform line, no solder mask, ideal reference plane; NEXT / FEXT not reported on boards yet |
+| 1 | clearance peak E (2D FEM) | V7a +0.37 % vs the published reference (peak location within 6 µm) | rounded edges r = t/2; real 3D corners and pad ends can be higher |
+| 1 | DC IR drop, \|J\| (2.5D sheet FEM) | V4a R_dc +0.006 % vs exact; V4b maps SELF-REF; board solves current balance ≤ 1e-9 | barrel plating 25 µm assumed; pads and pins are equipotential terminals; in-plane conduction only |
+| 1 | AC resistance (2D eddy current) | V6a Rac/Rdc −0.001 % vs exact; V6b / V6c SELF-REF | straight-trace approximation, proximity to neighbours not modelled |
+| 1 | loop L, \|H\| (filament PEEC + Biot-Savart) | V5a wire loop L_dc −0.57 %, L(1 MHz) −0.47 % vs exact; V8a / V8b \|H\| within 0.01 %, map L2 0.013 %. **PCB loop L: about 1-2 % at DC and about 3-5 % at 1 MHz until V5b is run against COMSOL / Maxwell** (V5b is SELF-REF; the 1 MHz return-current redistribution in the plane is the uncertain part) | on boards the cell grid follows the copper as a staircase; the Richardson estimate in each result adds to the above |
+| 2 | loop L, R_dc, \|H\| in a region (DOLFINx 3D) | V5a L_dc_tier2 −1.08 % vs exact; V5b tier 2 within 2.0-2.8 % of tier 1 (SELF-REF); MPPT buck loop R_dc within 3 % of the sheet-DC FEM | staircase copper in the box; 3D peak \|E\| per volt is a screening value; two mesh levels only; gate-drive loops not resolvable (0.4 mm grid) |
+
+**Self-referenced cases are not validated.** V1b (t = 35 µm), V3, V4b, V5b, V6b, V6c and V7b compare the tool with
+its own Richardson-extrapolated solution: "SELF-REF converged" means the mesh is fine enough, not that the physics
+model is right. They are labelled SELF-REF in the CLI, `results.json`, the report and the UI and become PASS / FAIL
+only through `verify` with COMSOL / Maxwell reference files. No COMSOL / Maxwell run has been made for this
+project yet (no licence, no workstation): every "validated" statement above is against an exact or published
+reference only.
+
+## Verification against COMSOL / Maxwell
+
+The intended loop: `export-reference --all` (or `--run RUN --region ...` for a board region) → run the scripts on a
+machine with COMSOL (`run_all_comsol.sh mph` or `java` for `comsolbatch`) or Maxwell (`run_all_maxwell.py`) →
+`verify --refs refs/`. The highest-value cases to run first are **V5b** (PCB loop over a plane at 1 MHz: turns the
+3-5 % loop-L statement into a measured number), V4b (multilayer IR-drop map) and V7b (clearance peak on a real
+gap). Example with synthetic references and the resulting page: `docs/verification/example_refs/`,
+`docs/verification/example_verify.html`.
+
+## Dependencies and licences
+
+Every package of [`environment.yml`](environment.yml) with its pinned version and licence (read from the installed
+package metadata on 2026-12-06; details and the pip-only constraints: [`docs/design/dependencies.md`](docs/design/dependencies.md)).
+No dependency is AGPL, non-commercial or has restricted weights: PyMuPDF (AGPL), marker (restricted weights) and the
+Triangle mesher (non-commercial, via KiPI) are deliberately **not** used.
+
+<!-- deps:begin -->
+| Package | Version | Licence | Source | Role |
+|---|---|---|---|---|
+| python | 3.12.16 | PSF-2.0 | conda-forge | interpreter |
+| numpy | 2.5.5 | BSD-3-Clause (and 0BSD, MIT, Zlib, CC0-1.0 parts) | conda-forge | arrays |
+| scipy | 1.18.1 | BSD-3-Clause | conda-forge | sparse solvers, special functions |
+| matplotlib | 3.11.2 | PSF-based Matplotlib licence (BSD-compatible) | conda-forge | report field maps, colour maps |
+| pillow | 13.0.0 | MIT-CMU (HPND) | conda-forge | image I/O |
+| scikit-fem | 12.0.2 | BSD-3-Clause | conda-forge | tier 1: 2D cross-section FEM, 2.5D sheet DC FEM |
+| gmsh | 4.15.2 | **GPL-2.0-or-later** | conda-forge | meshing (2D and tier-2 3D) |
+| python-gmsh | 4.15.2 | **GPL-2.0-or-later** | conda-forge | gmsh Python API |
+| meshio | 5.3.5 | MIT | conda-forge | mesh conversion |
+| fenics-dolfinx | 0.11.0 | **LGPL-3.0-or-later** | conda-forge | tier 2: 3D FEM |
+| fenics-basix | 0.11.0 | MIT | conda-forge | finite elements |
+| fenics-ffcx | 0.11.0 | **LGPL-3.0-or-later** | conda-forge | form compiler (JIT) |
+| fenics-ufl | 2026.1.0 | **LGPL-3.0-or-later** | conda-forge | form language |
+| petsc | 3.25.6 | BSD-2-Clause | conda-forge | linear solvers |
+| petsc4py | 3.25.6 | BSD-2-Clause | conda-forge | PETSc bindings |
+| hypre | 3.2.0 | Apache-2.0 OR MIT | conda-forge | AMS / BoomerAMG preconditioners |
+| mpich | 5.0.1 | MPICH licence (permissive, BSD-style) | conda-forge | MPI |
+| mpi4py | 4.1.2 | BSD-3-Clause | conda-forge | MPI bindings |
+| compilers | 2.0.0 | BSD-3-Clause (metapackage; clang / LLVM Apache-2.0 WITH LLVM-exception) | conda-forge | C compiler for the DOLFINx JIT |
+| make | 4.4.1 | **GPL-3.0-or-later** | conda-forge | build tool for the JIT tool chain (never linked) |
+| cmake | 4.5.1 | BSD-3-Clause | conda-forge | build tool |
+| shapely | 2.2.0 | BSD-3-Clause (GEOS: LGPL-2.1, dynamically linked) | conda-forge | board geometry |
+| pyyaml | 6.0.3 | MIT | conda-forge | stackup, thresholds, overrides |
+| lxml | 6.2.0 | BSD-3-Clause (libxml2: MIT) | conda-forge | IPC-2581 import |
+| pdfplumber | 0.11.10 | MIT | conda-forge | datasheet text, tables, boxes |
+| pdfminer.six | 20260107 | MIT | conda-forge | PDF parsing under pdfplumber |
+| pypdfium2 | 5.13.0 | BSD-3-Clause OR Apache-2.0 (PDFium: BSD-3-Clause) | conda-forge | page rendering |
+| fastapi | 0.165.2 | MIT | conda-forge | UI HTTP API |
+| starlette | 1.10.0 | BSD-3-Clause | conda-forge | ASGI toolkit, static files |
+| uvicorn | 0.55.0 | BSD-3-Clause | conda-forge | ASGI server (127.0.0.1 only) |
+| python-multipart | 0.0.34 | Apache-2.0 | conda-forge | uploads |
+| jinja2 | 3.1.6 | BSD-3-Clause | conda-forge | report and UI templates |
+| pytest | 9.2.0 | MIT | conda-forge | unit tests |
+| setuptools | 84.2.1 | MIT | conda-forge | packaging |
+| pip | 26.3 | MIT | conda-forge | packaging |
+| gerbonara | 1.6.3 | Apache-2.0 | pip | Gerber RS-274X/X2 + Excellon import |
+| rtree | 1.4.1 | MIT | pip | spatial index (gerbonara) |
+| playwright | 1.65.3 | Apache-2.0 | pip | headless UI tests (browsers downloaded separately) |
+| anthropic | 2.17.0 | Apache-2.0 | pip | optional datasheet LLM layer (only with `ANTHROPIC_API_KEY`; never produces numbers) |
+| joblib | 1.6.0 | BSD-3-Clause | pip | PyPEEC dependency |
+<!-- deps:end -->
+
+Not in the environment: PyPEEC 5.8.0 (MPL-2.0, optional, see above), FastHenry (non-commercial / no
+redistribution, never bundled), KiCad `kicad-cli` (GPL-3.0, used once to export test fixtures, not a runtime
+dependency), COMSOL / MPh and Ansys Maxwell / PyAEDT (commercial; only targets of the exported scripts). The UI
+front end vendors no third-party JavaScript (own WebGL renderer, colour maps generated from matplotlib's data).
+
+**GPL / LGPL implications.**
+
+- **gmsh** (GPL-2.0-or-later) is imported in-process through its Python API. For **internal use** (Haixiao's
+  decision Q2 = A) this is fine: the GPL places no conditions on running the software.
+- **Distributing** pcb-em-sim together with gmsh (a bundled installer, a container image, a product) makes the
+  combined work subject to the GPL: it would have to be offered under GPL-compatible terms with source code. The
+  alternatives are **process separation** (run gmsh as a separate executable, exchanging `.msh` files, instead of
+  importing it) or replacing it with a permissively licensed mesher. Shipping only this repository and letting the
+  user install gmsh from conda-forge is the usual middle ground, but get legal advice before any distribution.
+- **DOLFINx / FFCx / UFL** (LGPL-3.0-or-later) are used as unmodified libraries: fine internally, and also when
+  distributing, as long as users can replace the LGPL libraries (dynamic linking / separate packages) and their
+  licence and source are provided. Modifying them would have to be published under the LGPL.
+- **make** (GPL-3.0) is only a build tool of the JIT tool chain and never linked; **GEOS** (LGPL-2.1, under
+  shapely) is dynamically linked.
+- The project's own licence is `LicenseRef-Proprietary` (`pyproject.toml`), internal use.
+
+## Platform notes
+
+- **macOS (Apple Silicon)** is the platform this was built and tested on: Apple M3 (4 performance + 4 efficiency
+  cores), 16 GB RAM, macOS 26.6, arm64. All locked tests, the benchmarks, the timing record and the UI tests
+  (Chromium and WebKit) ran here; the fresh install from the README is logged in
+  `docs/install/install_log_macos.txt`.
+- **Linux / WSL2** instructions are documented but **have not been run on Linux by the builder; Haixiao must
+  spot-check them** (the README block, or `docker/linux-spotcheck/`, both untested here). J1's research trials ran on
+  Linux / WSL2 (AMD Ryzen 7 9800X3D), with the same solver stack but older pins. Expect that machine to be faster
+  on the multi-threaded FEM parts than the M3 (the M3 full first pass took 420 s; J1's estimate was 2-6 min).
+- **Native Windows is unsupported** (DOLFINx, the JIT tool chain and the process-group handling of runs are POSIX);
+  use WSL2.
+- **Memory**: the full profile peaks at about 4-5 GB (dense PEEC of the gate-drive loops); 8 GB is the minimum,
+  16 GB comfortable.
+- **Offline**: after the install nothing needs the network; the optional Anthropic layer is used only when
+  `ANTHROPIC_API_KEY` is set.
+
+## Repository map
+
+| Path | Content |
+|---|---|
+| `src/pcb_em_sim/` | the package: `board/` (model, KiCad, Gerber, ODB++, IPC-2581, stackup), `datasheets/`, `tier0/`, `solvers/` (`xsection`, `fem2d`, `sheet_dc`, `peec`, `peec_board`, `fem3d`, `fem3d_region`), `verification/` (cases, runner, export, verify), `analysis/` (recognition, orchestrator, findings, suggestions), `report/`, `ui/` (server + static files), `config/thresholds.yaml`, `cli.py` |
+| `environment.yml`, `pyproject.toml` | pinned conda environment; package metadata and pip extras (`core`, `ui`, `dev`, `crosscheck`) |
+| `examples/` | the two example boards (MPPT 2420 HC, Olimex ESP32-POE rev M1) and datasheets, with sources and licences |
+| `docs/design/` | `interfaces.md` (CLI, JSON schemas, run folders, UI DOM hooks), `dependencies.md` |
+| `docs/verification/`, `docs/analysis/`, `docs/timing/` | benchmark records, example reports, timing records |
+| `docs/screenshots/` | UI screenshots (Playwright gate and tour) |
+| `docs/install/` | fresh-install log |
+| `docs/research/` | the J1 research record (report, trials); read-only |
+| `scripts/` | record builders (`timing_first_pass.py`, `ui_tour.py`, `verification_overview.py`, ...), `fresh_install_check.sh`, pip-path check |
+| `docker/linux-spotcheck/` | Dockerfile for the Linux spot check (untested here) |
+
+## Development and tests
 
 ```bash
-pcb-em-sim benchmarks --quick --only V5,V8 --json out/j5.json                    # magnetic: about 20-25 s
-pcb-em-sim benchmarks --quick --only V1,V2,V3,V4,V6,V7 --json out/bench.json   # maps go to out/maps/
-pcb-em-sim benchmarks --list
+~/opt/envs/pcbem/bin/python -m pytest tests/unit -q          # unit tests of every module
+python3 tests/functional/test_J8.py                         # a locked gate test (system python3; uses PCBEM_PYTHON)
+scripts/fresh_install_check.sh ~/opt/fresh                  # re-run the README's macOS block into a new root
 ```
 
-Each case is one JSON-serialisable `ReferenceModel` (geometry, materials, excitations, probes, outputs; the same
-object the export-reference scripts turn into COMSOL/PyAEDT models). Cases with an exact or published reference
-(V1a, V2, V4a, V6a, V7a) print PASS/FAIL against `src/pcb_em_sim/data/reference_values.json` with the fixed
-tolerances (Z0/ε_eff 3 %, DC R/IR 3 %, L 5 %, AC R 10 %, peak E/H 10 %, map L2 10 %). All others are printed as
-**SELF-REF** (compared with the tool's own Richardson-extrapolated value; never PASS) until reference files from
-COMSOL/Maxwell are verified.
-
-Measured on an Apple M3 (8 cores, 4 worker processes): J4 subset quick profile 28-53 s (the upper value with
-other applications using ~2.5 cores; 39 s after the corner grading), full profile 91-189 s depending on load (6 PASS, 0 FAIL, 23/23 SELF-REF converged). The 4-layer MPPT GND net at h = 0.4 mm (198k DOFs) solves in 8.5 s, current
-balance 6e-13.
-
-The overview page `docs/verification/index.html` shows both benchmark tables, cross-section field plots, tier-0
-vs FEM sweeps and |J| maps. Rebuild it with:
-
-```bash
-pcb-em-sim benchmarks --quick --only V1,V2,V3,V4,V6,V7 --json docs/verification/j4_benchmarks_quick.json
-pcb-em-sim benchmarks --only V1,V2,V3,V4,V6,V7 --json docs/verification/j4_benchmarks_full.json
-python scripts/verification_overview.py
-```
-The board import cross-check (J2) is at `docs/index.html` and links to this page.
-
-The magnetic page `docs/verification/magnetic.html` (J5) shows the V5/V8 table with the PyPEEC/FastHenry cross-check
-columns, the V8b H map against the exact field and the buck hot loop of the primary board (current per layer at DC
-and 1 MHz, |H| map 1 mm above the copper, L(f) and R(f)). Rebuild it with
-`python scripts/magnetic_overview.py --rerun` (about 1 min).
-
-### Checking against COMSOL / Maxwell (J6)
-
-```bash
-pcb-em-sim export-reference --all --out refmodels/       # <id>_model.json + <id>_mph.py / _comsol.java / _pyaedt.py
-pcb-em-sim export-reference --run runs/mppt --region 118,77,132,91 --port C4:1:2 --out refmodels/   # a board region
-# on the COMSOL / Ansys machine: refmodels/run_all_comsol.sh [mph|java] or python refmodels/run_all_maxwell.py
-# runs every script, collects refs_comsol/ or refs_pyaedt/ and verifies (verify.txt / .json / .html)
-pcb-em-sim verify --refs refmodels/refs --results bench/benchmarks.json --html verify.html   # exit 1 on any FAIL
-```
-
-`verify` also reads COMSOL table (`.txt`) and data exports, converts prefixed units, interpolates maps and turns
-SELF-REF rows into PASS/FAIL. Formats and the workflow: [`docs/verification/README.md`](docs/verification/README.md).
-The full benchmark profile on this machine (Apple M3, 489 s: 13 PASS, 0 FAIL, 26 SELF-REF converged) is committed
-as `docs/verification/benchmarks_full.json` / `.txt`.
+The functional tests in `tests/functional/` are locked (one per build job); they find the tool's interpreter from
+`PCBEM_PYTHON` (default `~/opt/envs/pcbem/bin/python`) and fail with a clear message if that environment does not
+exist.

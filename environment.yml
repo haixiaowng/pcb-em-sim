@@ -1,5 +1,6 @@
 # pcb-em-sim solver environment (conda-forge), every package pinned to the version resolved and tested
-# on macOS arm64 (Apple M3, 2026-12-06, job J2). Create it in user space, no root needed:
+# on macOS arm64 (Apple M3, 2026-12-06, job J2). Create it in user space, no root needed (full copy-paste
+# blocks for macOS and Linux/WSL2: README.md, section Install):
 #
 #   export MAMBA_ROOT_PREFIX=~/opt/mamba
 #   ~/opt/bin/micromamba create -y -p ~/opt/envs/pcbem -f environment.yml
@@ -11,6 +12,9 @@
 name: pcbem
 channels:
   - conda-forge
+  # never fall back to Anaconda's commercial 'defaults' channel (repo.anaconda.com, Anaconda ToS), even when
+  # a user's ~/.condarc lists it (J9 fresh install: micromamba queried it otherwise)
+  - nodefaults
 dependencies:
   - python=3.12.16
   # numerics and plotting
@@ -30,7 +34,8 @@ dependencies:
   - fenics-ufl=2026.1.0
   - petsc=3.25.6
   - petsc4py=3.25.6
-  - hypre=3.2.1
+  # hypre 3.2.1 is not built for linux-64 (found by J9); 3.2.0 exists for osx-arm64, linux-64 and linux-aarch64
+  - hypre=3.2.0
   - mpich=5.0.1
   - mpi4py=4.1.2
   - compilers=2.0.0
