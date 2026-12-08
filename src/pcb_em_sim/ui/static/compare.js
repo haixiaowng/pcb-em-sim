@@ -123,7 +123,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
     const A = d.run_a, B = d.run_b;
     const runLine = (k, r) => `<div class="cmp-run"><span class="cmp-ab">${k}</span><span class="mono">${esc(r.run_id)}</span><span class="muted small">${esc(r.board || "")} · ${esc(r.profile || "")} · ${esc((r.analyses || []).join(", "))} · ${esc(when(r.created))} · ${r.n_findings} findings</span></div>`;
     const inputs = (d.input_diffs || []).map((x) => {
-      const v = (y) => (typeof y === "number" ? (x.unit === "m" && Math.abs(y) < 1e-4 ? `${sig(y * 1e6, 3)} µm` : fmt(y, x.unit || "", 3)) : esc(String(y ?? "—")));
+      const v = (y) => (typeof y === "number" ? (x.unit === "m" && Math.abs(y) < 1e-4 ? `${sig(y * 1e6, 3)} µm` : fmt(y, x.unit || "", 3)) : esc(typeof y === "string" && y.includes("/") ? y.split("/").pop() : String(y ?? "—")));
       return `<span class="chip cmp-in" title="${esc(x.category)}${x.source_a ? ` · source ${esc(x.source_a)} → ${esc(x.source_b)}` : ""}"><b>${esc(x.field)}</b> ${v(x.a)} → ${v(x.b)}</span>`;
     }).join("") || `<span class="muted small">no input differences: the deltas are numerical only</span>`;
     $("#cmp-summary").innerHTML = `${runLine("A", A)}${runLine("B", B)}
