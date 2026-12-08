@@ -15,6 +15,7 @@
     <button role="tab" data-tab="board" data-testid="tab-board">Board</button>
     <button role="tab" data-tab="results" data-testid="tab-results">Results</button>
     <button role="tab" data-tab="runs" data-testid="runs-tab">Runs</button>
+    <button role="tab" data-tab="compare" data-testid="tab-compare">Compare</button>
     <button role="tab" data-tab="verification" data-testid="tab-verification">Verification</button>
   </nav>
   <div id="runbar">
@@ -167,8 +168,57 @@
 <!-- ================================================================ runs -->
 <section id="view-runs" class="view">
   <div class="card wide">
-    <h2>Runs <span class="muted small" id="runs-dir"></span><button class="btn small ghost" id="runs-refresh">Refresh</button></h2>
+    <h2>Runs <span class="muted small" id="runs-dir"></span><button class="btn small ghost" id="runs-refresh">Refresh</button>
+      <span class="spacer"></span><span class="muted small" id="runs-cmp-hint">tick two finished runs to compare them (A = the first ticked)</span><button class="btn small primary" id="runs-compare" data-testid="compare-runs" disabled>Compare selected</button></h2>
     <div class="table-wrap"><table id="runs-table" class="grid runs"></table></div>
+  </div>
+</section>
+
+
+<!-- ================================================================ compare (J11) -->
+<section id="view-compare" class="view">
+  <div class="cmp-wrap">
+    <div class="cmp-bar">
+      <label>Run A <select id="cmp-a"></select></label>
+      <button class="btn small ghost" id="cmp-swap" title="swap A and B">⇄</button>
+      <label>Run B <select id="cmp-b"></select></label>
+      <button class="btn small primary" id="cmp-go">Compare</button>
+      <button class="btn small ghost" id="cmp-refresh" title="re-run pcb-em-sim compare">Re-run</button>
+      <span class="spacer"></span>
+      <a class="btn small" id="cmp-html" target="_blank" hidden>Open compare.html</a>
+      <a class="btn small" id="cmp-html-dl" hidden download>compare.html ↓</a>
+      <span id="cmp-msg" class="muted small"></span>
+    </div>
+    <div id="cmp-busy" class="busy pad" hidden><span class="spinner"></span><span id="cmp-busy-text">Comparing…</span></div>
+    <div id="cmp-error" class="error" hidden></div>
+    <div id="cmp-empty" class="muted pad">Choose two finished runs above (or tick two runs in the Runs tab) to see the findings diff, the result deltas and the field-map differences. Link: <span class="mono">/?compare=RUN_A,RUN_B</span></div>
+    <div id="compare-view" data-testid="compare-view" class="cmp-view" hidden>
+      <div class="cmp-maps card">
+        <div class="cmp-mapbar">
+          <span class="sec-title">Field maps</span>
+          <label>Quantity <select id="cmp-qty"></select></label>
+          <label>Layer <select id="cmp-layer"></select></label>
+          <label>Third panel <select id="cmp-mode"><option value="diff">B − A (signed)</option><option value="rel">(B − A) / |A| (%)</option></select></label>
+          <label class="chk small"><input type="checkbox" id="cmp-smooth" checked> smooth</label>
+          <label class="chk small" title="also draw the other copper layers (dimmed)"><input type="checkbox" id="cmp-others"> other layers</label>
+          <button class="btn small" id="cmp-fit" title="fit (f)">Fit</button>
+          <span class="muted small">pan / zoom are synced · <span class="kbd">d</span> toggles signed / relative</span>
+          <span class="spacer"></span><span id="cmp-zoom" class="mono small muted"></span>
+        </div>
+        <div id="cmp-maps-empty" class="muted small" hidden>The two runs have no field maps in common.</div>
+        <div class="cmp-panels">
+          <div class="cmp-panel" id="cmp-panel-a"><div class="cmp-ptitle" id="cmp-title-a">A</div><div class="cmp-board"><canvas class="gl"></canvas><canvas class="ov"></canvas></div><div class="colorbar" id="cmp-cb-a" data-testid="compare-colorbar"></div></div>
+          <div class="cmp-panel" id="cmp-panel-b"><div class="cmp-ptitle" id="cmp-title-b">B</div><div class="cmp-board"><canvas class="gl"></canvas><canvas class="ov"></canvas></div><div class="colorbar" id="cmp-cb-b" data-testid="compare-colorbar"></div></div>
+          <div class="cmp-panel" id="cmp-panel-d"><div class="cmp-ptitle" id="cmp-title-d">B − A</div><div class="cmp-board"><canvas class="gl"></canvas><canvas class="ov"></canvas></div><div class="colorbar" id="cmp-cb-d" data-testid="compare-colorbar"></div></div>
+        </div>
+        <div class="cmp-foot"><span id="cmp-stats" class="small"></span><span class="spacer"></span><span id="cmp-hover" class="mono small"></span></div>
+      </div>
+      <div class="cmp-lower">
+        <div class="card cmp-sum"><h2>Summary <span class="muted small">pcb-em-sim compare · every number from the two runs' results.json</span></h2><div id="cmp-summary"></div></div>
+        <div class="card cmp-fd"><h2>Findings diff <span class="muted small">matched by physics, nets and location · click to fly there</span></h2><div class="table-wrap"><table id="cmp-findings" class="grid"></table></div></div>
+        <div class="card cmp-rd"><h2>Result deltas <span class="muted small">IR drop, current density, loop L … A → B</span><label class="chk small"><input type="checkbox" id="cmp-scen"> re-simulated scenarios <span id="cmp-scen-n"></span></label></h2><div class="table-wrap"><table id="cmp-results" class="grid"></table></div></div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -219,6 +269,7 @@
       <tr><td><span class="kbd">r</span></td><td>draw a region (tier-2 refine / reference export)</td></tr>
       <tr><td><span class="kbd">n</span> / <span class="kbd">p</span></td><td>next / previous finding</td></tr>
       <tr><td><span class="kbd">m</span></td><td>cycle the field maps of the current layer</td></tr>
+      <tr><td><span class="kbd">f</span> · <span class="kbd">d</span></td><td>compare view: fit · toggle signed / relative difference</td></tr>
       <tr><td><span class="kbd">Esc</span></td><td>clear selection / close</td></tr>
       <tr><td>wheel · drag</td><td>zoom to cursor · pan</td></tr>
     </table>

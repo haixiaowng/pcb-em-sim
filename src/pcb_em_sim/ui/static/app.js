@@ -4,6 +4,7 @@
 import { BoardView, mapRange } from "./board.js";
 import { COLORMAPS } from "./colormaps.js";
 import { fmt, tick, displayUnit, prettyUnit, sig, mm, dur, esc, when } from "./format.js";
+import { initCompare } from "./compare.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -16,7 +17,7 @@ const TERMINAL = ["done", "failed", "cancelled", "stale"];
 const S = {
   info: null, upload: null, runId: null, results: null, manifest: null, boardJson: null, sceneFor: null,
   activeRun: null, pollTimer: null, mapCache: new Map(), currentMap: null, xsMap: null, selectedFinding: null,
-  stackupEdits: {}, thrEdits: {}, dsEdits: {}, refineJobs: {}, findingsShown: [], children: [],
+  stackupEdits: {}, thrEdits: {}, dsEdits: {}, refineJobs: {}, findingsShown: [], children: [], cmpPick: [],
 };
 
 // ------------------------------------------------------------------------------------------------ helpers
@@ -62,6 +63,7 @@ function switchTab(name) {
   if (name === "verification") loadVerification();
   if (name === "board" && board) requestAnimationFrame(() => board._resize());
   S.tab = name;
+  if (name === "compare") cmp?.onShow();
 }
 $$("#tabs button").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
@@ -1118,13 +1120,29 @@ async function loadRuns() {
   try { d = await api("/api/runs"); } catch (e) { toast(e.message, true); return; }
   $("#runs-dir").textContent = d.runs_dir;
   const rows = d.runs.map((r) => `<tr class="click ${r.run_id === S.runId ? "sel" : ""}" data-testid="run-row" data-run-id="${esc(r.run_id)}">
-    <td><b>${esc(r.board || "")}</b>${r.parent ? ` <span class="tag">refine of ${esc(r.parent)}</span>` : ""}</td><td class="mono small">${esc(r.run_id)}</td><td>${esc(when(r.created))}</td>
+    <td title="compare: tick two finished runs">${r.status === "done" ? `<input type="checkbox" class="cmp-pick" data-testid="compare-pick" data-run-id="${esc(r.run_id)}" ${S.cmpPick.includes(r.run_id) ? "checked" : ""}>` : ""}</td><td><b>${esc(r.board || "")}</b>${r.parent ? ` <span class="tag">refine of ${esc(r.parent)}</span>` : ""}</td><td class="mono small">${esc(r.run_id)}</td><td>${esc(when(r.created))}</td>
     <td>${esc(r.profile || "")}</td><td class="small">${esc((r.analyses || []).join(", "))}${(r.refine || []).length ? ` · refine ${esc(r.refine.join(" "))}` : ""}</td>
     <td><span class="status ${esc(r.status)}">${esc(r.status)}</span>${r.current_step && r.status === "running" ? ` <span class="muted small">${esc(r.current_step)}</span>` : ""}</td>
     <td class="num">${esc(dur(r.wall_time_s))}</td><td class="num">${r.n_findings ?? "—"}</td>
     <td class="small">${r.size_mm?.length ? `${r.n_copper_layers ?? "?"} layers · ${r.size_mm[0]} × ${r.size_mm[1]} mm` : ""}</td>
     <td class="err">${esc((r.error || "").slice(0, 200))}</td></tr>`);
-  $("#runs-table").innerHTML = `<thead><tr><th>board</th><th>run</th><th>date</th><th>profile</th><th>analyses</th><th>status</th><th class="num">run time</th><th class="num">findings</th><th>board size</th><th></th></tr></thead><tbody>${rows.join("") || `<tr><td colspan="10" class="muted">No runs in ${esc(d.runs_dir)} yet.</td></tr>`}</tbody>`;
+  $("#runs-table").innerHTML = `<thead><tr><th title="compare">⇄</th><th>board</th><th>run</th><th>date</th><th>profile</th><th>analyses</th><th>status</th><th class="num">run time</th><th class="num">findings</th><th>board size</th><th></th></tr></thead><tbody>${rows.join("") || `<tr><td colspan="11" class="muted">No runs in ${esc(d.runs_dir)} yet.</td></tr>`}</tbody>`;
+  S.cmpPick = S.cmpPick.filter((id) => d.runs.some((r) => r.run_id === id && r.status === "done"));
+  updateCmpPick();
+  $$("#runs-table input.cmp-pick").forEach((cb) => {
+    cb.addEventListener("click", (ev) => ev.stopPropagation());
+    cb.addEventListener("change", () => {
+      const id = cb.dataset.runId;
+      S.cmpPick = S.cmpPick.filter((x) => x !== id);
+      if (cb.checked) S.cmpPick.push(id);
+      while (S.cmpPick.length > 2) {
+        const drop = S.cmpPick.shift();
+        const o = $$("#runs-table input.cmp-pick").find((x) => x.dataset.runId === drop);
+        if (o) o.checked = false;
+      }
+      updateCmpPick();
+    });
+  });
   $$("#runs-table tr[data-run-id]").forEach((tr) => tr.addEventListener("click", async () => {
     const r = d.runs.find((x) => x.run_id === tr.dataset.runId);
     if (r && ["running", "queued"].includes(r.status)) { switchTab("upload"); watchRun(r.run_id); return; }
@@ -1133,6 +1151,16 @@ async function loadRuns() {
   }));
 }
 $("#runs-refresh").addEventListener("click", loadRuns);
+function updateCmpPick() {
+  const n = S.cmpPick.length;
+  $("#runs-compare").disabled = n !== 2;
+  $("#runs-cmp-hint").textContent = n === 2 ? `A = ${S.cmpPick[0]} → B = ${S.cmpPick[1]}` : `tick two finished runs to compare them (${n}/2; A = the first ticked)`;
+}
+$("#runs-compare").addEventListener("click", () => { if (S.cmpPick.length === 2) cmp?.open(S.cmpPick[0], S.cmpPick[1]); });
+
+// ------------------------------------------------------------------------------------------------ compare (J11)
+let cmp = null;
+try { cmp = initCompare({ switchTab, toast }); } catch (e) { console.warn("compare view unavailable:", e); }
 setInterval(() => { if (S.tab === "runs" && !document.hidden && $$("#runs-table .status.running, #runs-table .status.queued").length) loadRuns(); }, 3000);
 window.addEventListener("hashchange", () => {
   const m = location.hash.match(/run=([^&]+)/);
@@ -1244,4 +1272,10 @@ $("#help-close").addEventListener("click", () => { $("#help").hidden = true; });
   await initConfig();
   const m = location.hash.match(/run=([^&]+)/);
   if (m) { try { await openRun(decodeURIComponent(m[1])); } catch (e) { /* run gone */ } }
+  const cq = new URLSearchParams(location.search).get("compare");
+  if (cq && cmp) {
+    const [ca, cb] = cq.split(",").map((x) => x.trim());
+    if (ca && cb) await cmp.open(ca, cb);
+    else { switchTab("compare"); toast("?compare= needs two run ids: ?compare=RUN_A,RUN_B", true); }
+  }
 })();

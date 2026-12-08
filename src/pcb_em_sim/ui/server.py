@@ -1056,6 +1056,79 @@ def create_app(runs: Path):
         ids = sorted({r["benchmark"] for r in doc.get("rows") or []})
         return ok(ids=ids)
 
+    # ---- compare two runs (J11): the engine is `pcb-em-sim compare` in a child process; the UI shows its JSON ----
+    compare_locks: dict[str, threading.Lock] = {}
+
+    def _compare_dir(a: str, b: str) -> tuple[Path, Path, Path]:
+        pa, pb = st.run_dir(a), st.run_dir(b)          # KeyError for unknown / malformed ids
+        return pa, pb, st.ui / "compare" / f"{a}__vs__{b}"
+
+    def _compare_fresh(out: Path, pa: Path, pb: Path, need_html: bool) -> bool:
+        cj = out / "compare.json"
+        if not cj.exists() or (need_html and not (out / "compare.html").exists()):
+            return False
+        t = cj.stat().st_mtime
+        if any(not (p / "results.json").exists() or (p / "results.json").stat().st_mtime > t for p in (pa, pb)):
+            return False
+        d = _read_json(cj) or {}
+        return d.get("tool_version") == __version__
+
+    def _run_compare(a: str, b: str, html: bool, refresh: bool = False) -> tuple[Path | None, str | None]:
+        try:
+            pa, pb, out = _compare_dir(a, b)
+        except KeyError as ex:
+            return None, f"run {ex.args[0]} not found"
+        for rid, p in ((a, pa), (b, pb)):
+            if not (p / "results.json").exists():
+                man = _read_json(p / "manifest.json") or {}
+                return None, (f"run {rid} has no results (status: {man.get('status', 'unknown')}); only finished "
+                              f"runs can be compared")
+        lock = compare_locks.setdefault(out.name, threading.Lock())
+        with lock:
+            if refresh or not _compare_fresh(out, pa, pb, html):
+                out.parent.mkdir(parents=True, exist_ok=True)
+                cmd = [sys.executable, "-m", "pcb_em_sim", "compare", str(pa), str(pb), "--out", str(out), "--quiet"]
+                if not html:
+                    cmd.append("--no-html")
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL,
+                                   env=dict(os.environ, PCBEM_QUIET="1"))
+                if r.returncode != 0:
+                    msg = (r.stderr or r.stdout).strip().splitlines()
+                    return None, (msg[-1] if msg else f"compare failed (exit {r.returncode})")
+        return out, None
+
+    @app.get("/api/compare")
+    def compare(a: str, b: str, refresh: int = 0):
+        out, err = _run_compare(a, b, html=False, refresh=bool(refresh))
+        if err:
+            return bad(err)
+        doc = _read_json(out / "compare.json")
+        if not isinstance(doc, dict):
+            return bad("compare.json could not be read")
+        base = f"/api/compare/{a}/{b}"
+        return ok(compare=doc, map_base=f"{base}/map/", html_url=f"{base}/compare.html")
+
+    @app.get("/api/compare/{a}/{b}/map/{name}")
+    def compare_map(a: str, b: str, name: str):
+        if not re.match(r"^(diff|rel)_[A-Za-z0-9._+\-]{1,200}$", name):
+            return bad("bad map name")
+        try:
+            _pa, _pb, out = _compare_dir(a, b)
+        except KeyError:
+            return bad("run not found")
+        f = out / "maps" / f"{name}.json"
+        if not f.exists():
+            return bad(f"comparison map {name} not found (open the comparison first)")
+        return FileResponse(f, media_type="application/json")
+
+    @app.get("/api/compare/{a}/{b}/compare.html")
+    def compare_html(a: str, b: str, download: int = 0):
+        out, err = _run_compare(a, b, html=True)
+        if err:
+            return HTMLResponse(f"<p>{err}</p>", status_code=404)
+        h = {"Content-Disposition": f"attachment; filename=\"compare_{a}__{b}.html\""} if download else {}
+        return FileResponse(out / "compare.html", media_type="text/html", headers=h)
+
     return app
 
 

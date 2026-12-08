@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any, Iterable
@@ -477,7 +478,8 @@ def diff_maps(A: Run, B: Run, out: Path) -> tuple[list[dict], list[dict]]:
         common = {"schema": "pcbem.map/1", "quantity": fa.get("quantity"), "layer": fa.get("layer"),
                   "x0": ma["x0"], "y0": ma["y0"], "dx": ma["dx"], "dy": ma["dy"], "nx": ma["nx"], "ny": ma["ny"],
                   "height_m": fa.get("height_m"), "signed": True, "source": src, "provenance": prov}
-        dfile, rfile = f"maps/diff_{mid}.json", f"maps/rel_{mid}.json"
+        safe = re.sub(r"[^A-Za-z0-9._+\-]", "_", mid)
+        dfile, rfile = f"maps/diff_{safe}.json", f"maps/rel_{safe}.json"
         dmin = float(np.nanmin(d)) if both.any() else 0.0
         dmax = float(np.nanmax(d)) if both.any() else 0.0
         rmin = float(rr.min()) if rr.size else 0.0
@@ -647,5 +649,7 @@ def compare_runs(run_a: str | Path, run_b: str | Path, out: str | Path, *, html:
     if html:
         from ..report.compare_html import write_compare_html
         write_compare_html(out, doc, A.path, B.path)
+    elif (out / "compare.html").exists():
+        (out / "compare.html").unlink()       # never leave a compare.html that does not match compare.json
     doc["elapsed_s"] = round(time.perf_counter() - t0, 3)
     return doc
