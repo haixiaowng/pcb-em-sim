@@ -115,6 +115,10 @@ def _job_status() -> str:
          "done", "analysis/index.html", "example reports"),
         ("J8", "local web UI: upload, configure, run, board / field-map viewer, findings, tier-2 refine, "
                "verification", "<code>ui</code>", "done", "#j8", "this page, below"),
+        ("J9", "README (install for macOS and Linux/WSL2, every command, worked example, accuracy limits per tier, "
+               "dependency licences); fresh install verified on macOS; Linux spot check pending (Haixiao)",
+         "<code>--version</code>, <code>doctor</code>", "done", "install/install_log_macos.txt",
+         "fresh-install log</a> &middot; <a href='../README.md'>README"),
     ]
     rows = "".join(
         f"<tr><td class=l><b>{j}</b></td><td class=l>{what}</td><td class=l>{cmd}</td>"
@@ -351,7 +355,9 @@ def main() -> None:
     # the project root page (served by the review gate) is the same page with paths relative to the root
     (ROOT / "index.html").write_text(page.replace("src='import/", "src='docs/import/").replace("src='verification/", "src='docs/verification/").replace("href='verification/", "href='docs/verification/").replace("src='screenshots/", "src='docs/screenshots/").replace("href='screenshots/", "href='docs/screenshots/")
                                   .replace("href='datasheets/", "href='docs/datasheets/")
-                                  .replace("href='analysis/", "href='docs/analysis/"), encoding="utf-8")
+                                  .replace("href='analysis/", "href='docs/analysis/")
+                                  .replace("href='install/", "href='docs/install/")
+                                  .replace("href='../README.md'", "href='README.md'"), encoding="utf-8")
     print(f"wrote {OUT / 'index.html'} and {ROOT / 'index.html'}")
 
 
