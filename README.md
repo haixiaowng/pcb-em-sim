@@ -212,13 +212,12 @@ pcb-em-sim ui --runs runs                          # the same run in the web UI
 | `import BOARD` | import a board into the unified SI model and print its summary (stackup with flagged defaults) |
 | `datasheets PDF_OR_DIR...` | extract key parameters from datasheets with page / bbox provenance |
 | `analyse BOARD` (`analyze`) | the tiered first pass; writes a run folder with `results.json` and `report.html` |
+| `compare RUN_A RUN_B` | before / after a design change: findings diff, result deltas, per-layer field-map differences |
 | `benchmarks` | run the verification suite V1-V8 |
 | `verify --refs DIR` | compare benchmark results with COMSOL / Maxwell reference files |
 | `export-reference` | write MPh / COMSOL Java / PyAEDT scripts for a benchmark or a board region |
 | `ui` | start the local web UI on 127.0.0.1 |
 | `doctor` | show dependency versions and which tiers can run here |
-
-`compare` (two runs, findings diff and field-map difference) is planned as job J11 and not part of 0.2.0.
 
 ### `import` — board model
 
@@ -439,6 +438,35 @@ maps (relative L2 on a 41 x 41 grid excluding points within 0.2 mm of conductors
 distance), prints the PASS / FAIL table and `N passed, M failed`, and turns SELF-REF rows into PASS / FAIL.
 Formats and the workflow: [`docs/verification/README.md`](docs/verification/README.md).
 
+### `compare` — before / after a design change
+
+```bash
+pcb-em-sim compare runs/mppt_35um runs/mppt_70um --out runs/cmp_copper     # about 3 s; --no-html: JSON + maps only
+open runs/cmp_copper/compare.html
+```
+
+Compares two finished run folders without solving anything: every number is a value from one of the two
+`results.json` files or arithmetic on two of them.
+
+- **Findings** are matched within the same physics and result quantity: an identical finding id (ids are stable
+  between runs of the same board) first, else net overlap and location (within 15 mm, same layer preferred).
+  Each pair is *changed* (value moved by ≥ 1 %, severity changed or moved > 0.5 mm) or *unchanged*; unmatched A
+  findings are *resolved* (with run B's value of the same result, e.g. now below the threshold), unmatched B
+  findings *new*.
+- **Results** are matched by id, else by quantity + nets + scenario + loop: `result_diffs` rows `{quantity, id_a,
+  id_b, a, b, unit, delta_pct, location, better}`, IR drop first; re-simulated suggestion scenarios are kept apart.
+- **Field maps**: per copper layer and quantity, B is resampled onto A's grid (normalised bilinear; identity on the
+  same grid) and written as `maps/diff_<map>.json` (signed B − A, SI unit) and `maps/rel_<map>.json`
+  (100 (B − A) / |A| where |A| ≥ 1 % of its maximum), with peak change, relative L2 of the difference and the
+  locations of the largest increase / decrease.
+- **Inputs**: board file, settings, stackup (copper by name, dielectrics by position), thresholds and defaults that
+  differ, so the cause of the deltas is on the same page.
+
+Outputs: `compare.json` (`schema: "pcbem.compare/1"`, [`interfaces.md` section 10](docs/design/interfaces.md)), the
+map files and a self-contained `compare.html` (A and B maps on one shared viridis / cividis scale next to the
+diverging B − A and relative maps, with the board outline and pads). In the UI: tick two runs in **Runs** and press
+*Compare selected*, use the **Compare** tab, or open `http://127.0.0.1:<port>/?compare=RUN_A,RUN_B`.
+
 ### `ui` — local web UI
 
 ```bash
@@ -480,13 +508,20 @@ the CLI in child processes and shows the numbers of the run folders' JSON files.
   AC resistance, differential pairs, tier-1 vs tier-2 refinements, assumptions, thresholds and accuracy limits;
   a row click shows that result's provenance on the board.
 - **Runs**: every run folder in `--runs` (UI- or CLI-written) with board, date, profile, analyses, status, run
-  time and findings; click to open. Runs whose process died while `running` show as `stale`.
+  time and findings; click to open. Runs whose process died while `running` show as `stale`. Tick two finished
+  runs and press *Compare selected* to compare them.
+- **Compare** (`/?compare=RUN_A,RUN_B`): the server runs `pcb-em-sim compare` on demand (cached under
+  `RUNS/.ui/compare/`) and shows its `compare.json`: three board views of run A, run B (shared colour scale) and
+  B − A (diverging) or the relative difference, with synced pan / zoom and a hover readout of A, B and the
+  difference; the inputs that differ, the findings diff (click flies all three views to the finding and shows its
+  map) and the result deltas (IR drop, current density, loop L, ...); links to `compare.html`.
 - **Verification**: the newest `runs/benchmarks/benchmarks*.json`, else the packaged record of the last full run,
   with PASS / FAIL / SELF-REF labels; *Run benchmarks* (quick / full) in the background; drop COMSOL / Maxwell
   reference files to get the `verify` table; download the export-reference scripts of one or all benchmarks.
 - **Downloads**: `report.html` and the whole run folder as a zip.
 - **Keyboard**: `f` fit, `l` layer panel, `/` net search, `1`-`9` toggle a copper layer, `r` draw a region, `n` / `p`
-  next / previous finding, `m` cycle field maps, `Esc` clear, `?` help.
+  next / previous finding, `m` cycle field maps, `Esc` clear, `?` help; in Compare `f` fit and `d` signed /
+  relative difference.
 
 Measured on the Apple M3 (`docs/timing/ui_performance.json`, `scripts/ui_tour.py`): the 4-layer 100 x 100 mm board
 opens in about 0.4 s and pans / zooms at 60 fps in WebKit (Safari engine, p95 frame 17 ms); headless Chromium caps
@@ -594,6 +629,38 @@ U2.36 at the 100 MHz band limit against a 330 mΩ target (low); re-simulated, a 
 |---|---|
 | ![Temperature-rise map on layer 3V3](docs/screenshots/ui_j10_thermal_map.png) | ![PDN |Z(f)| of +3V3 with target and after curve](docs/screenshots/ui_j10_pdn.png) |
 | Temperature rise on 3V3 (K) over the board, findings numbered | \|Z(f)\| at U2.36: as built, after the added capacitor, target to the band limit, cavity modes |
+
+### 6. Before / after: 35 µm vs 70 µm copper (compare)
+
+Two smoke DC runs, the second with a `stackup.yaml` that makes all four copper layers 70 µm (2 oz), then a compare:
+
+```bash
+B=examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb
+cat > stackup_70um.yaml <<'YAML'
+board_thickness_m: 1.6e-3
+layers:
+  - {name: Top, type: copper, thickness_m: 70e-6}
+  - {name: d1, type: dielectric, thickness_m: 0.48e-3, er: 4.4, loss_tangent: 0.02}
+  - {name: GND, type: copper, thickness_m: 70e-6}
+  - {name: d2, type: dielectric, thickness_m: 0.48e-3, er: 4.4, loss_tangent: 0.02}
+  - {name: 3V3, type: copper, thickness_m: 70e-6}
+  - {name: d3, type: dielectric, thickness_m: 0.48e-3, er: 4.4, loss_tangent: 0.02}
+  - {name: Bottom, type: copper, thickness_m: 70e-6}
+YAML
+pcb-em-sim analyse $B --profile smoke --analyses dc --out runs/mppt_35um                               # ~35 s
+pcb-em-sim analyse $B --profile smoke --analyses dc --stackup stackup_70um.yaml --out runs/mppt_70um   # ~35 s
+pcb-em-sim compare runs/mppt_35um runs/mppt_70um --out runs/cmp_copper
+```
+
+Result on the M3 (smoke profile): the 20 A current-density finding on `/DC/DC/SHUNT_DCDC_P` (57 A/mm² on Bottom) is
+**resolved** (28.4 A/mm² in B, below the 50 A/mm² outer-layer threshold); `/DCDC_HV+` on 3V3 drops from high to
+medium (85.0 → 44.3 A/mm², −47.9 %) and `GND` on Bottom from medium to low (84.1 → 43.3 A/mm²). The IR drops fall by
+43-47 %: `/DCDC_HV+` 24.6 → 14.0 mV, `GND` 23.5 → 12.9 mV, `/DC/DC/SHUNT_DCDC_P` 19.5 → 10.4 mV, i.e. less than
+the halving of a pure sheet resistance, most likely because the via-barrel resistances in the paths (plating
+thickness unchanged) do not scale with the copper weight. The compare also lists the inputs that differ: the four
+copper thicknesses and the dielectric thicknesses (0.487 mm from the board file vs 0.48 mm in the yaml). The IR-drop map difference on every layer has a relative L2 of 44-48 %.
+
+![Compare view: IR drop on Top for 35 µm (A) and 70 µm (B) copper on one colour scale, B − A, findings diff and result deltas](docs/screenshots/ui_10_compare.png)
 
 ## Accuracy limits per tier
 
@@ -725,7 +792,7 @@ front end vendors no third-party JavaScript (own WebGL renderer, colour maps gen
 
 | Path | Content |
 |---|---|
-| `src/pcb_em_sim/` | the package: `board/` (model, KiCad, Gerber, ODB++, IPC-2581, stackup), `datasheets/`, `tier0/`, `solvers/` (`xsection`, `fem2d`, `sheet_dc`, `peec`, `peec_board`, `fem3d`, `fem3d_region`), `verification/` (cases, runner, export, verify), `analysis/` (recognition, orchestrator, findings, suggestions), `report/`, `ui/` (server + static files), `config/thresholds.yaml`, `cli.py` |
+| `src/pcb_em_sim/` | the package: `board/` (model, KiCad, Gerber, ODB++, IPC-2581, stackup), `datasheets/`, `tier0/`, `solvers/` (`xsection`, `fem2d`, `sheet_dc`, `peec`, `peec_board`, `fem3d`, `fem3d_region`), `verification/` (cases, runner, export, verify), `analysis/` (recognition, orchestrator, findings, suggestions, `compare`), `report/`, `ui/` (server + static files), `config/thresholds.yaml`, `cli.py` |
 | `environment.yml`, `pyproject.toml` | pinned conda environment; package metadata and pip extras (`core`, `ui`, `dev`, `crosscheck`) |
 | `examples/` | the two example boards (MPPT 2420 HC, Olimex ESP32-POE rev M1) and datasheets, with sources and licences |
 | `docs/design/` | `interfaces.md` (CLI, JSON schemas, run folders, UI DOM hooks), `dependencies.md` |

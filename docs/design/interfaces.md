@@ -625,3 +625,38 @@ ignores dot-folders and `benchmarks/`. A run whose manifest says `running` but w
   esr_ohm, esl_h}}` (datasheet values) and `pdn_target_ohm: {net: ohm}`.
 - report.html sections `#thermal` and `#pdn` (inline SVG |Z(f)| per rail). UI: Results tab cards "Temperature rise
   per layer" and one `data-testid="pdn-plot"` card per rail (`data-net`), the field select lists the `T` maps.
+
+**J11 additions** (fields added, nothing renamed):
+- `pcb-em-sim compare RUN_A RUN_B [--out DIR] [--no-html] [--quiet]` (default `--out`: `compare_<A>__<B>` next to run B;
+  it has no `manifest.json`, so run lists ignore it). Exit 1 with a message when a folder has no `results.json` or
+  `--out` is one of the run folders. Engine: `pcb_em_sim.analysis.compare.compare_runs(run_a, run_b, out, html=True)`.
+- `compare.json` extras: `tool_version`, `created`, `run_a`/`run_b` {run_id, path, board, board_sha256, board_path,
+  created, status, profile, analyses, stackup, overrides, thresholds, wall_time_s, tool_version, n_findings,
+  n_results}, `same_board`, `input_diffs` [{category: board|settings|stackup|threshold|default, field, a, b, unit,
+  layer, source_a, source_b}], `notes`, `summary` {findings: {added, removed, changed, unchanged: counts},
+  n_findings_a, n_findings_b, n_result_diffs, n_map_diffs, results_only_a, results_only_b, headline [text]},
+  `results_only_a`/`results_only_b` [{id, quantity, value, unit, nets, scenario, location}], `maps_not_compared`
+  [{id, run, reason}], `method` {findings, results, maps, physics}.
+- `findings_diff.<status>[]`: `{status, physics, quantity, nets, title, a, b, unit, delta_pct, better, ...}`; `a`/`b` =
+  {id, rank, severity, title, value, unit, result_id, location, threshold, nets, ratio_to_threshold,
+  suggestion_action, suggestion_text} or null (removed: `b` null + `b_result` {result_id, value, unit, location,
+  delta_pct} | null; added: `a` null + `a_result`); matched pairs add `distance_m`, `changes` [value|severity|location|
+  suggestion], `severity_change`, `match` {by: [id, nets, location, layer], score}; `note` explains removed/added.
+  `better` = true when the change lowers a lower-is-better quantity (ir_drop, J_max, loop_L, H_peak, E_peak, T_rise,
+  pdn_Z, ...), null for target quantities (Z0, eeff, ...).
+- `result_diffs[]` extras: `label`, `delta` (b - a, SI), `better`, `lower_is_better`, `nets`, `scenario`, `location_b`,
+  `moved_m`, `tier_a`, `tier_b`, `provenance_a`/`provenance_b` {tier, method, solver, dofs, mesh}, `matched_by`.
+  Order: base results before scenario results, then quantity (ir_drop, J_max, loop_L, ...), then |delta_pct|.
+- `map_diffs[]` extras: `id` (`diff_<map id>`), `map_id_a`, `map_id_b`, `label`, `range_abs` (99.5th percentile of
+  |B - A|, the colour range), `rel_file` (`maps/rel_<map id>.json`, unit `%`), `rel_unit`, `rel_min`, `rel_max`,
+  `rel_range_abs`, `rel_floor` (|A| below it -> null), `height_m`, `loop`, `description`, `resampled`, `a_min`, `a_max`,
+  `b_min`, `b_max`, `a_peak`, `b_peak`, `peak_delta_pct`, `mean_delta`, `l2_rel` (||B - A|| / ||A|| on the common cells),
+  `n_cells`, `n_only_a`, `n_only_b`, `max_increase`/`max_decrease` {value, x_m, y_m} | null, `provenance`. Map files are
+  `pcbem.map/1` on run A's grid with `signed: true`, `kind: difference|relative_difference`, `source` {a, b: {run_id,
+  map_id, file}}, `range_abs`, `provenance`. Cross-section maps are not differenced (their `E_peak` results are).
+- UI: tab `tab-compare`; runs-table checkboxes `compare-pick` (`data-run-id`) and button `compare-runs`; inside
+  `compare-view`: rows `compare-finding` (`data-status`), `compare-result` (`data-quantity`, `data-a`, `data-b`),
+  colour bars `compare-colorbar` (`data-unit`, `data-min`, `data-max`). HTTP: `GET /api/compare?a=&b=[&refresh=1]` ->
+  `{ok, compare, map_base, html_url}` (runs `pcb-em-sim compare --no-html` into `RUNS/.ui/compare/<a>__vs__<b>/`,
+  reused while newer than both results.json files), `GET /api/compare/<a>/<b>/map/<diff_*|rel_*>`,
+  `GET /api/compare/<a>/<b>/compare.html[?download=1]`.

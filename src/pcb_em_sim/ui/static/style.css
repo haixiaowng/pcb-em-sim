@@ -311,12 +311,13 @@ label.chk { display: flex; gap: 5px; align-items: center; color: var(--muted); m
 .cmp-st.unchanged { background: rgba(139,150,163,.15); color: var(--muted); }
 .cmp-headline { margin: 4px 0 6px; padding-left: 18px; font-size: 12px; }
 .cmp-headline li { margin: 2px 0; }
-.cmp-inputs { display: flex; flex-wrap: wrap; gap: 4px; max-height: 120px; overflow: auto; }
+.cmp-inputs { display: flex; flex-wrap: wrap; gap: 4px; max-height: 76px; overflow: auto; }
 .chip.cmp-in { cursor: default; font-size: 11px; background: var(--panel2); border-color: var(--line2); color: var(--text); }
 .chip.cmp-in:hover { text-decoration: none; }
 .chip.cmp-in b { font-weight: 500; color: var(--muted); }
 .cmp-note { margin-top: 6px; padding: 4px 8px; border-left: 3px solid var(--selfref); background: rgba(179,146,240,.08); font-size: 12px; }
-.cmp-title { min-width: 220px; }
+.cmp-title { min-width: 180px; max-width: 250px; }
+.cmp-view td.sevcell { min-width: 70px; }
 #cmp-results tr.grp th { background: var(--panel2); color: var(--text); text-align: left; font-weight: 600; position: static; }
 .dbar { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; }
 .dbar.better { background: var(--ok); } .dbar.worse { background: var(--high); } .dbar.neutral { background: var(--muted); }

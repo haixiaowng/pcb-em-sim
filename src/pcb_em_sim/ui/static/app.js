@@ -1160,7 +1160,7 @@ $("#runs-compare").addEventListener("click", () => { if (S.cmpPick.length === 2)
 
 // ------------------------------------------------------------------------------------------------ compare (J11)
 let cmp = null;
-try { cmp = initCompare({ switchTab, toast }); } catch (e) { console.warn("compare view unavailable:", e); }
+try { cmp = initCompare({ switchTab, toast, currentRun: () => S.runId }); } catch (e) { console.warn("compare view unavailable:", e); }
 setInterval(() => { if (S.tab === "runs" && !document.hidden && $$("#runs-table .status.running, #runs-table .status.queued").length) loadRuns(); }, 3000);
 window.addEventListener("hashchange", () => {
   const m = location.hash.match(/run=([^&]+)/);

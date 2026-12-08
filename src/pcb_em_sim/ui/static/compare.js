@@ -23,7 +23,7 @@ async function api(path) {
 const pct = (d) => (d === null || d === undefined ? "—" : `${d >= 0 ? "+" : ""}${sig(d, 3)} %`);
 const cls = (better) => (better === true ? "better" : better === false ? "worse" : "");
 
-export function initCompare({ switchTab, toast }) {
+export function initCompare({ switchTab, toast, currentRun = () => null }) {
   const C = { a: null, b: null, doc: null, views: [], maps: new Map(), sel: null, rel: false, syncing: false, loadToken: 0 };
   const view = $("#compare-view");
 
@@ -127,10 +127,10 @@ export function initCompare({ switchTab, toast }) {
       return `<span class="chip cmp-in" title="${esc(x.category)}${x.source_a ? ` · source ${esc(x.source_a)} → ${esc(x.source_b)}` : ""}"><b>${esc(x.field)}</b> ${v(x.a)} → ${v(x.b)}</span>`;
     }).join("") || `<span class="muted small">no input differences: the deltas are numerical only</span>`;
     $("#cmp-summary").innerHTML = `${runLine("A", A)}${runLine("B", B)}
+      <div class="label">What changed in the inputs</div><div class="chips cmp-inputs">${inputs}</div>
       <div class="cmp-tiles">${["removed", "added", "changed", "unchanged"].map((k) => `<span class="cmp-st ${k}">${STATUS_LABEL[k]} <b>${f[k]}</b></span>`).join("")}
         <span class="muted small">findings ${s.n_findings_a} → ${s.n_findings_b} · ${s.n_result_diffs} result deltas · ${s.n_map_diffs} map differences</span></div>
       <ul class="cmp-headline">${(s.headline || []).slice(1).map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
-      <div class="label">What changed in the inputs</div><div class="chips cmp-inputs">${inputs}</div>
       ${(d.notes || []).map((n) => `<div class="cmp-note">${esc(n)}</div>`).join("")}`;
   }
 
@@ -146,10 +146,10 @@ export function initCompare({ switchTab, toast }) {
       const va = a ? a.value : f.a_result?.value, vb = b ? b.value : f.b_result?.value;
       const side = b || a;
       const sev = `${a ? `<span class="sev ${esc(a.severity)}">${esc(a.severity)}</span>` : "—"} → ${b ? `<span class="sev ${esc(b.severity)}">${esc(b.severity)}</span>` : "—"}`;
-      return `<tr class="click" data-k="${i}" data-testid="compare-finding" data-status="${esc(f.status)}" title="${esc(f.note || (f.changes || []).join(", "))}">
+      return `<tr class="click" data-k="${i}" data-testid="compare-finding" data-status="${esc(f.status)}" title="${esc([f.note, (f.changes || []).length ? "changed: " + f.changes.join(", ") : "", f.match ? "matched by " + f.match.by.join(" + ") : ""].filter(Boolean).join(" · "))}">
         <td><span class="cmp-st ${esc(f.status)}">${STATUS_LABEL[f.status]}</span></td>
-        <td class="cmp-title"><div class="clamp2">${esc(side.title || "")}</div><div class="muted small">${esc(f.physics)} · ${esc((f.nets || []).join(", "))} · ${esc(side.location?.layer || "")}${(f.changes || []).length ? " · changed: " + esc(f.changes.join(", ")) : ""}</div></td>
-        <td class="nowrap">${sev}</td><td class="num${a ? "" : " muted"}" ${a ? "" : 'title="below the threshold in run A (no finding)"'}>${esc(fmt(va, u))}</td>
+        <td class="cmp-title"><div class="clamp2">${esc(side.title || "")}</div><div class="muted small">${esc(f.physics)} · ${esc((f.nets || []).join(", "))} · ${esc(side.location?.layer || "")}</div></td>
+        <td class="sevcell">${sev}</td><td class="num${a ? "" : " muted"}" ${a ? "" : 'title="below the threshold in run A (no finding)"'}>${esc(fmt(va, u))}</td>
         <td class="num${b ? "" : " muted"}" ${b ? "" : 'title="below the threshold in run B (no finding)"'}>${esc(fmt(vb, u))}</td><td class="num ${cls(f.better)}">${pct(f.delta_pct)}</td></tr>`;
     });
     $("#cmp-findings").innerHTML = `<thead><tr><th>status</th><th>finding (B wording; A if resolved)</th><th>severity A → B</th><th class="num">A</th><th class="num">B</th><th class="num">Δ</th></tr></thead>
@@ -315,6 +315,8 @@ export function initCompare({ switchTab, toast }) {
 
   return {
     open,
-    onShow() { fillPickers(); if (!C.doc) $("#cmp-empty").hidden = false; requestAnimationFrame(() => C.views.forEach((v) => v._resize())); },
+    onShow() {
+      if (!C.a && !C.doc && currentRun()) C.a = currentRun();     // the open run is the natural "before"
+      fillPickers(); if (!C.doc) $("#cmp-empty").hidden = false; requestAnimationFrame(() => C.views.forEach((v) => v._resize())); },
   };
 }
