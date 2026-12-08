@@ -55,6 +55,18 @@ thresholds:
     value: 1.5
     unit: "1"
     description: AC/DC resistance ratio of a power trace class at a switching harmonic
+  thermal_rise_max:
+    value: 20.0
+    unit: K
+    description: >-
+      copper temperature rise above ambient from Joule heating (IPC-2152 designs commonly use 10-20 K; 105 C
+      FR-4 / solder-mask limits leave about 40-60 K at 45-65 C ambient)
+  pdn_ripple_pct_of_rail:
+    value: 3.0
+    unit: "%"
+    description: >-
+      allowed PDN voltage ripple in % of the rail; target impedance Z_t = V x this / I_transient, applied to
+      |Z(f)| at the load pin up to pdn_band_max_hz
 
 # values the tool assumes when neither the board nor the datasheets state them; each use is listed as an
 # assumption with its reason in results.json and the report
@@ -71,3 +83,16 @@ defaults:
   clearance_hv_min_v: 30.0          # nets at or above this voltage get the clearance analysis
   clearance_search_m: 1.0e-3        # gaps up to this width are examined
   critical_length_fraction: 0.1667  # a net is electrically long when its delay exceeds t_rise x this
+  thermal_h_top_w_m2k: 10.0          # natural convection, upper face of a horizontal board in still air
+  thermal_h_bottom_w_m2k: 5.0        # natural convection, lower face
+  thermal_emissivity: 0.9            # solder mask, both faces
+  thermal_ambient_c: 25.0            # ambient air (C)
+  thermal_k_fr4_xy: 0.8              # FR-4 in-plane conductivity (W/m K)
+  thermal_k_fr4_z: 0.3               # FR-4 through-plane conductivity (W/m K)
+  thermal_copper_tcr: true           # couple rho(T) = rho20 (1 + 0.00393 (T - 20 C)) into the Joule heat
+  pdn_min_plane_area_m2: 2.0e-4      # a rail needs this much copper over an adjacent ground plane to be a plane pair
+  pdn_f_min_hz: 1.0e+4               # |Z(f)| sweep start
+  pdn_f_max_hz: 1.0e+9               # |Z(f)| sweep end
+  pdn_band_max_hz: 1.0e+8            # target impedance checked up to here (above: IC package / on-die capacitance)
+  pdn_transient_fraction: 0.5        # transient current = this x the rail's rated current
+  pdn_vrm_load_regulation_pct: 1.0   # VRM R = this % of V / I_out_max; L = R / (2 pi f_sw / 10)

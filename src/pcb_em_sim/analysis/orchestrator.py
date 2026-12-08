@@ -22,6 +22,7 @@ from ..errors import InputFileError, PcbEmError
 from .runfolder import Cancelled, RunFolder, atomic_write_json, cancellation
 
 ANALYSES = ("dc", "loops", "clearance", "impedance", "acr")
+EXTRA_ANALYSES = ("thermal", "pdn")          # nice-to-haves (J10), on request: --analyses ...,thermal,pdn
 EXIT_CANCELLED = 3
 
 
@@ -48,9 +49,12 @@ def parse_analyses(spec: str | None) -> list[str]:
     if not spec:
         return list(ANALYSES)
     out = [a.strip() for a in spec.split(",") if a.strip()]
-    bad = [a for a in out if a not in ANALYSES + ("thermal", "pdn")]
+    bad = [a for a in out if a not in ANALYSES + EXTRA_ANALYSES]
     if bad:
-        raise PcbEmError(f"--analyses: unknown analysis {', '.join(bad)} (choose from {', '.join(ANALYSES)})")
+        raise PcbEmError(f"--analyses: unknown analysis {', '.join(bad)} (choose from "
+                         f"{', '.join(ANALYSES + EXTRA_ANALYSES)})")
+    if "thermal" in out and "dc" not in out:
+        out.insert(0, "dc")        # the thermal map is heated by the DC solutions
     return out
 
 
@@ -65,6 +69,22 @@ def _net_voltage_overrides(path: Path | None) -> dict:
     if not isinstance(nv, dict):
         raise InputFileError(path, "net_voltages must be a mapping {net: volts}")
     return {str(k): float(v) for k, v in nv.items()}
+
+
+def _overrides_doc(path) -> dict:
+    """The --overrides YAML as a dict (thermal / PDN read component_power_w, decaps, pdn_target_ohm)."""
+    if not path:
+        return {}
+    try:
+        doc = yaml.safe_load(Path(path).read_text()) or {}
+    except (OSError, yaml.YAMLError) as e:
+        raise InputFileError(path, f"cannot read overrides ({e})") from None
+    if not isinstance(doc, dict):
+        return {}
+    for key in ("component_power_w", "decaps", "pdn_target_ohm"):
+        if key in doc and not isinstance(doc[key], dict):
+            raise InputFileError(path, f"{key} must be a mapping ({'{REF: W}' if key == 'component_power_w' else '{...}'})")
+    return doc
 
 
 def analyse(board_path: str | Path, *, datasheets: str | Path | None = None, stackup: str | Path | None = None,
@@ -95,7 +115,7 @@ def analyse(board_path: str | Path, *, datasheets: str | Path | None = None, sta
                               "overrides": str(overrides) if overrides else None,
                               "datasheets": str(datasheets) if datasheets else None},
                     machine=machine_info(), tool_version=__version__)
-    planned = ["import", "datasheets", "recognize"] + [a for a in ANALYSES if a in an] + \
+    planned = ["import", "datasheets", "recognize"] + [a for a in ANALYSES + EXTRA_ANALYSES if a in an] + \
               ["cross-sections", "re-simulate", "findings"] + (["refine"] if refine or profile == "full" else []) + \
               ["report"]
     run.add_pending(planned)
@@ -219,6 +239,8 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
     ctx = PH.Context(board=board, rec=rec, profile=profile, thresholds=th, defaults=de, results=results, run=run)
     ctx.grid = MapGrid(bb, PH.PROFILES[profile]["map_step"])
     ctx.board_src = (str(board_path), str(stackup) if stackup else None)
+    ctx.heat_enabled = "thermal" in an
+    ctx.overrides = _overrides_doc(overrides)
     needs_pool = any(a in an for a in ("clearance", "impedance", "acr", "loops"))
     if needs_pool:
         ctx.pool = _make_pool(workers)
@@ -227,7 +249,7 @@ def _run(run: RunFolder, board_path, datasheets, stackup, overrides, thresholds_
         if "loops" in an:
             PH.start_loops(ctx)     # commutation-loop PEEC in workers, alongside the DC step
         # 2D jobs first (they run in the workers while DC and PEEC run here)
-        for name in ("clearance", "impedance", "acr", "dc", "loops"):
+        for name in ("clearance", "impedance", "acr", "dc", "loops", "thermal", "pdn"):
             if name not in an:
                 continue
             with run.step(name) as st:
@@ -403,6 +425,15 @@ ACCURACY_LIMITS = [
                                                  "(V7a); real 3D corners and pad ends can be higher"},
     {"tier": 1, "physics": "acr", "limit": "2D eddy-current FEM per trace class: AC R < 5 % (V6a); straight-trace "
                                            "approximation, proximity to neighbours not modelled"},
+    {"tier": 1, "physics": "thermal", "limit": "2.5D heat spreading: T1 within 0.1 % of exact fin/disc solutions; "
+                                               "on a board the rise is as good as its inputs: convection h (+-30 %), "
+                                               "copper Joule heat only (part losses via component_power_w), fill "
+                                               "fraction on the map grid, adiabatic edges, no enclosure"},
+    {"tier": 1, "physics": "pdn", "limit": "plane-pair cavity FEM: P1 modes within 0.1 %, |Z| within 0.5 %; on a "
+                                           "board dominated by the capacitor models (ESR/ESL defaults by package, no "
+                                           "DC-bias derating) and the via-pair mounting inductance closed form "
+                                           "(+-30 %); IC package / on-die capacitance and trace-only connections not "
+                                           "modelled; trusted to ~100-300 MHz"},
     {"tier": 2, "physics": "loops", "limit": "DOLFINx 3D region: L_dc -2.8 % vs tier 1 on V5b, R_dc within 3 % of the "
                                              "sheet-DC FEM; staircase copper; E peak per volt is a screening value"},
 ]

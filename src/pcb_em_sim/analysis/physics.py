@@ -56,6 +56,11 @@ class Context:
     n_submitted: int = 0
     board_src: tuple | None = None                     # (board path, stackup) for worker processes
     loop_futures: dict = field(default_factory=dict)   # loop name -> Future of loop_job
+    heat: dict = field(default_factory=dict)           # net -> layer -> Joule heat per map cell (W), thermal step
+    heat_power: dict = field(default_factory=dict)     # net -> {P_sheets_w, P_barrels_w, P_terminals_w}
+    thermal_cache: dict = field(default_factory=dict)  # layer -> {"fill": copper fill fraction per map cell}
+    overrides: dict = field(default_factory=dict)      # parsed --overrides YAML (component_power_w, decaps, ...)
+    heat_enabled: bool = False                         # collect Joule heat in step_dc (thermal analysis requested)
 
     @property
     def P(self) -> dict:
@@ -186,6 +191,12 @@ def step_dc(ctx: Context) -> None:
                 ctx.assumptions.append(a)
         src_name, sink_name = f"{path.source[0]}.{path.source[1]}", f"{path.sink[0]}.{path.sink[1]}"
         drop = res.ir_drop(src_name)[sink_name]
+        if ctx.heat_enabled and path.net not in ctx.heat:
+            from .thermal_pdn import deposit_joule
+            try:
+                ctx.heat_power[path.net] = deposit_joule(ctx, model, res, path.net)
+            except Exception as e:  # noqa: BLE001 - the thermal step reports the missing net
+                ctx.run.log(f"dc {path.net}: Joule heat for the thermal map failed: {type(e).__name__}: {e}")
         samp = _dc_sample(ctx, model, res, path.net)
         rt = time.perf_counter() - t0
         ents = [{"net": path.net, "source_pad": src_name, "sink_pad": sink_name, "current_a": path.current_a,
@@ -1809,5 +1820,15 @@ def step_acr(ctx: Context) -> None:
             ctx.submit(xs_job, kw, done)
 
 
-STEPS = {"dc": step_dc, "loops": step_loops, "clearance": step_clearance, "impedance": step_impedance,
+def _step_thermal(ctx: Context) -> None:
+    from .thermal_pdn import step_thermal
+    step_thermal(ctx)
+
+
+def _step_pdn(ctx: Context) -> None:
+    from .thermal_pdn import step_pdn
+    step_pdn(ctx)
+
+
+STEPS = {"thermal": _step_thermal, "pdn": _step_pdn, "dc": step_dc, "loops": step_loops, "clearance": step_clearance, "impedance": step_impedance,
          "acr": step_acr}

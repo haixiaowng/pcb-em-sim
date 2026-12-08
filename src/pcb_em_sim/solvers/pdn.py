@@ -182,9 +182,9 @@ class PlanePairSolver:
         rep = np.arange(N)
         bd = b.get_dofs(mesh.boundary_facets()).all()
         xy = b.doflocs[:, bd]
-        tol = max(1e-7, 0.02 * h_f)
         self.rim: dict[str, int] = {}
         for e, s in zip(model.elements, shapes):
+            tol = max(1e-7, 0.02 * h_f, 0.1 * e.radius if e.shape is None else 0.0)
             sel = bd[contains_xy(s.buffer(tol), xy[0], xy[1])]
             if not len(sel):
                 raise ValueError(f"{e.kind} {e.name}: its via hole does not touch the plane copper")
