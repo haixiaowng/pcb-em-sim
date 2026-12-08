@@ -569,7 +569,7 @@ $("#overrides-save").addEventListener("click", async () => {
 // ---- configure
 async function initConfig() {
   const host = $("#analyses");
-  const names = { dc: "DC current density / IR drop", loops: "hot-loop L + H field", clearance: "clearance |E|", impedance: "trace impedance / crosstalk", acr: "AC resistance" };
+  const names = { dc: "DC current density / IR drop", loops: "hot-loop L + H field", clearance: "clearance |E|", impedance: "trace impedance / crosstalk", acr: "AC resistance", thermal: "Joule heating (thermal map)", pdn: "PDN impedance |Z(f)|" };
   host.innerHTML = (S.info?.analyses || Object.keys(names)).map((a) => `<label><input type="checkbox" value="${a}" checked> ${names[a] || a}</label>`).join("");
   try {
     const d = await api("/api/thresholds");
@@ -1002,8 +1002,16 @@ function renderResultsTab() {
   const cards = [];
   cards.push(tableCard("Impedance per net class", [{ t: "class" }, { t: "layer" }, { t: "kind" }, { t: "w (mm)", num: 1 }, { t: "h (mm)", num: 1 }, { t: "εr", num: 1 }, { t: "Z0 tier 0", num: 1 }, { t: "Z0 tier 1", num: 1 }, { t: "εeff", num: 1 }, { t: "nets", num: 1 }],
     (T.impedance || []).map((r) => ({ rid: r.result_id, cells: [r.class, r.layer, r.kind, mm(r.width_m, 3), mm(r.h_m, 3), sig(r.er, 3), V(r.Z0_tier0, "ohm"), V(r.Z0, "ohm"), sig(r.eeff, 4), String((r.nets || []).length)] })), go, "tier-0 closed form vs tier-1 2D FEM"));
-  cards.push(tableCard("IR drop per load", [{ t: "net" }, { t: "source → sink" }, { t: "I", num: 1 }, { t: "IR drop", num: 1 }, { t: "% of rail", num: 1 }, { t: "R path", num: 1 }, { t: "|J| max", num: 1 }, { t: "layer" }],
-    (T.ir_drop || []).map((r) => ({ rid: r.result_id, cells: [r.net, `${r.source} → ${r.sink}`, V(r.current_a, "A"), V(r.ir_drop_v, "V"), sig(r.ir_drop_pct, 3), V(r.R_path_ohm, "ohm"), V(r.J_max_a_per_m2, "A/m^2"), r.J_max_layer || ""] })), go));
+  const hot = (T.ir_drop || []).some((r) => r.ir_drop_hot_v !== undefined && r.ir_drop_hot_v !== null);
+  cards.push(tableCard("IR drop per load", [{ t: "net" }, { t: "source → sink" }, { t: "I", num: 1 }, { t: "IR drop", num: 1 }, ...(hot ? [{ t: "at operating T", num: 1 }] : []), { t: "% of rail", num: 1 }, { t: "R path", num: 1 }, { t: "|J| max", num: 1 }, { t: "layer" }],
+    (T.ir_drop || []).map((r) => ({ rid: r.result_id, cells: [r.net, `${r.source} → ${r.sink}`, V(r.current_a, "A"), V(r.ir_drop_v, "V"), ...(hot ? [r.ir_drop_hot_v !== undefined && r.ir_drop_hot_v !== null ? { h: `${esc(fmt(r.ir_drop_hot_v, "V"))} <span class="muted small">×${sig(r.R_ratio_hot, 4)}</span>` } : "—"] : []), sig(r.ir_drop_pct, 3), V(r.R_path_ohm, "ohm"), V(r.J_max_a_per_m2, "A/m^2"), r.J_max_layer || ""] })), go, hot ? "operating T: R(T)/R20 weighted by the Joule heat over the thermal map" : ""));
+  if ((T.thermal || []).length) {
+    const amb = (R.assumptions || []).find((a) => a.field === "thermal_ambient_c")?.value;
+    cards.push(tableCard("Temperature rise per layer (Joule heating)", [{ t: "layer" }, { t: "max rise", num: 1 }, { t: "max T", num: 1 }, { t: "net at hot spot" }, { t: "hot spot (mm)", num: 1 }, { t: "Joule heat", num: 1 }, { t: "part losses", num: 1 }, { t: "copper fill", num: 1 }],
+      T.thermal.map((r) => ({ rid: r.result_id, cells: [r.layer, V(r.T_rise_max_k, "K"), `${sig(r.T_max_c, 3)} °C`, r.net || "—", r.location_m ? `${mm(r.location_m[0], 2)}, ${mm(r.location_m[1], 2)}` : "—", V(r.P_joule_w, "W"), r.P_fixed_w ? V(r.P_fixed_w, "W") : "—", `${sig(100 * r.copper_fill_mean, 3)} %`] })), go,
+      `2.5D heat-spreading FEM · ambient ${amb ?? "?"} °C · maps: field select "temperature rise"`));
+  }
+  for (const z of T.pdn_impedance || []) cards.push(pdnCard(z));
   cards.push(tableCard("Loop inductance per hot loop", [{ t: "loop" }, { t: "kind" }, { t: "description" }, { t: "L (DC)", num: 1 }, { t: "L (1 MHz)", num: 1 }, { t: "R dc", num: 1 }, { t: "|H| peak", num: 1 }, { t: "overshoot", num: 1 }, { t: "after change", num: 1 }],
     (T.loop_inductance || []).map((r) => ({ rid: r.result_id, cells: [r.loop, r.kind, { h: `<div class="small desc">${esc(r.description || "")}</div>` }, V(r.L_dc_h, "H"), V(r.L_1MHz_h, "H"), V(r.R_dc_ohm, "ohm"), V(r.H_peak_a_per_m, "A/m"), V(r.V_overshoot_v, "V"), r.L_1MHz_after_h ? V(r.L_1MHz_after_h, "H") : "—"] })), go, "PEEC tier 1"));
   const hasFem = (r) => (r.E_peak !== undefined && r.E_peak !== null ? 1 : 0);
@@ -1027,7 +1035,6 @@ function renderResultsTab() {
         v.status === "needs_review" ? { h: `<span class="flag-default">${esc(v.status)}</span>` } : v.status,
         { h: v.page ? `<a href="${base}${encodeURIComponent(v.file)}#page=${v.page}" target="_blank" title="${esc(v.text || "")}">${esc(v.file)} p.${v.page}</a>` : esc(v.method || "") }] })), null, "links open the PDF at the page"));
   }
-  for (const z of T.pdn_impedance || []) cards.push({ html: pdnCard(z), bind: () => {} });
   const as = R.assumptions || [];
   const ag = groupAssumptions(as);
   cards.push(tableCard("Assumptions, defaults and uncertain inputs", [{ t: "category" }, { t: "field" }, { t: "value" }, { t: "reason" }],
@@ -1045,21 +1052,64 @@ function renderResultsTab() {
   cards.forEach((c) => c.bind());
 }
 
-// |Z(f)| of the PDN (tables.pdn_impedance, J10) as a log-log SVG plot: the values are drawn, not computed
+// |Z(f)| of the PDN (tables.pdn_impedance, J10) as a log-log SVG plot: the values are drawn, not computed.
+// Lines: as built, after the re-simulated change, target (to the band limit), band limit, cavity modes; hover readout.
 function pdnCard(z) {
-  const f = z.frequency_hz || [], y = z.z_ohm || [];
-  const W = 600, H = 260, L = 58, B = 34, T = 12, Rm = 14;
-  if (f.length < 2) return "";
-  const lx = (v) => Math.log10(v), fx0 = lx(Math.min(...f)), fx1 = lx(Math.max(...f));
-  const pos = y.filter((v) => v > 0), fy0 = Math.floor(lx(Math.min(...pos))), fy1 = Math.ceil(lx(Math.max(...pos)));
-  const X = (v) => L + (lx(v) - fx0) / (fx1 - fx0 || 1) * (W - L - Rm), Y = (v) => T + (fy1 - lx(Math.max(v, 1e-30))) / (fy1 - fy0 || 1) * (H - T - B);
+  const f = z.frequency_hz || [], y = z.z_ohm || [], ya = z.z_after_ohm || [];
+  if (f.length < 2) return { html: "", bind: () => {} };
+  const id = "pdn" + Math.random().toString(36).slice(2, 8);
+  const W = 760, H = 300, L = 62, B = 34, T = 18, Rm = 14;
+  const lx = (v) => Math.log10(v), fx0 = lx(f[0]), fx1 = lx(f[f.length - 1]);
+  const pos = [...y, ...ya, z.target_ohm || 0].filter((v) => v > 0);
+  let fy0 = Math.floor(lx(Math.min(...pos))), fy1 = Math.ceil(lx(Math.max(...pos)));
+  if (fy1 - fy0 < 2) fy0 -= 1;
+  const X = (v) => L + (lx(v) - fx0) / (fx1 - fx0 || 1) * (W - L - Rm), Y = (v) => T + (fy1 - lx(Math.max(v, 10 ** fy0))) / (fy1 - fy0 || 1) * (H - T - B);
   let grid = "";
-  for (let d = Math.ceil(fx0); d <= Math.floor(fx1); d++) grid += `<line x1="${X(10 ** d)}" y1="${T}" x2="${X(10 ** d)}" y2="${H - B}" class="gl"/><text x="${X(10 ** d)}" y="${H - B + 14}" text-anchor="middle">${esc(fmt(10 ** d, "Hz", 1))}</text>`;
+  for (let d = Math.floor(fx0); d <= Math.ceil(fx1); d++) for (let m = 1; m < 10; m++) {
+    const v = m * 10 ** d; if (v < f[0] || v > f[f.length - 1]) continue;
+    grid += `<line x1="${X(v)}" y1="${T}" x2="${X(v)}" y2="${H - B}" class="${m === 1 ? "gl" : "gl2"}"/>` + (m === 1 ? `<text x="${X(v)}" y="${H - B + 14}" text-anchor="middle">${esc(fmt(v, "Hz", 1))}</text>` : "");
+  }
   for (let d = fy0; d <= fy1; d++) grid += `<line x1="${L}" y1="${Y(10 ** d)}" x2="${W - Rm}" y2="${Y(10 ** d)}" class="gl"/><text x="${L - 6}" y="${Y(10 ** d) + 4}" text-anchor="end">${esc(fmt(10 ** d, "ohm", 1))}</text>`;
-  const path = f.map((v, i) => `${i ? "L" : "M"}${X(v).toFixed(1)},${Y(y[i]).toFixed(1)}`).join("");
-  const tgt = z.target_ohm ? `<line x1="${L}" y1="${Y(z.target_ohm)}" x2="${W - Rm}" y2="${Y(z.target_ohm)}" class="tgt"/>` : "";
-  return `<div class="card"><h2>PDN impedance |Z(f)| · ${esc(z.net || "")} <span class="muted small">${f.length} points${(z.decaps || []).length ? ` · ${z.decaps.length} decoupling capacitors` : ""}${z.provenance?.method ? " · " + esc(z.provenance.method) : ""}</span></h2>
-    <svg class="plot" viewBox="0 0 ${W} ${H}" width="100%">${grid}${tgt}<path d="${path}" class="ln"/><text x="${(L + W) / 2}" y="${H - 4}" text-anchor="middle">frequency</text></svg></div>`;
+  const path = (ys) => f.map((v, i) => `${i ? "L" : "M"}${X(v).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join("");
+  const fb = z.band_max_hz && z.band_max_hz < f[f.length - 1] ? z.band_max_hz : null;
+  const xb = fb ? X(fb) : W - Rm;
+  const tgt = z.target_ohm ? `<line x1="${L}" y1="${Y(z.target_ohm)}" x2="${xb}" y2="${Y(z.target_ohm)}" class="tgt"/>${fb ? `<line x1="${xb}" y1="${Y(z.target_ohm)}" x2="${W - Rm}" y2="${Y(z.target_ohm)}" class="tgt faint"/>` : ""}<text x="${L + 6}" y="${Y(z.target_ohm) - 5}" class="tgt-l">target ${esc(fmt(z.target_ohm, "ohm", 3))}</text>` : "";
+  const band = fb ? `<line x1="${xb}" y1="${T}" x2="${xb}" y2="${H - B}" class="band"/><text x="${xb + 4}" y="${H - B - 6}">band limit ${esc(fmt(fb, "Hz", 3))}</text>` : "";
+  const modes = (z.cavity_modes_fem_hz || []).filter((v) => v >= f[0] && v <= f[f.length - 1]).map((v, i) => `<line x1="${X(v)}" y1="${T}" x2="${X(v)}" y2="${T + 8}" class="mode"><title>cavity mode ${i + 1}: ${esc(fmt(v, "Hz", 4))}</title></line>`).join("");
+  const pk = (z.peaks || [])[0];
+  const pkm = pk ? `<circle cx="${X(pk.f_hz)}" cy="${Y(pk.z_ohm)}" r="4.5" class="pk"><title>${esc(pk.kind || "peak")}: ${esc(fmt(pk.z_ohm, "ohm", 3))} at ${esc(fmt(pk.f_hz, "Hz", 3))}</title></circle>` : "";
+  const after = ya.length === f.length ? `<path d="${path(ya)}" class="ln2"/>` : "";
+  const ac = z.after_change;
+  const caps = (z.decaps || []).map((c) => `<tr><td class="mono">${esc(c.ref)}</td><td>${esc(c.value)}</td><td class="small">${esc(c.package)}</td><td class="num">${esc(fmt(c.esr_ohm, "ohm", 3))}</td><td class="num">${esc(fmt(c.esl_total_h, "H", 3))}</td><td class="num">${esc(fmt(c.srf_hz, "Hz", 3))}</td><td class="small ${String(c.source).includes("default") ? "flag-default" : ""}">${esc(c.source)}</td></tr>`).join("");
+  const port = z.port || {};
+  const html = `<div class="card pdn-card" data-testid="pdn-plot" data-net="${esc(z.net || "")}"><h2>PDN impedance |Z(f)| · ${esc(z.net || "")} <span class="muted small">plane on ${esc(z.plane_layer || "")} over ${esc((z.reference_layers || []).join(", "))} · port ${esc(port.ref || "")}.${esc(port.pad || "")} · ${f.length} points · ${(z.decaps || []).length} capacitors${z.vrm ? " + VRM" : ""}</span></h2>
+    <div class="pdn-legend small"><span class="lg ln">as built</span>${after ? `<span class="lg ln2">after: ${esc((ac?.action || "change").replace(/_/g, " "))}</span>` : ""}${z.target_ohm ? `<span class="lg tgt">target</span>` : ""}<span class="lg mode">cavity modes</span><span class="pdn-read mono" id="${id}-read">hover the plot</span></div>
+    <svg class="plot pdnsvg" id="${id}" viewBox="0 0 ${W} ${H}" width="100%">${grid}${band}${tgt}${modes}${after}<path d="${path(y)}" class="ln"/>${pkm}<line id="${id}-cur" class="cur" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/><text x="${(L + W) / 2}" y="${H - 4}" text-anchor="middle">frequency</text><rect x="${L}" y="${T}" width="${W - L - Rm}" height="${H - T - B}" fill="transparent" id="${id}-hit"/></svg>
+    <div class="pdn-facts small">
+      <div><b>max |Z| in band</b> <a href="#" data-rid="${esc(z.result_id || "")}">${esc(fmt(z.z_max_ohm, "ohm", 3))} at ${esc(fmt(z.f_at_max_hz, "Hz", 3))}</a>${ac ? ` → after <a href="#" data-rid="${esc(ac.result_id || "")}">${esc(fmt(ac.z_max_ohm, "ohm", 3))}</a>` : ""} · target ${esc(fmt(z.target_ohm, "ohm", 3))} <span class="muted">(${esc(z.target_basis || "")})</span></div>
+      ${ac ? `<div><b>change</b> ${esc(ac.text)}</div>` : ""}
+      <div><b>band limit</b> ${esc(fmt(z.band_max_hz, "Hz", 3))} <span class="muted">${esc(z.band_basis || "")}</span></div>
+      <div><b>cavity modes</b> FEM ${(z.cavity_modes_fem_hz || []).slice(0, 5).map((v) => esc(fmt(v, "Hz", 3))).join(", ") || "—"} · rectangular approx. ${(z.cavity_modes_rect || []).slice(0, 3).map((m) => `f${m.m}${m.n} ${esc(fmt(m.f_hz, "Hz", 3))}`).join(", ")}</div>
+      <div><b>plane</b> ${esc(sig((z.area_m2 || 0) * 1e6, 4))} mm², C ${esc(fmt(z.C_plane_f, "F", 3))} · ${(z.dielectric || []).map((d) => `${esc(d.layer)}: d ${mm(d.d_m, 3)} mm, εr ${sig(d.er, 3)}`).join("; ")}</div>
+      ${z.vrm ? `<div><b>VRM</b> ${esc(z.vrm.stage)} at ${esc(z.vrm.at)}: R ${esc(fmt(z.vrm.R_ohm, "ohm", 3))}, L ${esc(fmt(z.vrm.L_h, "H", 3))} <span class="muted">(${esc(z.vrm.basis)})</span></div>` : `<div><b>VRM</b> <span class="muted">no regulator on the board drives this rail</span></div>`}
+    </div>
+    ${caps ? `<details><summary class="small">${(z.decaps || []).length} decoupling capacitors (ESR / ESL incl. mounting)${(z.decaps_not_modelled || []).length ? ` · ${(z.decaps_not_modelled || []).length} not modelled` : ""}</summary><div class="table-wrap"><table class="grid"><thead><tr><th>ref</th><th>value</th><th>package</th><th class="num">ESR</th><th class="num">ESL total</th><th class="num">series res.</th><th>model</th></tr></thead><tbody>${caps}</tbody></table></div>${(z.decaps_not_modelled || []).map((c) => `<div class="small muted">${esc(c.ref)} (${esc(c.value)}): ${esc(c.reason)}</div>`).join("")}</details>` : ""}
+  </div>`;
+  const bind = () => {
+    const svg = document.getElementById(id); if (!svg) return;
+    const read = document.getElementById(id + "-read"), cur = document.getElementById(id + "-cur");
+    svg.addEventListener("mousemove", (ev) => {
+      const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
+      if (sx < L || sx > W - Rm) { cur.setAttribute("visibility", "hidden"); return; }
+      const lf = fx0 + (sx - L) / (W - L - Rm) * (fx1 - fx0);
+      let k = 0, best = 1e9; f.forEach((v, i) => { const d = Math.abs(lx(v) - lf); if (d < best) { best = d; k = i; } });
+      cur.setAttribute("x1", X(f[k])); cur.setAttribute("x2", X(f[k])); cur.setAttribute("visibility", "visible");
+      read.textContent = `${fmt(f[k], "Hz", 4)}  |Z| ${fmt(y[k], "ohm", 4)}` + (ya.length ? `  after ${fmt(ya[k], "ohm", 4)}` : "") + (z.target_ohm ? `  (${sig(y[k] / z.target_ohm, 3)}× target)` : "");
+    });
+    svg.addEventListener("mouseleave", () => { cur.setAttribute("visibility", "hidden"); read.textContent = "hover the plot"; });
+    svg.closest(".card").querySelectorAll("a[data-rid]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); if (a.dataset.rid) renderResultProvenance(a.dataset.rid); }));
+  };
+  return { html, bind };
 }
 
 // ------------------------------------------------------------------------------------------------ runs tab

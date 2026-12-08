@@ -201,7 +201,7 @@ def solve_thermal(model: ThermalModel) -> ThermalResult:
     el = ElementTriP2() if model.order == 2 else ElementTriP1()
     b = Basis(fm.mesh, el, intorder=4)
     N = b.N
-    X = b.global_coordinates().value              # (2, nelem, nqp)
+    X = np.asarray(b.global_coordinates())              # (2, nelem, nqp)
     qx, qy = X[0], X[1]
     lap = BilinearForm(lambda u, v, w: w.c * dot(grad(u), grad(v)))
     mass = BilinearForm(lambda u, v, w: w.c * u * v)
@@ -281,7 +281,7 @@ def solve_thermal(model: ThermalModel) -> ThermalResult:
         K = K0
         F = F_fixed.copy()
         for i in range(nL):
-            th_q = b.interpolate(theta[i * N:(i + 1) * N]).value
+            th_q = np.asarray(b.interpolate(theta[i * N:(i + 1) * N]))
             scale = (1.0 + model.alpha * (Ta + th_q - T_REF_RHO)) if model.tcr else 1.0
             F[i * N:(i + 1) * N] += asm(load, b, c=q_j[i] * scale)
         if rad:
@@ -289,7 +289,7 @@ def solve_thermal(model: ThermalModel) -> ThermalResult:
                 eps = eps_of[li]
                 if eps <= 0:
                     continue
-                T = Ta + np.maximum(b.interpolate(theta[li * N:(li + 1) * N]).value, -Ta + 1.0)
+                T = Ta + np.maximum(np.asarray(b.interpolate(theta[li * N:(li + 1) * N])), -Ta + 1.0)
                 hr = eps * SIGMA_SB * (T ** 2 + Ta ** 2) * (T + Ta)     # exact secant: hr (T - Ta) = eps s (T^4-Ta^4)
                 K = K + sp.kron(sp.csr_matrix(([1.0], ([li], [li])), shape=(nL, nL)), asm(mass, b, c=hr), format="csr")
         ts = time.perf_counter()
@@ -308,7 +308,7 @@ def solve_thermal(model: ThermalModel) -> ThermalResult:
     out: dict[str, float] = {}
     one = Functional(lambda w: w.c * w.u)
     for li, hc, _ in faces:
-        th_q = b.interpolate(theta[li * N:(li + 1) * N]).value
+        th_q = np.asarray(b.interpolate(theta[li * N:(li + 1) * N]))
         name = model.layers[li].name
         out[f"convection {name}"] = float(asm(one, b, c=np.full_like(qx, hc), u=th_q))
         eps = eps_of[li]

@@ -69,7 +69,7 @@ def deposit_joule(ctx, model, res, net: str) -> dict:
             p_bar += p
             for n in (a, b):
                 _bin(ctx, heat, n, np.array([v.x]), np.array([v.y]), np.array([p / 2]))
-    p_term = -sum(res.terminal_current[t.name] * res.terminal_voltage[t.name] for t in model.terminals)
+    p_term = sum(res.terminal_current[t.name] * res.terminal_voltage[t.name] for t in model.terminals)
     return {"P_sheets_w": p_sheets, "P_barrels_w": p_bar, "P_terminals_w": p_term}
 
 
@@ -470,8 +470,8 @@ def _thermal_suggestion(ctx, res0, r, prov0) -> dict:
 # =============================================================================================
 # PDN
 # =============================================================================================
-PDN_PROFILE = {"smoke": {"h": 3e-3, "n_freq": 81, "rails": 2, "modes": 6},
-               "full": {"h": 1.5e-3, "n_freq": 161, "rails": 6, "modes": 8}}
+PDN_PROFILE = {"smoke": {"h": 3e-3, "n_freq": 121, "rails": 2, "modes": 6},
+               "full": {"h": 1.5e-3, "n_freq": 201, "rails": 6, "modes": 8}}
 _PKG = re.compile(r"(?<!\d)(01005|0201|0402|0603|0805|1206|1210|1812|2220|2225)(?!\d)")
 # package -> (body ESL H, typical ESR ohm of an X5R/X7R MLCC near its series resonance); vendor curves
 # (Murata SimSurfing / KEMET K-SIM class values), flagged as defaults

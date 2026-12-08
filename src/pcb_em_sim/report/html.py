@@ -904,8 +904,13 @@ def _tables(ctx: _Ctx) -> str:
                  _td(fmt_value(r.get("ir_drop_pct"), "%"), "num"),
                  ctx.vcell(r.get("J_max_a_per_m2"), "A/m^2", r.get("J_result_id")),
                  _td(r.get("J_max_layer")), _td(r.get("reason"), "small")] for r in ir]
-        out.append(_table(["Net", "Source", "Sink", "Current", "Drop", "% of rail", "J max", "J max layer",
-                           "Path"], rows, num=[3, 4, 5, 6]))
+        heads = ["Net", "Source", "Sink", "Current", "Drop", "% of rail", "J max", "J max layer", "Path"]
+        if any(r.get("ir_drop_hot_v") is not None for r in ir):
+            for row_, r in zip(rows, ir):
+                row_.insert(5, ctx.vcell(r.get("ir_drop_hot_v"), "V", r.get("result_id_hot"),
+                                         e(f" (R x {r['R_ratio_hot']:.3f})") if r.get("R_ratio_hot") else ""))
+            heads.insert(5, "Drop at operating T")
+        out.append(_table(heads, rows, num=[3, 4, 5, 6, 7] if len(heads) > 9 else [3, 4, 5, 6]))
     else:
         out.append('<p class="muted">Not run or no IR-drop paths.</p>')
 
@@ -970,9 +975,9 @@ def _tables(ctx: _Ctx) -> str:
     else:
         out.append('<p class="muted">Not run or no power trace classes.</p>')
 
-    for name, rows_in in t.items():  # any other table (crosstalk, thermal, pdn): generic rendering
+    for name, rows_in in t.items():  # any other table (crosstalk, ...): generic rendering
         if name in ("impedance", "ir_drop", "loop_inductance", "clearance", "ac_resistance",
-                    "differential_pairs") or not rows_in:
+                    "differential_pairs", "thermal", "pdn_impedance") or not rows_in:
             continue
         keys: list[str] = []
         for r in rows_in:
@@ -995,6 +1000,97 @@ def _tables(ctx: _Ctx) -> str:
         out.append(_table([e(k) for k in keys] + [""], rows))
     out.append("</section>")
     return "".join(out)
+
+
+def _thermal(ctx: _Ctx) -> str:
+    rows_in = (ctx.doc.get("tables") or {}).get("thermal") or []
+    if not rows_in:
+        return ""
+    amb = next((a.get("value") for a in ctx.doc.get("assumptions") or [] if a.get("field") == "thermal_ambient_c"), None)
+    out = ['<section id="thermal"><h2>Thermal: Joule heating (temperature rise)</h2>',
+           '<p class="muted">Copper Joule heat of the DC solutions (sheet FEM J²ρ per element plus barrel I²R) '
+           'spread by the 2.5D board model: per copper layer in-plane copper + laminate conduction, FR-4 '
+           'through-plane and via-barrel conductances, convection and radiation on both faces, copper resistivity '
+           'coupled to the temperature. Maps: section "Field maps per layer" (quantity temperature rise, K).'
+           + (f' Ambient {e(fmt_num(amb))} °C.' if amb is not None else "") + '</p>']
+    rows = [[_td(r.get("layer")), ctx.vcell(r.get("T_rise_max_k"), "K", r.get("result_id")),
+             _td(fmt_num(r.get("T_max_c")), "num"), _td(r.get("net")),
+             _td(f"({_mm(r['location_m'][0])}, {_mm(r['location_m'][1])})" if r.get("location_m") else None),
+             _td(fmt_value(r.get("P_joule_w"), "W"), "num"), _td(fmt_value(r.get("P_fixed_w") or None, "W"), "num"),
+             _td(fmt_num(100 * r["copper_fill_mean"]) if r.get("copper_fill_mean") is not None else None, "num"),
+             _td(fmt_value(r.get("copper_t_m"), "m"), "num")] for r in rows_in]
+    out.append(_table(["Layer", "Max rise", "Max T (°C)", "Net at hot spot", "Hot spot (mm)", "Joule heat",
+                       "Part losses", "Copper fill (%)", "Copper t"], rows, num=[1, 2, 5, 6, 7, 8]))
+    out.append("</section>")
+    return "".join(out)
+
+
+def _pdn(ctx: _Ctx) -> str:
+    rows_in = (ctx.doc.get("tables") or {}).get("pdn_impedance")
+    if rows_in is None:
+        return ""
+    from .pdn_plot import pdn_svg
+    out = ['<section id="pdn"><h2>PDN impedance |Z(f)|</h2>',
+           '<p class="muted">Plane-pair cavity FEM per power rail with a plane over an adjacent ground plane: '
+           'decoupling capacitors (value from the footprint, ESR/ESL by package + via-pair mounting inductance), '
+           'the regulator as R-L, port at the load pin\'s plane via. Target impedance = V × ripple / transient '
+           'current, checked up to the band limit. Cavity modes: FEM eigenmodes of the real plane shape and the '
+           'analytic rectangular approximation of its bounding box.</p>']
+    if not rows_in:
+        out.append('<p class="muted">No power rail forms a plane pair with an adjacent ground plane.</p></section>')
+        return "".join(out)
+    for r in rows_in:
+        net = str(r.get("net"))
+        port = r.get("port") or {}
+        out.append(f'<h3 id="pdn-{e(slug_html(net))}">{e(net)}: plane on {e(str(r.get("plane_layer")))} over '
+                   f'{e(", ".join(r.get("reference_layers") or []))}</h3>')
+        dl = [("port", f"{port.get('ref')}.{port.get('pad')} via at ({_mm(port.get('x'))}, {_mm(port.get('y'))}) mm"
+                       f" ({port.get('choice', '')})"),
+              ("plane", f"{fmt_num((r.get('area_m2') or 0) * 1e6)} mm², C {fmt_value(r.get('C_plane_f'), 'F')}; "
+                        + "; ".join(f"{x['layer']}: d {_mm(x['d_m'])} mm, εr {fmt_num(x['er'])}, tan δ "
+                                    f"{fmt_num(x['tan_d'])}" for x in r.get("dielectric") or [])),
+              ("target", f"{fmt_value(r.get('target_ohm'), 'ohm')} = {r.get('target_basis', '')}"),
+              ("band limit", f"{fmt_value(r.get('band_max_hz'), 'Hz')}: {r.get('band_basis', '')}"),
+              ("max |Z| in band", f"{fmt_value(r.get('z_max_ohm'), 'ohm')} at {fmt_value(r.get('f_at_max_hz'), 'Hz')}"
+                                  + (f" → after: {fmt_value(r['after_change']['z_max_ohm'], 'ohm')} "
+                                     f"({r['after_change']['text']})" if r.get("after_change") else "")),
+              ("cavity modes (FEM)", ", ".join(fmt_value(v, "Hz") for v in (r.get("cavity_modes_fem_hz") or [])[:6])
+                                     or "–"),
+              ("rectangular approx.", ", ".join(f"f{m['m']}{m['n']} {fmt_value(m['f_hz'], 'Hz')}"
+                                                for m in (r.get("cavity_modes_rect") or [])[:4]))]
+        out.append('<dl class="kv">' + "".join(f'<div class="wide"><dt>{e(k)}</dt><dd>{e(str(v))}'
+                                               + (ctx.link(r.get("result_id")) if k == "max |Z| in band" else "")
+                                               + '</dd></div>' for k, v in dl) + "</dl>")
+        out.append(f'<figure class="pdn">{pdn_svg(r)}<figcaption>|Z(f)| of {e(net)} at {e(str(port.get("ref")))}.'
+                   f'{e(str(port.get("pad")))}, {len(r.get("frequency_hz") or [])} log-spaced points '
+                   f'{fmt_value((r.get("frequency_hz") or [0])[0], "Hz")} – '
+                   f'{fmt_value((r.get("frequency_hz") or [0])[-1], "Hz")}</figcaption></figure>')
+        caps = r.get("decaps") or []
+        if caps:
+            rows = [[_td(c["ref"]), _td(c["value"]), _td(c["package"]), _td(fmt_value(c["esr_ohm"], "ohm"), "num"),
+                     _td(fmt_value(c["esl_body_h"], "H"), "num"), _td(fmt_value(c["L_mount_h"], "H"), "num"),
+                     _td(fmt_value(c["srf_hz"], "Hz"), "num"),
+                     _td(f"{fmt_num(math.dist(c['pad_xy'], (port.get('x'), port.get('y'))) * 1e3)}", "num"),
+                     _td(c["source"], "small")] for c in caps]
+            out.append(_table(["Capacitor", "Value", "Package", "ESR", "ESL body", "Mounting L", "Series res.",
+                               "To port (mm)", "Model"], rows, num=[3, 4, 5, 6, 7],
+                              row_cls=["unc" if "default" in c["source"] else "" for c in caps]))
+        if r.get("decaps_not_modelled"):
+            out.append('<p class="small">Not modelled: ' + e("; ".join(f"{c['ref']} ({c['value']}): {c['reason']}"
+                                                                     for c in r["decaps_not_modelled"])) + "</p>")
+        v = r.get("vrm")
+        out.append('<p class="small">' + (e(f"VRM {v['stage']} at {v['at']}: R {fmt_value(v['R_ohm'], 'ohm')}, "
+                                            f"L {fmt_value(v['L_h'], 'H')} ({v['basis']})") if v else
+                                          "No regulator on the board drives this rail (source not modelled).")
+                   + "</p>")
+        out.append(_prov_details(ctx, r.get("result_id")))
+    out.append("</section>")
+    return "".join(out)
+
+
+def slug_html(s: str) -> str:
+    import re as _re
+    return _re.sub(r"[^A-Za-z0-9_-]+", "_", s)
 
 
 def _refinements(ctx: _Ctx) -> str:
@@ -1257,6 +1353,7 @@ figure.map .toggle{position:absolute;right:8px;top:6px;background:rgba(255,255,2
 .note{border-left:3px solid #5a3e8c;padding:4px 10px;background:#f7f4fb}
 tr.grp th{background:#e3e8ed;text-transform:capitalize}tr.unc td{background:var(--hl)!important}
 .unc-tag{background:#f3d27a;color:#4a3800;border-radius:3px;padding:0 5px;font-size:11px;font-weight:600}
+figure.pdn{margin:6px 0 10px}figure.pdn svg{max-width:100%;height:auto}
 footer{margin-top:30px;color:var(--mu);font-size:11.5px}
 .sens{font-size:12px;color:#36414b}.ebar{vertical-align:middle;margin-left:6px}
 @page{size:A4;margin:12mm 10mm}
@@ -1305,7 +1402,13 @@ _JS = """
 def _page(doc: dict, manifest: dict, sections: list[str]) -> str:
     name = (manifest.get("board") or {}).get("name") or (doc.get("board") or {}).get("name") or "board"
     run_id = manifest.get("run_id") or doc.get("run_id") or ""
-    nav_items = [("summary", "Summary"), ("findings", "Findings"), ("maps", "Maps"), ("tables", "Tables"),
+    tb = doc.get("tables") or {}
+    nav_items = [("summary", "Summary"), ("findings", "Findings"), ("maps", "Maps"), ("tables", "Tables")]
+    if tb.get("thermal"):
+        nav_items.append(("thermal", "Thermal"))
+    if tb.get("pdn_impedance") is not None:
+        nav_items.append(("pdn", "PDN"))
+    nav_items += [
                  ("refinements", "Tier 2"), ("recognition", "Stages"), ("verification", "Verification"),
                  ("assumptions", "Assumptions"), ("thresholds", "Thresholds"), ("accuracy", "Accuracy"),
                  ("results", "All results")]
@@ -1341,6 +1444,7 @@ def write_report(run_path, doc, manifest, board) -> Path:
             pass
     ov = _Overlay(run_path, board, doc)
     sections = [_header(doc, manifest), _findings(ctx), _maps(ctx, run_path, ov, layers), _tables(ctx),
+                _thermal(ctx), _pdn(ctx),
                 _refinements(ctx), _recognition(ctx), _verification(ctx), _assumptions(ctx), _thresholds(ctx),
                 _accuracy(ctx), _all_results(ctx)]
     text = _page(doc, manifest, sections)

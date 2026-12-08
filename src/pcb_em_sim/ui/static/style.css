@@ -252,6 +252,25 @@ svg.plot text { fill: var(--muted); }
 svg.plot .gl { stroke: #262c34; stroke-width: 1; }
 svg.plot .ln { fill: none; stroke: #4da3ff; stroke-width: 1.8; }
 svg.plot .tgt { stroke: #ff5d5d; stroke-dasharray: 5 4; stroke-width: 1.2; }
+svg.plot .tgt.faint { stroke-opacity: 0.3; }
+svg.plot .tgt-l { fill: #ff7b7b; }
+svg.plot .gl2 { stroke: #1b2027; stroke-width: 1; }
+svg.plot .ln2 { fill: none; stroke: #f0a23b; stroke-width: 1.6; stroke-dasharray: 5 3; }
+svg.plot .band { stroke: #7d8794; stroke-dasharray: 2 3; }
+svg.plot .mode { stroke: #b98cff; stroke-width: 2; }
+svg.plot .pk { fill: none; stroke: #ff5d5d; stroke-width: 1.5; }
+svg.plot .cur { stroke: #c9d1d9; stroke-width: 1; stroke-opacity: 0.6; }
+.results-wrap .pdn-card { grid-column: 1 / -1; }
+.pdn-card svg.pdnsvg { max-height: 340px; }
+.pdn-legend .lg { white-space: nowrap; }
+.pdn-legend { display: flex; gap: 16px; align-items: center; margin: 0 0 6px; color: var(--muted); }
+.pdn-legend .lg::before { content: ""; display: inline-block; width: 22px; height: 0; vertical-align: middle; margin-right: 6px; border-top: 2px solid #4da3ff; }
+.pdn-legend .lg.ln2::before { border-top: 2px dashed #f0a23b; }
+.pdn-legend .lg.tgt::before { border-top: 2px dashed #ff5d5d; }
+.pdn-legend .lg.mode::before { width: 2px; height: 9px; border: 0; background: #b98cff; }
+.pdn-legend .pdn-read { margin-left: auto; color: var(--fg, #c9d1d9); }
+.pdn-facts { display: grid; gap: 3px; margin: 8px 0 4px; }
+.pdn-facts b { color: var(--muted); font-weight: 500; margin-right: 4px; }
 
 .notrun{color:#e0b46a}
 .refine-why{margin-top:4px;line-height:1.4}
