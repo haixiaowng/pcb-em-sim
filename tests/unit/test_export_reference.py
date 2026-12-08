@@ -63,6 +63,8 @@ def _missing(model: dict, text: str) -> list[float]:
     return out
 
 
+_EXPORTABLE = [k for k, c in cases().items() if c.exportable]      # T1/P1 (J10) have no export
+
 @pytest.fixture(scope="module")
 def exported(tmp_path_factory):
     out = tmp_path_factory.mktemp("export")
@@ -72,15 +74,16 @@ def exported(tmp_path_factory):
 
 def test_all_benchmarks_exported(exported):
     out, written = exported
-    assert set(written) == set(cases())
-    for bid in cases():
+    exportable = {k for k, c in cases().items() if c.exportable}      # T1/P1 (J10): exact closed forms, no export
+    assert set(written) == exportable
+    for bid in exportable:
         for suffix in ("_model.json", "_mph.py", "_comsol.java", "_pyaedt.py"):
             assert (out / f"{bid}{suffix}").exists(), f"{bid}{suffix}"
         m = json.loads((out / f"{bid}_model.json").read_text())
         assert m["schema"] == "pcbem.reference_model/1" and m["units"] == "SI"
 
 
-@pytest.mark.parametrize("bid", list(cases()))
+@pytest.mark.parametrize("bid", _EXPORTABLE)
 def test_numbers_in_code(exported, bid):
     out, _ = exported
     m = json.loads((out / f"{bid}_model.json").read_text())
@@ -116,10 +119,12 @@ def test_scripts_run_against_fakes_and_write_refs(exported, tmp_path, pattern):
     work = tmp_path / "w"
     shutil.copytree(out, work)
     _run_scripts(work, pattern)
-    refs = load_refs(work / "refs", list(cases()))
+    refs = load_refs(work / "refs", _EXPORTABLE)
     assert not refs.errors, [str(e) for e in refs.errors]
     got = {(r.benchmark, r.quantity) for r in refs.scalars}
     for bid, c in cases().items():
+        if not c.exportable:
+            continue
         for q in c.quantities:
             if q.endswith("L2") or q == "L_dc_tier2":
                 continue
@@ -247,7 +252,7 @@ def test_fake_mph_enforces_comsol_rules(case, tmp_path):
     assert r.returncode != 0 and "FakeComsolError" in r.stderr, (case, r.stderr[-800:])
 
 
-@pytest.mark.parametrize("bid", list(cases()))
+@pytest.mark.parametrize("bid", _EXPORTABLE)
 def test_comsol_material_order(exported, bid):
     """Background material (all domains) first, conductors / dielectrics after it (COMSOL: lower overrides upper)."""
     out, _ = exported
