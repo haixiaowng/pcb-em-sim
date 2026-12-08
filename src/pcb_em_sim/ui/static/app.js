@@ -5,6 +5,7 @@ import { BoardView, mapRange } from "./board.js";
 import { COLORMAPS } from "./colormaps.js";
 import { fmt, tick, displayUnit, prettyUnit, sig, mm, dur, esc, when } from "./format.js";
 import { initCompare } from "./compare.js";
+import { kv, compact, convText, provTable } from "./provenance.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -38,17 +39,6 @@ function toast(msg, err = false, ms = 4500) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 function showError(msg) { const e = $("#error-message"); e.textContent = msg; e.hidden = !msg; }
-function kv(rows) {
-  return `<table class="kv">${rows.filter((r) => r).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`).join("")}</table>`;
-}
-function compact(v, limit = 600) {
-  if (v === null || v === undefined) return "—";
-  if (typeof v === "string") return esc(v);
-  if (typeof v === "number") return esc(String(v));
-  let s = JSON.stringify(v);
-  if (s.length > limit) s = s.slice(0, limit) + " …";
-  return esc(s);
-}
 function download(url, name) {
   const a = document.createElement("a");
   a.href = url; if (name) a.download = name;
@@ -816,36 +806,6 @@ function selectFinding(f, fly = true) {
 function renderProvenanceEmpty() {
   $("#provenance").innerHTML = S.results ? `<div class="muted">Click a finding (or a table row on the Results tab) to see its number, provenance, suggestion and tier-2 refinement.</div>` :
     `<div class="muted">This run has no results.json${S.manifest?.status ? ` (status ${esc(S.manifest.status)})` : ""}.${S.manifest?.error ? `<pre>${esc(S.manifest.error)}</pre>` : ""}</div>`;
-}
-
-function convText(c) {
-  if (!c) return "—";
-  if (typeof c === "string" || typeof c === "number") return esc(String(c));
-  if (c.levels && Array.isArray(c.levels)) {
-    const lv = c.levels.map((l) => `${sig(l.value, 5)}${l.dofs ? ` (${l.dofs} DOFs)` : ""}`).join(" → ");
-    return esc(`${c.method || "levels"}: ${lv}` + (c.extrapolated !== undefined && c.extrapolated !== null ? `; extrapolated ${sig(c.extrapolated, 5)}` : "") +
-      (c.error_estimate_pct !== undefined && c.error_estimate_pct !== null ? `; error estimate ${sig(c.error_estimate_pct, 2)} %` : "") + (c.monotone === false ? " (non-monotone)" : ""));
-  }
-  const keys = Object.keys(c);
-  if (keys.length && keys.every((k) => c[k] && typeof c[k] === "object" && c[k].levels)) return keys.map((k) => `${esc(k)}: ${convText(c[k])}`).join("<br>");
-  return compact(c, 500);
-}
-
-function provTable(p) {
-  if (!p) return `<div class="muted small">no provenance</div>`;
-  const freq = p.frequency_hz === null || p.frequency_hz === undefined ? "DC / static" : fmt(p.frequency_hz, "Hz");
-  return kv([
-    ["Tier", esc(String(p.tier ?? "—"))],
-    ["Method", esc(p.method ?? "—")],
-    ["Solver", `${esc(p.solver ?? "—")}${p.solver_version ? ` <span class="muted">v${esc(p.solver_version)}</span>` : ""}`],
-    ["Mesh", compact(p.mesh, 400)],
-    ["DOFs", compact(p.dofs)],
-    ["Frequency", esc(freq)],
-    ["Boundary cond.", compact(p.boundary_conditions, 400)],
-    ["Convergence", convText(p.convergence)],
-    p.accuracy_note ? ["Accuracy", esc(p.accuracy_note)] : null,
-    ["Entities", compact(p.entities, 500)],
-  ]);
 }
 
 function regionText(r) { return Array.isArray(r) ? r.map((v) => Number(v).toFixed(3)).join(",") : String(r); }

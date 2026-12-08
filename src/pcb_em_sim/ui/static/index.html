@@ -199,6 +199,8 @@
           <label>Quantity <select id="cmp-qty"></select></label>
           <label>Layer <select id="cmp-layer"></select></label>
           <label>Third panel <select id="cmp-mode"><option value="diff">B − A (signed)</option><option value="rel">(B − A) / |A| (%)</option></select></label>
+          <label title="colour scale of the A and B panels (one shared scale)">A / B <select id="cmp-scale" data-testid="compare-scale"><option value="lin">linear</option><option value="log">log</option></select></label>
+          <label title="colour scale of the difference panel: symmetric log is linear within ±1 % of the colour range, logarithmic beyond">B − A <select id="cmp-dscale" data-testid="compare-dscale"><option value="lin">linear</option><option value="symlog">symlog</option></select></label>
           <label class="chk small"><input type="checkbox" id="cmp-smooth" checked> smooth</label>
           <label class="chk small" title="also draw the other copper layers (dimmed)"><input type="checkbox" id="cmp-others"> other layers</label>
           <button class="btn small" id="cmp-fit" title="fit (f)">Fit</button>
@@ -218,6 +220,10 @@
         <div class="card cmp-sum"><h2>Summary <span class="muted small">pcb-em-sim compare · every number from the two runs' results.json</span></h2><div id="cmp-summary"></div></div>
         <div class="card cmp-fd"><h2>Findings diff <span class="muted small">matched by physics, nets and location · click to fly there</span></h2><div class="table-wrap"><table id="cmp-findings" class="grid"></table></div></div>
         <div class="card cmp-rd"><h2>Result deltas <span class="muted small">IR drop, current density, loop L … A → B</span><label class="chk small"><input type="checkbox" id="cmp-scen"> re-simulated scenarios <span id="cmp-scen-n"></span></label></h2><div class="table-wrap"><table id="cmp-results" class="grid"></table></div></div>
+      </div>
+      <div class="card cmp-prov" id="cmp-prov" data-testid="compare-provenance">
+        <h2>Provenance A | B <span class="muted small" id="cmp-prov-sub">click a finding or a result delta: tier, method, solver, mesh, DOFs, frequency, boundary conditions, convergence and entities of both runs</span></h2>
+        <div id="cmp-prov-body" class="muted small">Nothing selected.</div>
       </div>
     </div>
   </div>

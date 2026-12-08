@@ -49,13 +49,17 @@ export function scalarize(map, opts) {
   const { lo, hi, log } = opts;
   const llo = Math.log10(lo), lspan = Math.log10(hi) - llo || 1;
   const span = hi - lo || 1;
+  // symmetric log (signed maps): opts.symlog = linear threshold; t = 1/2 ± log10(1 + |v|/c) / (2 log10(1 + R/c))
+  const sc = opts.symlog > 0 ? opts.symlog : 0;
+  const sL = sc ? Math.log10(1 + Math.max(Math.abs(lo), Math.abs(hi)) / sc) || 1 : 1;
   for (let j = 0; j < ny; j++) {
     const row = values[j];
     for (let i = 0; i < nx; i++) {
       const v = row[i];
       const o = (j * nx + i) * 2;
       if (v === null || v === undefined || Number.isNaN(v)) continue;
-      let t = log ? (Math.log10(Math.max(v, lo)) - llo) / lspan : (v - lo) / span;
+      let t = sc ? 0.5 + 0.5 * Math.sign(v) * Math.log10(1 + Math.abs(v) / sc) / sL
+        : log ? (Math.log10(Math.max(v, lo)) - llo) / lspan : (v - lo) / span;
       t = t < 0 ? 0 : t > 1 ? 1 : t;
       la[o] = Math.round(t * 255); la[o + 1] = 255;
     }
@@ -70,13 +74,17 @@ export function colorize(map, opts) {
   const { lo, hi, log } = opts;
   const llo = Math.log10(lo), lspan = Math.log10(hi) - llo || 1;
   const span = hi - lo || 1;
+  // symmetric log (signed maps): opts.symlog = linear threshold; t = 1/2 ± log10(1 + |v|/c) / (2 log10(1 + R/c))
+  const sc = opts.symlog > 0 ? opts.symlog : 0;
+  const sL = sc ? Math.log10(1 + Math.max(Math.abs(lo), Math.abs(hi)) / sc) || 1 : 1;
   for (let j = 0; j < ny; j++) {
     const row = values[j];
     for (let i = 0; i < nx; i++) {
       const v = row[i];
       const o = (j * nx + i) * 4;
       if (v === null || v === undefined || Number.isNaN(v)) { rgba[o + 3] = 0; continue; }
-      let t = log ? (Math.log10(Math.max(v, lo)) - llo) / lspan : (v - lo) / span;
+      let t = sc ? 0.5 + 0.5 * Math.sign(v) * Math.log10(1 + Math.abs(v) / sc) / sL
+        : log ? (Math.log10(Math.max(v, lo)) - llo) / lspan : (v - lo) / span;
       t = t < 0 ? 0 : t > 1 ? 1 : t;
       const k = Math.round(t * 255) * 3;
       rgba[o] = lut[k]; rgba[o + 1] = lut[k + 1]; rgba[o + 2] = lut[k + 2]; rgba[o + 3] = 255;

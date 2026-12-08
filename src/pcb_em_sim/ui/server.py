@@ -15,6 +15,7 @@ Layout of the runs folder::
 """
 from __future__ import annotations
 
+import html
 import io
 import json
 import os
@@ -1125,7 +1126,7 @@ def create_app(runs: Path):
     def compare_html(a: str, b: str, download: int = 0):
         out, err = _run_compare(a, b, html=True)
         if err:
-            return HTMLResponse(f"<p>{err}</p>", status_code=404)
+            return HTMLResponse(f"<p>{html.escape(str(err))}</p>", status_code=404)
         h = {"Content-Disposition": f"attachment; filename=\"compare_{a}__{b}.html\""} if download else {}
         return FileResponse(out / "compare.html", media_type="text/html", headers=h)
 

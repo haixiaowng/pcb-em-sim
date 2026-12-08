@@ -1,9 +1,10 @@
 // Compare view (J11): two runs side by side. Everything shown comes from compare.json, written by the engine
 // (`pcb-em-sim compare`, run on demand by GET /api/compare), and from the two runs' own map files; the UI only formats.
 // Three synced board views: run A, run B (one shared colour scale) and B - A (diverging) or the relative difference.
-import { BoardView } from "./board.js";
+import { BoardView, mapRange } from "./board.js";
 import { COLORMAPS } from "./colormaps.js";
-import { fmt, tick, displayUnit, prettyUnit, sig, esc, when } from "./format.js";
+import { fmt, tick, displayUnit, prettyUnit, sig, mm, esc, when } from "./format.js";
+import { kv, provTable } from "./provenance.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -129,6 +130,8 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
       C.doc = d.compare; C.mapBase = d.map_base; C.maps.clear(); C.sel = null;
       $("#cmp-html").href = d.html_url; $("#cmp-html").hidden = false;
       $("#cmp-html-dl").href = d.html_url + "?download=1"; $("#cmp-html-dl").hidden = false;
+      C.res = null; C.provToken = (C.provToken || 0) + 1;
+      $("#cmp-prov-body").className = "muted small"; $("#cmp-prov-body").textContent = "Nothing selected."; $("#cmp-prov").classList.remove("on");
       renderSummary(); renderFindings(); renderResults(); buildMapControls();
       view.hidden = false;                     // visible before the canvases size themselves
       await loadScenes(token);
@@ -186,7 +189,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
       const va = a ? a.value : f.a_result?.value, vb = b ? b.value : f.b_result?.value;
       const side = b || a;
       const sev = `${a ? `<span class="sev ${esc(a.severity)}">${esc(a.severity)}</span>` : "—"} → ${b ? `<span class="sev ${esc(b.severity)}">${esc(b.severity)}</span>` : "—"}`;
-      return `<tr class="click" data-k="${i}" data-testid="compare-finding" data-status="${esc(f.status)}" title="${esc([f.note, (f.changes || []).length ? "changed: " + f.changes.join(", ") : "", f.match ? "matched by " + f.match.by.join(" + ") : ""].filter(Boolean).join(" · "))}">
+      return `<tr class="click" data-k="${i}" data-testid="compare-finding" data-status="${esc(f.status)}">
         <td><span class="cmp-st ${esc(f.status)}">${STATUS_LABEL[f.status]}</span></td>
         <td class="cmp-title"><div class="clamp2">${esc(pretty(side.title || ""))}</div><div class="muted small">${esc(f.physics)} · ${esc((f.nets || []).join(", "))} · ${esc(side.location?.layer || "")}</div></td>
         <td class="sevcell">${sev}</td><td class="num${a ? "" : " muted"}" ${a ? "" : 'title="below the threshold in run A (no finding)"'}>${esc(fmt(va, u))}</td>
@@ -215,6 +218,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
   async function selectFinding(f, tr) {
     $$("#cmp-findings tr.sel, #cmp-results tr.sel").forEach((x) => x.classList.remove("sel"));
     tr?.classList.add("sel");
+    showProvenance({ kind: "finding", f });
     const side = f.b || f.a;
     const q = FINDING_FOR_MAP[f.quantity];
     const layer = side.location?.layer;
@@ -222,6 +226,73 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
       $("#cmp-qty").value = q; fillLayers(); $("#cmp-layer").value = layer; await showMap();
     }
     flyTo(side.location, f.nets);
+  }
+
+  // ------------------------------------------------------------------ provenance of both runs
+  // the full results.json entries (tier, method, solver + version, mesh, DOFs, frequency, boundary conditions,
+  // convergence, entities) of A and B side by side; fetched once per comparison, formatted only
+  async function runResults() {
+    const key = `${C.a}|${C.b}`;
+    if (C.res?.key === key) return C.res;
+    const get = async (id) => {
+      const r = await fetch(`/api/runs/${encodeURIComponent(id)}/results`); const d = await r.json();
+      if (d && d.ok === false) throw new Error(d.error);
+      return new Map((d.results || []).map((x) => [x.id, x]));
+    };
+    const [a, b] = await Promise.all([get(C.a), get(C.b)]);
+    C.res = { key, a, b };
+    return C.res;
+  }
+  function provSide(k, run, rid, r, extra) {
+    const head = `<div class="cmp-prov-h"><span class="cmp-ab">${k}</span><span class="mono">${esc(run)}</span></div>`;
+    if (!rid) return `<div class="cmp-prov-col" data-side="${k}">${head}${extra || ""}<div class="muted small">no counterpart result in run ${k}</div></div>`;
+    if (!r) return `<div class="cmp-prov-col" data-side="${k}">${head}${extra || ""}<div class="muted small">result ${esc(rid)} not in run ${k}'s results.json</div></div>`;
+    const loc = r.location || {};
+    return `<div class="cmp-prov-col" data-side="${k}" data-result-id="${esc(r.id)}">${head}${extra || ""}
+      <div><span class="big">${esc(fmt(r.value, r.unit, 4))}</span> <span class="muted small">${esc(r.quantity || "")}</span></div>
+      ${kv([["Result", `<span class="mono">${esc(r.id)}</span>`],
+        ["Location", loc.x_m !== undefined && loc.x_m !== null ? `${mm(loc.x_m)}, ${mm(loc.y_m)} mm · ${esc(loc.layer || "")}` : "—"],
+        ["Nets", esc((r.nets || []).join(", ") || "—")], r.scenario ? ["Scenario", esc(r.scenario)] : null])}
+      <div class="sect">Provenance</div>${provTable(r.provenance ? { tier: r.tier, ...r.provenance } : null)}</div>`;
+  }
+  function findingExtra(s) {
+    if (!s) return `<div class="muted small" style="margin-bottom:4px">no finding (below the threshold)</div>`;
+    return `<div class="small" style="margin-bottom:4px"><span class="sev ${esc(s.severity)}">${esc(s.severity)}</span> #${esc(String(s.rank ?? ""))} ${esc(pretty(s.title || ""))}${s.threshold ? ` <span class="muted">· threshold ${esc(s.threshold.name || "")} = ${esc(fmt(s.threshold.value, s.threshold.unit))}</span>` : ""}</div>
+      ${s.suggestion_text ? `<div class="sugg small"><b>${esc((s.suggestion_action || "suggestion").replace(/_/g, " "))}:</b> ${esc(s.suggestion_text)}</div>` : ""}`;
+  }
+  async function showProvenance(sel) {
+    const body = $("#cmp-prov-body"), card = $("#cmp-prov");
+    const token = (C.provToken = (C.provToken || 0) + 1);
+    let idA, idB, title, meta, exA = "", exB = "";
+    if (sel.kind === "finding") {
+      const f = sel.f;
+      idA = f.a?.result_id || f.a_result?.result_id; idB = f.b?.result_id || f.b_result?.result_id;
+      title = `${STATUS_LABEL[f.status]} finding · ${pretty((f.b || f.a)?.title || "")}`;
+      meta = [f.note, (f.changes || []).length ? "changed: " + f.changes.join(", ") : "", f.match ? "matched by " + f.match.by.join(" + ") : "",
+        f.delta_pct !== null && f.delta_pct !== undefined ? `Δ ${pct(f.delta_pct)}` : ""].filter(Boolean);
+      exA = findingExtra(f.a); exB = findingExtra(f.b);
+    } else {
+      const d = sel.d;
+      idA = d.id_a; idB = d.id_b;
+      title = `${d.label} · ${(d.nets || []).join(", ") || d.id_a}${d.scenario ? ` · scenario ${d.scenario}` : ""}`;
+      meta = [d.matched_by ? `matched by ${Array.isArray(d.matched_by) ? d.matched_by.join(" + ") : d.matched_by}` : "",
+        `Δ ${pct(d.delta_pct)}`, d.moved_m ? `moved ${sig(d.moved_m * 1e3, 3)} mm` : ""].filter(Boolean);
+    }
+    body.className = ""; body.innerHTML = `<div class="muted small">loading the two runs' results.json…</div>`;
+    try {
+      const R = await runResults();
+      if (token !== C.provToken) return;
+      const ra = idA ? R.a.get(idA) : null, rb = idB ? R.b.get(idB) : null;
+      const pa = ra?.provenance || {}, pb = rb?.provenance || {};
+      const same = ra && rb && ["method", "solver", "solver_version"].every((k) => pa[k] === pb[k]) && ra.tier === rb.tier;
+      body.innerHTML = `<div class="cmp-prov-title">${esc(title)}</div>
+        <div class="muted small cmp-prov-meta">${meta.map(esc).join(" · ")}${ra && rb ? ` · ${same ? "same tier, method and solver in both runs" : "<b class=\"warn\">tier, method or solver differ between the runs</b>"}` : ""}</div>
+        <div class="cmp-prov-cols provenance">${provSide("A", C.a, idA, ra, exA)}${provSide("B", C.b, idB, rb, exB)}</div>`;
+      card.classList.add("on");
+      card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    } catch (e) {
+      if (token === C.provToken) body.innerHTML = `<div class="error">provenance: ${esc(e.message)}</div>`;
+    }
   }
 
   // ------------------------------------------------------------------ result deltas
@@ -235,7 +306,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
       if (grp !== last) { rows.push(`<tr class="grp"><th colspan="5">${esc(d.label)}${d.scenario ? ` <span class="muted">(re-simulated ${esc(d.scenario)} scenario)</span>` : ""} <span class="muted small">${esc(prettyUnit(d.unit))}</span></th></tr>`); last = grp; }
       const w = d.delta_pct === null || d.delta_pct === undefined ? 0 : Math.min(40, Math.abs(d.delta_pct) * 0.4);
       const k = C.doc.result_diffs.indexOf(d);
-      rows.push(`<tr class="click" data-k="${k}" data-testid="compare-result" data-quantity="${esc(d.quantity)}" data-a="${d.a}" data-b="${d.b}" title="${esc(d.id_a)}${d.id_b !== d.id_a ? " / " + esc(d.id_b) : ""} · tier ${esc(String(d.tier_a))} · ${esc(d.provenance_a?.method || "")}">
+      rows.push(`<tr class="click" data-k="${k}" data-testid="compare-result" data-quantity="${esc(d.quantity)}" data-a="${d.a}" data-b="${d.b}">
         <td>${esc((d.nets || []).join(", ") || d.id_a)}${d.scenario ? ` <span class="tag">${esc(d.id_a.split(":").slice(2).join(":"))}</span>` : ""}</td><td class="small muted">${esc(d.location?.layer || "")}</td>
         <td class="num">${esc(fmt(d.a, d.unit))}</td><td class="num">${esc(fmt(d.b, d.unit))}</td>
         <td class="num ${cls(d.better)}">${pct(d.delta_pct)}<span class="dbar ${cls(d.better) || "neutral"}" style="width:${w}px"></span></td></tr>`);
@@ -245,6 +316,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
       const d = C.doc.result_diffs[+tr.dataset.k];
       $$("#cmp-findings tr.sel, #cmp-results tr.sel").forEach((x) => x.classList.remove("sel"));
       tr.classList.add("sel");
+      showProvenance({ kind: "result", d });
       const q = FINDING_FOR_MAP[d.quantity], layer = d.location?.layer;
       if (q && layer && C.doc.map_diffs.some((m) => m.quantity === q && m.layer === layer)) { $("#cmp-qty").value = q; fillLayers(); $("#cmp-layer").value = layer; await showMap(); }
       flyTo(d.location, d.nets);
@@ -305,17 +377,24 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
         L.visible = on || others; L.opacity = on ? 0.3 : 0.2;
         v.setLayerVisible(i, L.visible);
       }));
-      const base = { lo, hi, log: false, cmap, signed: false, alpha: 0.9, smooth, clip };
+      // A / B: one shared scale, linear or log (log: floor at 1e-4 of the peak, as in the main field-map viewer)
+      const logAB = $("#cmp-scale").value === "log";
+      const rl = logAB ? mapRange({ min: Math.min(m.a_min ?? 0, m.b_min ?? 0), max: hi }, "log") : null;
+      const base = { lo: logAB ? rl.lo : lo, hi: logAB ? rl.hi : hi, log: logAB, cmap, signed: false, alpha: 0.9, smooth, clip };
       C.views[0].setFieldMap(ma, base);
       C.views[1].setFieldMap(mb, base);
       const r = (C.rel ? m.rel_range_abs : m.range_abs) || Math.max(Math.abs(md.min), Math.abs(md.max)) || 1;
-      C.views[2].setFieldMap(md, { lo: -r, hi: r, log: false, signed: true, alpha: 0.95, smooth, clip });
+      // B − A: linear or symmetric log (linear within ±1 % of the colour range, logarithmic beyond)
+      const symlog = $("#cmp-dscale").value === "symlog" ? r / 100 : 0;
+      C.views[2].setFieldMap(md, { lo: -r, hi: r, log: false, symlog, signed: true, alpha: 0.95, smooth, clip });
       const u = m.unit;
-      colorbar($("#cmp-cb-a"), { lo, hi, unit: u, cmap, label: `${QTY[m.quantity] || m.quantity} · A and B share this scale`, min: m.a_min, max: m.a_max });
-      colorbar($("#cmp-cb-b"), { lo, hi, unit: u, cmap, label: `${QTY[m.quantity] || m.quantity} · A and B share this scale`, min: m.b_min, max: m.b_max });
+      const abLabel = `${QTY[m.quantity] || m.quantity} · ${logAB ? "log" : "linear"} · A and B share this scale`;
+      colorbar($("#cmp-cb-a"), { lo: base.lo, hi: base.hi, log: logAB, floored: rl?.floored, unit: u, cmap, label: abLabel, min: m.a_min, max: m.a_max });
+      colorbar($("#cmp-cb-b"), { lo: base.lo, hi: base.hi, log: logAB, floored: rl?.floored, unit: u, cmap, label: abLabel, min: m.b_min, max: m.b_max });
+      const sl = symlog ? ` · symlog (linear within ±${fmt(symlog, C.rel ? "%" : u, 2)})` : "";
       colorbar($("#cmp-cb-d"), C.rel
-        ? { lo: -r, hi: r, unit: "%", cmap: "coolwarm", signed: true, label: `(B − A) / |A| · where |A| ≥ ${fmt(m.rel_floor, u)}`, min: m.rel_min, max: m.rel_max, robust: true }
-        : { lo: -r, hi: r, unit: u, cmap: "coolwarm", signed: true, label: "B − A · red higher in B, blue lower", min: m.min, max: m.max, robust: true });
+        ? { lo: -r, hi: r, symlog, unit: "%", cmap: "coolwarm", signed: true, label: `(B − A) / |A| · where |A| ≥ ${fmt(m.rel_floor, u)}${sl}`, min: m.rel_min, max: m.rel_max, robust: true }
+        : { lo: -r, hi: r, symlog, unit: u, cmap: "coolwarm", signed: true, label: `B − A · red higher in B, blue lower${sl}`, min: m.min, max: m.max, robust: true });
       $("#cmp-title-a").textContent = `A · ${C.a} · ${m.layer}`;
       $("#cmp-title-b").textContent = `B · ${C.b} · ${m.layer}`;
       $("#cmp-title-d").textContent = C.rel ? `relative difference (B − A) / |A| · ${m.layer}` : `difference B − A · ${m.layer}`;
@@ -325,14 +404,21 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
   }
   function colorbar(el, o) {
     el.setAttribute("data-unit", o.unit); el.setAttribute("data-min", String(o.min)); el.setAttribute("data-max", String(o.max));
+    el.setAttribute("data-scale", o.symlog ? "symlog" : o.log ? "log" : "linear");
+    // tick value at colour position t: the inverse of the mapping in board.js scalarize()
+    const at = (t) => {
+      if (o.symlog) { const L = Math.log10(1 + Math.max(Math.abs(o.lo), Math.abs(o.hi)) / o.symlog), s = 2 * t - 1; return Math.sign(s) * o.symlog * (10 ** (Math.abs(s) * L) - 1); }
+      if (o.log) return 10 ** (Math.log10(o.lo) + t * (Math.log10(o.hi) - Math.log10(o.lo)));
+      return o.lo + t * (o.hi - o.lo);
+    };
     const ticks = [];
     for (let k = 0; k <= 4; k++) {
-      const t = k / 4, v = o.lo + t * (o.hi - o.lo);
+      const t = k / 4, v = at(t);
       ticks.push(`<span style="left:${t * 100}%">${Math.abs(v) < 1e-9 * Math.max(Math.abs(o.lo), Math.abs(o.hi)) ? "0" : tick(v, o.unit)}</span>`);
     }
     el.innerHTML = `<div class="cb-head"><span>${esc(o.label)}</span><span class="cb-unit">[${esc(displayUnit(o.unit))}]</span></div>
       <canvas width="256" height="1"></canvas><div class="cb-ticks">${ticks.join("")}</div>
-      <div class="cb-range">min ${esc(fmt(o.min, o.unit, 3))} · max ${esc(fmt(o.max, o.unit, 3))}${o.robust ? " · colour ±" + esc(fmt(o.hi, o.unit, 3)) + " (99.5th pct; extremes saturate)" : ""}</div>`;
+      <div class="cb-range">min ${esc(fmt(o.min, o.unit, 3))} · max ${esc(fmt(o.max, o.unit, 3))}${o.robust ? " · colour ±" + esc(fmt(o.hi, o.unit, 3)) + " (99.5th pct; extremes saturate)" : ""}${o.floored ? " · log floor 10⁻⁴ × peak" : ""}</div>`;
     const c = $("canvas", el).getContext("2d"), lut = COLORMAPS[o.cmap], img = c.createImageData(256, 1);
     for (let i = 0; i < 256; i++) img.data.set([lut[3 * i], lut[3 * i + 1], lut[3 * i + 2], 255], 4 * i);
     c.putImageData(img, 0, 0);
@@ -374,7 +460,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
     $$(".cmp-goto", el).forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); flyTo({ x_m: +a.dataset.x, y_m: +a.dataset.y, layer: m.layer }, [], null); }));
   }
   $("#cmp-qty").addEventListener("change", () => { fillLayers(); showMap(); });
-  for (const id of ["#cmp-layer", "#cmp-mode", "#cmp-smooth", "#cmp-others"]) $(id).addEventListener("change", showMap);
+  for (const id of ["#cmp-layer", "#cmp-mode", "#cmp-scale", "#cmp-dscale", "#cmp-smooth", "#cmp-others"]) $(id).addEventListener("change", showMap);
   $("#cmp-fit").addEventListener("click", () => { C.views[0]?.fit(); });
 
   document.addEventListener("keydown", (e) => {

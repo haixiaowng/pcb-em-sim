@@ -357,3 +357,13 @@ td.barcell { width: 66px; }
 #cmp-maptable td.sel { background: rgba(77,163,255,.16); box-shadow: inset 0 0 0 1px var(--accent); }
 #cmp-maptable th.rowh { position: static; text-align: left; color: var(--text); font-weight: 600; background: var(--panel2); }
 #cmp-maptable .dbar { margin-left: 6px; }
+/* compare: provenance of both runs (click a finding or a result delta) */
+.cmp-prov { margin-top: 10px; }
+.cmp-prov.on { box-shadow: inset 0 0 0 1px var(--line2); }
+.cmp-prov-title { font-weight: 600; margin-bottom: 2px; }
+.cmp-prov-meta { margin-bottom: 8px; }
+.cmp-prov-meta .warn { color: #ffcf99; }
+.cmp-prov-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cmp-prov-col { background: var(--panel2); border: 1px solid var(--line2); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+.cmp-prov-h { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+@media (max-width: 900px) { .cmp-prov-cols { grid-template-columns: 1fr; } }
