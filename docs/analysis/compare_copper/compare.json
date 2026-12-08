@@ -1,14 +1,14 @@
 {
  "schema": "pcbem.compare/1",
  "tool_version": "0.2.0",
- "created": "2026-12-08T14:38:56+0100",
+ "created": "2026-12-08T15:34:51+0100",
  "run_a": {
   "run_id": "mppt_35um",
-  "path": "/private/tmp/j11/ex/mppt_35um",
+  "path": "runs/compare_examples/mppt_35um",
   "board": "mppt-2420-hc",
   "board_sha256": "9cc787c4bf72e3a620f9054a10706196fd90bd5cfd4e7b544694c52b9341b28b",
-  "board_path": "/Users/haixi/mimiteam-projects/pcb-em-sim/examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
-  "created": "2026-12-08T14:37:21+01:00",
+  "board_path": "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+  "created": "2026-12-08T15:23:47+01:00",
   "status": "done",
   "profile": "smoke",
   "analyses": [
@@ -17,27 +17,27 @@
   "stackup": null,
   "overrides": null,
   "thresholds": "packaged config/thresholds.yaml",
-  "wall_time_s": 18.76,
+  "wall_time_s": 57.41,
   "tool_version": "0.2.0",
   "n_findings": 3,
   "n_results": 12
  },
  "run_b": {
   "run_id": "mppt_70um",
-  "path": "/private/tmp/j11/ex/mppt_70um",
+  "path": "runs/compare_examples/mppt_70um",
   "board": "mppt-2420-hc",
   "board_sha256": "9cc787c4bf72e3a620f9054a10706196fd90bd5cfd4e7b544694c52b9341b28b",
-  "board_path": "/Users/haixi/mimiteam-projects/pcb-em-sim/examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
-  "created": "2026-12-08T14:37:40+01:00",
+  "board_path": "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+  "created": "2026-12-08T15:24:45+01:00",
   "status": "done",
   "profile": "smoke",
   "analyses": [
    "dc"
   ],
-  "stackup": "/tmp/j11/ex/stackup_70um.yaml",
+  "stackup": "runs/compare_examples/stackup_70um.yaml",
   "overrides": null,
   "thresholds": "packaged config/thresholds.yaml",
-  "wall_time_s": 17.88,
+  "wall_time_s": 61.76,
   "tool_version": "0.2.0",
   "n_findings": 2,
   "n_results": 10
@@ -48,7 +48,7 @@
    "category": "settings",
    "field": "stackup",
    "a": null,
-   "b": "/tmp/j11/ex/stackup_70um.yaml"
+   "b": "runs/compare_examples/stackup_70um.yaml"
   },
   {
    "category": "stackup",

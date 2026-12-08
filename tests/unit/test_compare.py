@@ -210,6 +210,9 @@ def test_ui_compare_api(pair):
     runs = c.get("/api/runs").json()["runs"]
     assert {x["run_id"] for x in runs} == {"a", "b"}         # the comparison folder is not listed as a run
     assert not math.isnan(md["l2_rel"])
+    # the compare.html error page escapes the message (it may echo a run id)
+    e = c.get("/api/compare/a/%3Cimg%20src%3Dx%3E/compare.html")
+    assert e.status_code == 404 and "<img" not in e.text and "&lt;img" in e.text
 
 
 def test_geometry_change_on_a_different_grid(tmp_path):

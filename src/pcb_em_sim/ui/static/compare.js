@@ -288,8 +288,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
       body.innerHTML = `<div class="cmp-prov-title">${esc(title)}</div>
         <div class="muted small cmp-prov-meta">${meta.map(esc).join(" · ")}${ra && rb ? ` · ${same ? "same tier, method and solver in both runs" : "<b class=\"warn\">tier, method or solver differ between the runs</b>"}` : ""}</div>
         <div class="cmp-prov-cols provenance">${provSide("A", C.a, idA, ra, exA)}${provSide("B", C.b, idB, rb, exB)}</div>`;
-      card.classList.add("on");
-      card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      card.classList.add("on");             // no auto-scroll: the click also flies the maps above to this spot
     } catch (e) {
       if (token === C.provToken) body.innerHTML = `<div class="error">provenance: ${esc(e.message)}</div>`;
     }

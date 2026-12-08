@@ -1,0 +1,638 @@
+{
+ "schema": "pcbem.compare/1",
+ "tool_version": "0.2.0",
+ "created": "2026-12-08T15:35:26+0100",
+ "run_a": {
+  "run_id": "mppt_loop",
+  "path": "runs/compare_examples/mppt_loop",
+  "board": "mppt-2420-hc",
+  "board_sha256": "9cc787c4bf72e3a620f9054a10706196fd90bd5cfd4e7b544694c52b9341b28b",
+  "board_path": "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+  "created": "2026-12-08T15:26:50+01:00",
+  "status": "done",
+  "profile": "smoke",
+  "analyses": [
+   "loops"
+  ],
+  "stackup": null,
+  "overrides": null,
+  "thresholds": "runs/compare_examples/thresholds_loop.yaml",
+  "wall_time_s": 105.5,
+  "tool_version": "0.2.0",
+  "n_findings": 1,
+  "n_results": 6
+ },
+ "run_b": {
+  "run_id": "mppt_loop_plane0p2",
+  "path": "runs/compare_examples/mppt_loop_plane0p2",
+  "board": "mppt-2420-hc",
+  "board_sha256": "9cc787c4bf72e3a620f9054a10706196fd90bd5cfd4e7b544694c52b9341b28b",
+  "board_path": "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+  "created": "2026-12-08T15:28:36+01:00",
+  "status": "done",
+  "profile": "smoke",
+  "analyses": [
+   "loops"
+  ],
+  "stackup": "runs/compare_examples/stackup_loop_plane.yaml",
+  "overrides": null,
+  "thresholds": "runs/compare_examples/thresholds_loop.yaml",
+  "wall_time_s": 130.52,
+  "tool_version": "0.2.0",
+  "n_findings": 1,
+  "n_results": 6
+ },
+ "same_board": true,
+ "input_diffs": [
+  {
+   "category": "settings",
+   "field": "stackup",
+   "a": null,
+   "b": "runs/compare_examples/stackup_loop_plane.yaml"
+  },
+  {
+   "category": "stackup",
+   "field": "dielectric #1 (dielectric 1 / d1).thickness_m",
+   "a": 0.0004866666666666667,
+   "b": 0.0002,
+   "unit": "m",
+   "layer": "dielectric #1 (dielectric 1 / d1)",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "dielectric #2 (dielectric 2 / d2).thickness_m",
+   "a": 0.0004866666666666667,
+   "b": 0.000774,
+   "unit": "m",
+   "layer": "dielectric #2 (dielectric 2 / d2)",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "dielectric #3 (dielectric 3 / d3).thickness_m",
+   "a": 0.0004866666666666667,
+   "b": 0.000487,
+   "unit": "m",
+   "layer": "dielectric #3 (dielectric 3 / d3)",
+   "source_a": "default",
+   "source_b": "user"
+  }
+ ],
+ "notes": [],
+ "summary": {
+  "findings": {
+   "added": 0,
+   "removed": 0,
+   "changed": 1,
+   "unchanged": 0
+  },
+  "n_findings_a": 1,
+  "n_findings_b": 1,
+  "n_result_diffs": 6,
+  "n_map_diffs": 1,
+  "results_only_a": 0,
+  "results_only_b": 0,
+  "headline": [
+   "Findings: 0 resolved, 0 new, 1 changed, 0 unchanged",
+   "loop inductance (2): -9.8 % to -2.3 %; largest on /DCDC_HV+, /DC/DC/SW_NODE, GND: 2.67 nH -> 2.41 nH",
+   "loop resistance (1): -3.1 %; largest on /DCDC_HV+, /DC/DC/SW_NODE, GND: 1.39 m\u03a9 -> 1.35 m\u03a9",
+   "peak |H| (1): -5.7 %; largest on /DCDC_HV+, /DC/DC/SW_NODE, GND: 156 A/m -> 147 A/m"
+  ]
+ },
+ "findings_diff": {
+  "added": [],
+  "removed": [],
+  "changed": [
+   {
+    "status": "changed",
+    "physics": "loops",
+    "quantity": "loop_L",
+    "nets": [
+     "/DC/DC/SW_NODE",
+     "/DCDC_HV+",
+     "GND"
+    ],
+    "title": "Commutation loop input capacitor C3 (1\u00b5F) -> Q1 -> Q2 -> GND return: 2.41 nH at 1 MHz (5.39 nH DC)",
+    "a": {
+     "id": "loops:loop_L:buck_Q1_Q2_commutation:1MHz",
+     "rank": 1,
+     "severity": "medium",
+     "title": "Commutation loop input capacitor C3 (1\u00b5F) -> Q1 -> Q2 -> GND return: 2.67 nH at 1 MHz (5.51 nH DC)",
+     "value": 2.6661105180064913e-09,
+     "unit": "H",
+     "result_id": "loop_L:buck_Q1_Q2_commutation:1MHz",
+     "location": {
+      "x_m": 0.12499500000000001,
+      "y_m": 0.082765,
+      "layer": "Top",
+      "bbox_m": [
+       0.12134,
+       0.07688,
+       0.12865000000000001,
+       0.08865
+      ]
+     },
+     "threshold": {
+      "name": "loop_L_max",
+      "value": 2.5e-09,
+      "unit": "H"
+     },
+     "nets": [
+      "/DCDC_HV+",
+      "/DC/DC/SW_NODE",
+      "GND"
+     ],
+     "ratio_to_threshold": 1.0664442072025966,
+     "suggestion_action": "add_capacitor",
+     "suggestion_text": "Shrink the commutation loop: C3 pad 1 is 4.3 mm from Q1.2 and pad 2 9.7 mm from Q2.3; place C3 (or an extra 100 nF 0603/0805 in parallel) directly across the switch pads and return its ground through 4 vias into the adjacent plane. Re-simulated (tier-1 PEEC, C3 moved 4.2 mm towards Q1/Q2 (to (125.44, 84.69) mm, onto the same /DCDC_HV+ / GND copper) after moving R1 out of the way (small parts and tracks not on any hot loop's nets)): 2.67 -> 2.67 nH at 1 MHz (-0.3 % lower): only 4.2 mm of the move is free of other pads, and what remains is set by the switch packages and their spacing (Q1 to Q2) and the return path under them, not by the capacitor position. Re-simulated (tier-1 PEEC): an extra 100 nF 0603 across Q1/Q2 at (126.20, 86.57) mm on Bottom, bridging the /DCDC_HV+ and GND copper where they meet next to the switches, gives 2.42 nH at 1 MHz for the loop through it (9 % lower than 2.67 nH; an upper bound, C3 in parallel lowers it further)."
+    },
+    "b": {
+     "id": "loops:loop_L:buck_Q1_Q2_commutation:1MHz",
+     "rank": 1,
+     "severity": "low",
+     "title": "Commutation loop input capacitor C3 (1\u00b5F) -> Q1 -> Q2 -> GND return: 2.41 nH at 1 MHz (5.39 nH DC)",
+     "value": 2.405624471952806e-09,
+     "unit": "H",
+     "result_id": "loop_L:buck_Q1_Q2_commutation:1MHz",
+     "location": {
+      "x_m": 0.12499500000000001,
+      "y_m": 0.082765,
+      "layer": "Top",
+      "bbox_m": [
+       0.12134,
+       0.07688,
+       0.12865000000000001,
+       0.08865
+      ]
+     },
+     "threshold": {
+      "name": "loop_L_max",
+      "value": 2.5e-09,
+      "unit": "H"
+     },
+     "nets": [
+      "/DCDC_HV+",
+      "/DC/DC/SW_NODE",
+      "GND"
+     ],
+     "ratio_to_threshold": 0.9622497887811223,
+     "suggestion_action": "move_component",
+     "suggestion_text": "Shrink the commutation loop: C3 pad 1 is 4.3 mm from Q1.2 and pad 2 9.7 mm from Q2.3; place C3 (or an extra 100 nF 0603/0805 in parallel) directly across the switch pads and return its ground through 4 vias into the adjacent plane. Re-simulated (tier-1 PEEC, C3 moved 4.2 mm towards Q1/Q2 (to (125.44, 84.69) mm, onto the same /DCDC_HV+ / GND copper) after moving R1 out of the way (small parts and tracks not on any hot loop's nets)): 2.41 -> 2.41 nH at 1 MHz (-0.3 % lower): only 4.2 mm of the move is free of other pads, and what remains is set by the switch packages and their spacing (Q1 to Q2) and the return path under them, not by the capacitor position. Re-simulated (tier-1 PEEC): an extra 100 nF 0603 across Q1/Q2 at (126.20, 86.57) mm on Bottom, bridging the /DCDC_HV+ and GND copper where they meet next to the switches, gives 2.45 nH at 1 MHz for the loop through it (2 % higher than 2.41 nH; an upper bound, C3 in parallel lowers it further)."
+    },
+    "unit": "H",
+    "delta_pct": -9.770264371803174,
+    "better": true,
+    "distance_m": 0.0,
+    "changes": [
+     "value",
+     "severity",
+     "suggestion"
+    ],
+    "severity_change": "medium -> low",
+    "match": {
+     "by": [
+      "id",
+      "nets",
+      "location",
+      "layer"
+     ],
+     "score": 6.3
+    }
+   }
+  ],
+  "unchanged": []
+ },
+ "result_diffs": [
+  {
+   "quantity": "loop_L",
+   "label": "loop inductance",
+   "id_a": "loop_L:buck_Q1_Q2_commutation:1MHz",
+   "id_b": "loop_L:buck_Q1_Q2_commutation:1MHz",
+   "a": 2.6661105180064913e-09,
+   "b": 2.405624471952806e-09,
+   "unit": "H",
+   "delta": -2.6048604605368526e-10,
+   "delta_pct": -9.770264371803174,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+",
+    "/DC/DC/SW_NODE",
+    "GND"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "location_b": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3147,
+    "mesh": "6828 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3147,
+    "mesh": "6828 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "loop_L",
+   "label": "loop inductance",
+   "id_a": "loop_L:buck_Q1_Q2_commutation:dc",
+   "id_b": "loop_L:buck_Q1_Q2_commutation:dc",
+   "a": 5.514473097146882e-09,
+   "b": 5.389367031514845e-09,
+   "unit": "H",
+   "delta": -1.2510606563203707e-10,
+   "delta_pct": -2.268685755249497,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+",
+    "/DC/DC/SW_NODE",
+    "GND"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "location_b": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3147,
+    "mesh": "6828 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3147,
+    "mesh": "6828 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "loop_R",
+   "label": "loop resistance",
+   "id_a": "loop_R:buck_Q1_Q2_commutation:dc",
+   "id_b": "loop_R:buck_Q1_Q2_commutation:dc",
+   "a": 0.0013928142077748332,
+   "b": 0.0013499133988476117,
+   "unit": "ohm",
+   "delta": -4.2900808927221444e-05,
+   "delta_pct": -3.080153023120003,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+",
+    "/DC/DC/SW_NODE",
+    "GND"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "location_b": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3147,
+    "mesh": "6828 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3147,
+    "mesh": "6828 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "H_peak",
+   "label": "peak |H|",
+   "id_a": "H_peak:buck_Q1_Q2_commutation",
+   "id_b": "H_peak:buck_Q1_Q2_commutation",
+   "a": 156.02399409145056,
+   "b": 147.15239256290215,
+   "unit": "A/m",
+   "delta": -8.87160152854841,
+   "delta_pct": -5.686049495277301,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+",
+    "/DC/DC/SW_NODE",
+    "GND"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.127245,
+    "y_m": 0.0872675,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "location_b": {
+    "x_m": 0.122745,
+    "y_m": 0.08126749999999999,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "moved_m": 0.007499999999999998,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "Biot-Savart field of the tier-1 PEEC filament currents (peak phasor) at 1 mm above the top copper, scaled to the stage current 20 A",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3147,
+    "mesh": "6828 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "Biot-Savart field of the tier-1 PEEC filament currents (peak phasor) at 1 mm above the top copper, scaled to the stage current 20 A",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3147,
+    "mesh": "6828 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "loop_L",
+   "label": "loop inductance",
+   "id_a": "loop_L:buck_Q1_Q2_commutation:after_move_C3",
+   "id_b": "loop_L:buck_Q1_Q2_commutation:after_move_C3",
+   "a": 2.6731922593807508e-09,
+   "b": 2.4117733209912347e-09,
+   "unit": "H",
+   "delta": -2.614189383895161e-10,
+   "delta_pct": -9.779279341848543,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+",
+    "/DC/DC/SW_NODE",
+    "GND"
+   ],
+   "scenario": "after",
+   "location": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "location_b": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3145,
+    "mesh": "6825 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 3145,
+    "mesh": "6825 filaments, 3688 nodes, grid 35 x 45 cells, 0.571 mm at the port/switch pads graded to 2.85 mm, window 30.0 x 30.0 mm"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "loop_L",
+   "label": "loop inductance",
+   "id_a": "loop_L:buck_Q1_Q2_commutation:after_extra_cap",
+   "id_b": "loop_L:buck_Q1_Q2_commutation:after_extra_cap",
+   "a": 2.4206637660234084e-09,
+   "b": 2.453973379298922e-09,
+   "unit": "H",
+   "delta": 3.330961327551351e-11,
+   "delta_pct": 1.3760528720696106,
+   "better": false,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+",
+    "/DC/DC/SW_NODE",
+    "GND"
+   ],
+   "scenario": "after",
+   "location": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "location_b": {
+    "x_m": 0.12499500000000001,
+    "y_m": 0.082765,
+    "layer": "Top",
+    "bbox_m": [
+     0.12134,
+     0.07688,
+     0.12865000000000001,
+     0.08865
+    ]
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 2982,
+    "mesh": "6467 filaments, 3491 nodes, grid 37 x 41 cells, 0.69 mm at the port/switch pads graded to 3.45 mm, window 30.0 x 30.0 mm"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "tier-1 sheet-grid filament PEEC (FastHenry-style: copper of the loop nets on every layer as cell grids, via barrels, pad-sized equipotential port, closed switches as shorts); L = Im(Z)/omega (DC: I^T Lp I)",
+    "solver": "pcb-em-sim PEEC (filament partial inductances + dense mesh-current LU)",
+    "dofs": 2982,
+    "mesh": "6467 filaments, 3491 nodes, grid 37 x 41 cells, 0.69 mm at the port/switch pads graded to 3.45 mm, window 30.0 x 30.0 mm"
+   },
+   "matched_by": "id"
+  }
+ ],
+ "results_only_a": [],
+ "results_only_b": [],
+ "map_diffs": [
+  {
+   "id": "diff_H_buck_Q1_Q2_commutation",
+   "map_id_a": "H_buck_Q1_Q2_commutation",
+   "map_id_b": "H_buck_Q1_Q2_commutation",
+   "layer": "Top",
+   "quantity": "H",
+   "label": "|H|",
+   "unit": "A/m",
+   "file": "maps/diff_H_buck_Q1_Q2_commutation.json",
+   "min": -35.391000000000005,
+   "max": 3.028500000000001,
+   "range_abs": 33.49019999999998,
+   "rel_file": "maps/rel_H_buck_Q1_Q2_commutation.json",
+   "rel_unit": "%",
+   "rel_min": -32.39369534153859,
+   "rel_max": 119.19039304732502,
+   "rel_range_abs": 108.2800383600881,
+   "rel_floor": 1.56024,
+   "height_m": 0.001,
+   "loop": "buck_Q1_Q2_commutation",
+   "description": "|H| 1 mm above Top (loop buck_Q1_Q2_commutation)",
+   "resampled": false,
+   "a_min": 1.7014671138209598,
+   "a_max": 156.02399415118566,
+   "b_min": 1.3261755388190108,
+   "b_max": 147.1523925306402,
+   "a_peak": 156.024,
+   "b_peak": 147.152,
+   "peak_delta_pct": -5.686304671076254,
+   "mean_delta": -3.871038578227246,
+   "l2_rel": 0.1669851575609369,
+   "n_cells": 1681,
+   "n_only_a": 0,
+   "n_only_b": 0,
+   "max_increase": {
+    "value": 3.028500000000001,
+    "x_m": 0.112245,
+    "y_m": 0.0707675
+   },
+   "max_decrease": {
+    "value": -35.391000000000005,
+    "x_m": 0.127245,
+    "y_m": 0.08951750000000001
+   },
+   "provenance": {
+    "method": "difference of two runs' field maps: B resampled onto A's grid (same grid, no resampling), then B - A",
+    "solver": "pcb-em-sim 0.2.0 compare (no new solve)",
+    "source_provenance_a": "Biot-Savart of the PEEC filament currents",
+    "source_provenance_b": "Biot-Savart of the PEEC filament currents",
+    "entities": [
+     {
+      "run_id": "mppt_loop",
+      "map_id": "H_buck_Q1_Q2_commutation",
+      "file": "maps/H_buck_Q1_Q2_commutation.json"
+     },
+     {
+      "run_id": "mppt_loop_plane0p2",
+      "map_id": "H_buck_Q1_Q2_commutation",
+      "file": "maps/H_buck_Q1_Q2_commutation.json"
+     }
+    ]
+   }
+  }
+ ],
+ "maps_not_compared": [],
+ "method": {
+  "findings": "matched within physics + result quantity: identical id, else net overlap (Jaccard) and location within 15 mm; changed = |delta| >= 1 %, a severity change or a move > 0.5 mm",
+  "results": "matched by result id, else by quantity + nets + scenario + loop (nearest location); delta_pct = 100 (b - a) / |a|",
+  "maps": "B resampled onto A's grid (normalised bilinear), signed difference B - A; relative difference 100 (B - A) / |A| where |A| >= 1% of max |A|; l2_rel = ||B - A||_2 / ||A||_2 over the cells both maps cover; colour range = 99.5th percentile of |difference|",
+  "physics": "none: every number is a value from one of the two results.json files or arithmetic on two"
+ }
+}

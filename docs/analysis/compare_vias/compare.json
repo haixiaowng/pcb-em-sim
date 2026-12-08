@@ -1,14 +1,14 @@
 {
  "schema": "pcbem.compare/1",
  "tool_version": "0.2.0",
- "created": "2026-12-08T14:38:59+0100",
+ "created": "2026-12-08T15:35:12+0100",
  "run_a": {
   "run_id": "mppt_35um",
-  "path": "/private/tmp/j11/ex/mppt_35um",
+  "path": "runs/compare_examples/mppt_35um",
   "board": "mppt-2420-hc",
   "board_sha256": "9cc787c4bf72e3a620f9054a10706196fd90bd5cfd4e7b544694c52b9341b28b",
-  "board_path": "/Users/haixi/mimiteam-projects/pcb-em-sim/examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
-  "created": "2026-12-08T14:37:21+01:00",
+  "board_path": "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+  "created": "2026-12-08T15:23:47+01:00",
   "status": "done",
   "profile": "smoke",
   "analyses": [
@@ -17,18 +17,18 @@
   "stackup": null,
   "overrides": null,
   "thresholds": "packaged config/thresholds.yaml",
-  "wall_time_s": 18.76,
+  "wall_time_s": 57.41,
   "tool_version": "0.2.0",
   "n_findings": 3,
   "n_results": 12
  },
  "run_b": {
   "run_id": "mppt_35um_vias",
-  "path": "/private/tmp/j11/ex/mppt_35um_vias",
+  "path": "runs/compare_examples/mppt_35um_vias",
   "board": "mppt-2420-hc_vias",
   "board_sha256": "6aa857649f6b862ae88f8eaf70cbff1b9587e54068f532c5d1eac2109eadaf1b",
-  "board_path": "/private/tmp/j11/ex/mppt-2420-hc_vias.kicad_pcb",
-  "created": "2026-12-08T14:37:58+01:00",
+  "board_path": "runs/compare_examples/mppt-2420-hc_vias.kicad_pcb",
+  "created": "2026-12-08T15:25:47+01:00",
   "status": "done",
   "profile": "smoke",
   "analyses": [
@@ -37,18 +37,18 @@
   "stackup": null,
   "overrides": null,
   "thresholds": "packaged config/thresholds.yaml",
-  "wall_time_s": 19.35,
+  "wall_time_s": 62.71,
   "tool_version": "0.2.0",
   "n_findings": 3,
-  "n_results": 10
+  "n_results": 8
  },
  "same_board": false,
  "input_diffs": [
   {
    "category": "board",
    "field": "board file",
-   "a": "/Users/haixi/mimiteam-projects/pcb-em-sim/examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
-   "b": "/private/tmp/j11/ex/mppt-2420-hc_vias.kicad_pcb",
+   "a": "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+   "b": "runs/compare_examples/mppt-2420-hc_vias.kicad_pcb",
    "note": "different board files (sha256 differ): geometry changes are compared by matching"
   }
  ],
@@ -64,9 +64,9 @@
   },
   "n_findings_a": 3,
   "n_findings_b": 3,
-  "n_result_diffs": 10,
+  "n_result_diffs": 8,
   "n_map_diffs": 8,
-  "results_only_a": 2,
+  "results_only_a": 4,
   "results_only_b": 0,
   "headline": [
    "Findings: 0 resolved, 0 new, 2 changed, 1 unchanged",
@@ -145,16 +145,15 @@
       "/DCDC_HV+"
      ],
      "ratio_to_threshold": 3.9121795484976554,
-     "suggestion_action": "add_vias",
-     "suggestion_text": "Add 1 stitching vias (0.30 mm drill) on /DCDC_HV+ around (120.50, 86.00) mm between 3V3, Top, next to the 98 A/mm^2 hot spot on 3V3. Re-simulated: |J| within 1 mm of the hot spot 98 -> 97 A/mm^2 (1 % lower), IR drop 24.39 -> 24.36 mV."
+     "suggestion_action": "widen_copper",
+     "suggestion_text": "Widen the /DCDC_HV+ copper at (120.50, 86.00) mm on 3V3 or add a parallel path on another layer: 98 A/mm^2 at 20 A against 25 A/mm^2."
     },
     "unit": "A/m^2",
     "delta_pct": 15.014076626558339,
     "better": false,
     "distance_m": 0.0,
     "changes": [
-     "value",
-     "suggestion"
+     "value"
     ],
     "severity_change": null,
     "match": {
@@ -661,53 +660,6 @@
   {
    "quantity": "ir_drop",
    "label": "IR drop",
-   "id_a": "ir_drop:_DCDC_HV+:after_add_vias",
-   "id_b": "ir_drop:_DCDC_HV+:after_add_vias",
-   "a": 0.024397122848078098,
-   "b": 0.02436240753371395,
-   "unit": "V",
-   "delta": -3.471531436414696e-05,
-   "delta_pct": -0.14229265713141945,
-   "better": true,
-   "lower_is_better": true,
-   "nets": [
-    "/DCDC_HV+"
-   ],
-   "scenario": "after",
-   "location": {
-    "x_m": 0.12413,
-    "y_m": 0.084755,
-    "layer": "Bottom",
-    "bbox_m": null
-   },
-   "location_b": {
-    "x_m": 0.12413,
-    "y_m": 0.084755,
-    "layer": "Bottom",
-    "bbox_m": null
-   },
-   "moved_m": 0.0,
-   "tier_a": 1,
-   "tier_b": 1,
-   "provenance_a": {
-    "tier": 1,
-    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
-    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
-    "dofs": 24776,
-    "mesh": "4 layer meshes, 49849 triangles, h = 0.6 mm (near terminals 0.15 mm)"
-   },
-   "provenance_b": {
-    "tier": 1,
-    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
-    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
-    "dofs": 24646,
-    "mesh": "4 layer meshes, 49303 triangles, h = 0.6 mm (near terminals 0.15 mm)"
-   },
-   "matched_by": "id"
-  },
-  {
-   "quantity": "ir_drop",
-   "label": "IR drop",
    "id_a": "ir_drop:_DC_DC_SHUNT_DCDC_P:after_fill_copper",
    "id_b": "ir_drop:_DC_DC_SHUNT_DCDC_P:after_fill_copper",
    "a": 0.01952734041389431,
@@ -798,19 +750,14 @@
     "mesh": "4 layer meshes, 56775 triangles, h = 0.6 mm (near terminals 0.15 mm)"
    },
    "matched_by": "id"
-  },
+  }
+ ],
+ "results_only_a": [
   {
+   "id": "J_max:_DCDC_HV+:after_add_vias",
    "quantity": "J_max",
-   "label": "peak current density",
-   "id_a": "J_max:_DCDC_HV+:after_add_vias",
-   "id_b": "J_max:_DCDC_HV+:after_add_vias",
-   "a": 97808926.51375516,
-   "b": 97176001.48644236,
+   "value": 97808926.51375516,
    "unit": "A/m^2",
-   "delta": -632925.0273128003,
-   "delta_pct": -0.6471035414377952,
-   "better": true,
-   "lower_is_better": true,
    "nets": [
     "/DCDC_HV+"
    ],
@@ -820,34 +767,24 @@
     "y_m": 0.086,
     "layer": "3V3",
     "bbox_m": null
-   },
-   "location_b": {
-    "x_m": 0.12050000000000001,
-    "y_m": 0.086,
-    "layer": "3V3",
+   }
+  },
+  {
+   "id": "ir_drop:_DCDC_HV+:after_add_vias",
+   "quantity": "ir_drop",
+   "value": 0.024397122848078098,
+   "unit": "V",
+   "nets": [
+    "/DCDC_HV+"
+   ],
+   "scenario": "after",
+   "location": {
+    "x_m": 0.12413,
+    "y_m": 0.084755,
+    "layer": "Bottom",
     "bbox_m": null
-   },
-   "moved_m": 0.0,
-   "tier_a": 1,
-   "tier_b": 1,
-   "provenance_a": {
-    "tier": 1,
-    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); re-simulated with the suggested change; max |J| within 1 mm of the original hot spot",
-    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
-    "dofs": 24776,
-    "mesh": "4 layer meshes, 49849 triangles, h = 0.6 mm (near terminals 0.15 mm)"
-   },
-   "provenance_b": {
-    "tier": 1,
-    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); re-simulated with the suggested change; max |J| within 1 mm of the original hot spot",
-    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
-    "dofs": 24646,
-    "mesh": "4 layer meshes, 49303 triangles, h = 0.6 mm (near terminals 0.15 mm)"
-   },
-   "matched_by": "id"
-  }
- ],
- "results_only_a": [
+   }
+  },
   {
    "id": "J_max:_DCDC_HV+:after_parallel_path",
    "quantity": "J_max",

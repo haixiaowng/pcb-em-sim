@@ -226,6 +226,7 @@ def _new_job_cards(card: str) -> list[str]:
     from pcb_em_sim.report.html import fmt_value
     out = []
     cu, vi = _compare_record("compare_copper"), _compare_record("compare_vias")
+    lp = _compare_record("compare_loop")
     if cu:
         fd = cu["findings_diff"]
         ir = _rd(cu, "ir_drop")
@@ -240,6 +241,13 @@ def _new_job_cards(card: str) -> list[str]:
                          f"/DCDC_HV+ {fmt_value(j['a'], 'A/m^2')} &rarr; {fmt_value(j['b'], 'A/m^2')} "
                          f"({j['delta_pct']:+.1f} %), matching the in-run re-simulation; "
                          f"<a href='analysis/compare_vias/compare.html'>compare.html</a>")
+        if lp:
+            ll = next((r for r in _rd(lp, "loop_L") if r["id_a"].endswith(":1MHz")), None)
+            hp = next(iter(_rd(lp, "H_peak")), None)
+            if ll and hp:
+                vline += (f"<br><b>magnetic</b> (hot-loop return plane 0.487 &rarr; 0.200 mm under Top): loop L at 1 MHz "
+                          f"{fmt_value(ll['a'], 'H')} &rarr; {fmt_value(ll['b'], 'H')} ({ll['delta_pct']:+.1f} %), peak "
+                          f"|H| {hp['delta_pct']:+.1f} %; <a href='analysis/compare_loop/compare.html'>compare.html</a>")
         shot = OUT / "screenshots" / "ui_10_compare.png"
         thumb = (f"<a href='#j11'><img src='screenshots/{shot.name}' alt='UI compare view' style='display:block;"
                  "width:100%;margin-top:6px;border:1px solid #ddd'></a>" if shot.exists() else "")
@@ -277,6 +285,10 @@ def _new_job_sections() -> str:
                                   "per-layer map-difference table, findings diff and result deltas"),
             ("ui_11_compare_vias.png", "Compare of a real geometry change: four stitching vias added next to the "
                                        "/DCDC_HV+ hot spot; |J| on 3V3 rises +15 %, current crowds between vias and neck"),
+            ("ui_13_compare_loop.png", "Compare of a hot-loop change: the commutation loop's GND return plane 0.2 mm "
+                                       "under Top instead of 0.487 mm; |H| 1 mm above Top, loop L at 1 MHz -9.8 %"),
+            ("ui_12_compare_hover.png", "Compare hover readout: A, B, B − A and the relative % at the same point in "
+                                        "all three synced panels"),
             ("ui_j10_thermal_map.png", "J10: temperature-rise map on 3V3"),
             ("ui_j10_pdn.png", "J10: PDN |Z(f)| of +3V3 with target and the after curve")]
     fig = "".join(f"<figure style='display:inline-block;width:48%;margin:0 1% 14px 0;vertical-align:top'>"
@@ -288,7 +300,8 @@ def _new_job_sections() -> str:
             "location (resolved / new / changed / unchanged), results by quantity and entities, and differences the "
             "field maps per layer on run A's grid; no new solve. Records: "
             "<a href='analysis/compare_copper/compare.html'>35 vs 70 &micro;m copper</a> &middot; "
-            "<a href='analysis/compare_vias/compare.html'>add-vias geometry change</a> "
+            "<a href='analysis/compare_vias/compare.html'>add-vias geometry change</a> &middot; "
+            "<a href='analysis/compare_loop/compare.html'>hot-loop return plane (loop L, |H|)</a> "
             "(<code>scripts/make_compare_examples.py</code>).</p><a id=j10></a><div>" + fig + "</div>")
 
 

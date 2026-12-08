@@ -514,7 +514,10 @@ the CLI in child processes and shows the numbers of the run folders' JSON files.
   `RUNS/.ui/compare/`) and shows its `compare.json`: three board views of run A, run B (shared colour scale) and
   B − A (diverging) or the relative difference, with synced pan / zoom and a hover readout in every panel
   (A, B, B − A and the relative %, with the point's x / y in mm, plus a cursor ring at the same point in the other
-  two panels); a per-layer table of the map differences (click a cell to show that layer); the inputs that differ, the findings diff (click flies all three views to the finding and shows its
+  two panels); linear / log colour scale for A and B and linear / symmetric-log for B − A; a per-layer table of the
+  map differences (click a cell to show that layer); clicking a finding or a result delta opens the full provenance
+  of both runs side by side (tier, method, solver and version, mesh, DOFs, frequency, boundary conditions,
+  convergence, entities); the inputs that differ, the findings diff (click flies all three views to the finding and shows its
   map) and the result deltas (IR drop, current density, loop L, ...); links to `compare.html`.
 - **Verification**: the newest `runs/benchmarks/benchmarks*.json`, else the packaged record of the last full run,
   with PASS / FAIL / SELF-REF labels; *Run benchmarks* (quick / full) in the background; drop COMSOL / Maxwell
@@ -669,8 +672,9 @@ mm) re-simulated four stitching vias next to the hot spot and rejected them (|J|
 drill), analyses it and compares it with the original:
 
 ```bash
-~/opt/envs/pcbem/bin/python scripts/make_compare_examples.py      # both examples, ~2 min; runs in runs/compare_examples
-open docs/analysis/compare_vias/compare.html                         # committed records: docs/analysis/compare_{copper,vias}/
+~/opt/envs/pcbem/bin/python scripts/make_compare_examples.py      # all three examples, ~7 min; runs in runs/compare_examples
+~/opt/envs/pcbem/bin/python scripts/make_compare_examples.py --reuse   # only re-compare the finished runs
+open docs/analysis/compare_vias/compare.html                         # committed records: docs/analysis/compare_{copper,vias,loop}/
 ```
 
 The full run on the modified board gives **97.80 A/mm²** against the in-run re-simulated 97.81 A/mm² (+15.0 %
@@ -682,6 +686,50 @@ A, 2 only in B on each layer), and its per-layer table shows where the field mov
 drop only −0.9 %.
 
 ![Compare view of the add-vias change: |J| on 3V3 before and after, the B − A map shows the current crowding between the new vias and the neck; per-layer map-difference table](docs/screenshots/ui_11_compare_vias.png)
+
+**A magnetic before / after (hot loop).** The same compare works on the loop analysis: loop L and loop R (DC and
+1 MHz), peak |H| and the |H| map 1 mm above Top are matched per loop. The third example moves the buck commutation
+loop's return plane (C3 → Q1 → Q2 → GND) closer: the Top–GND dielectric goes from 0.487 mm (board file) to 0.200 mm,
+GND–3V3 from 0.487 to 0.774 mm, so the board stays 1.6 mm. Both runs use a tight 2.5 nH loop-L target, which makes
+the loop a finding in both runs, so the finding is matched as well:
+
+```bash
+cat > thresholds_loop.yaml <<'YAML'
+thresholds:
+  loop_L_max: {value: 2.5e-9, unit: H, description: tight commutation-loop target at 1 MHz}
+YAML
+cat > stackup_loop_plane.yaml <<'YAML'
+board_thickness_m: 1.6e-3
+layers:
+  - {name: Top, type: copper, thickness_m: 35e-6}
+  - {name: d1, type: dielectric, thickness_m: 0.200e-3, er: 4.4, loss_tangent: 0.02}
+  - {name: GND, type: copper, thickness_m: 35e-6}
+  - {name: d2, type: dielectric, thickness_m: 0.774e-3, er: 4.4, loss_tangent: 0.02}
+  - {name: 3V3, type: copper, thickness_m: 35e-6}
+  - {name: d3, type: dielectric, thickness_m: 0.487e-3, er: 4.4, loss_tangent: 0.02}
+  - {name: Bottom, type: copper, thickness_m: 35e-6}
+YAML
+L="--profile smoke --analyses loops --thresholds thresholds_loop.yaml"
+pcb-em-sim analyse $B $L --out runs/mppt_loop                                            # ~2 min (with re-simulations)
+pcb-em-sim analyse $B $L --stackup stackup_loop_plane.yaml --out runs/mppt_loop_plane0p2 # ~2 min
+pcb-em-sim compare runs/mppt_loop runs/mppt_loop_plane0p2 --out runs/cmp_loop
+```
+
+Results:
+- Loop L at 1 MHz: **2.67 → 2.41 nH (−9.8 %)**. The commutation-loop finding is matched by id, nets, location and
+  layer, and changes from medium to low.
+- Loop L at DC: 5.51 → 5.39 nH (−2.3 %). The DC value is set by the loop's own copper path. The 1 MHz value
+  depends on the eddy-current return in the plane, which is now closer.
+- Loop R: −3.1 %.
+- Peak |H|: 156 → 147 A/m (−5.7 %). The relative L2 of the |H| map difference is 16.7 %. The largest decrease,
+  −35.4 A/m, is at (127.2, 89.5) mm, over the C3 → Q2 return.
+
+This is a cross-check against an independent change: run A's own suggestion (an extra 100 nF 0603 across Q1/Q2,
+re-simulated in the run) gives 2.42 nH, about the same improvement as the thinner prepreg. The provenance panel
+(click the finding or a result delta) shows both runs' PEEC mesh, DOFs and Richardson convergence side by side:
+2.6661 nH (error estimate 2.4 %) vs 2.4056 nH (2.3 %).
+
+![Compare view of the hot-loop change: |H| 1 mm above Top for the 0.487 mm and 0.200 mm return plane on one scale, B − A, the loop finding (medium → low) and the loop L / loop R / peak |H| deltas](docs/screenshots/ui_13_compare_loop.png)
 
 ## Accuracy limits per tier
 

@@ -196,7 +196,12 @@ def _render_quad(ma: dict, mb: dict, md: dict, mr: dict, ov: _Overlay, entry: di
     dr = dr or 1.0
     rr = float(entry.get("rel_range_abs") or 0.0) or 1.0
     e0 = ext(ma)
-    if ov.extent:
+    map_area = abs(e0[1] - e0[0]) * abs(e0[2] - e0[3])
+    if ov.extent and map_area < 0.35 * abs((ov.extent[2] - ov.extent[0]) * (ov.extent[3] - ov.extent[1])):
+        # a local map (e.g. the |H| window around one hot loop): zoom to it instead of drawing it small on the board
+        pad = 0.08 * max(abs(e0[1] - e0[0]), abs(e0[2] - e0[3]))
+        lim = (min(e0[0], e0[1]) - pad, max(e0[0], e0[1]) + pad, max(e0[2], e0[3]) + pad, min(e0[2], e0[3]) - pad)
+    elif ov.extent:
         bx0, by0, bx1, by1 = ov.extent
         pad = 0.02 * max(bx1 - bx0, by1 - by0)
         lim = (min(bx0, e0[0]) - pad, max(bx1, e0[1]) + pad, max(by1, e0[2]) + pad, min(by0, e0[3]) - pad)
