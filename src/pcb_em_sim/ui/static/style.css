@@ -261,7 +261,7 @@ svg.plot .mode { stroke: #b98cff; stroke-width: 2; }
 svg.plot .pk { fill: none; stroke: #ff5d5d; stroke-width: 1.5; }
 svg.plot .cur { stroke: #c9d1d9; stroke-width: 1; stroke-opacity: 0.6; }
 .results-wrap .pdn-card { grid-column: 1 / -1; }
-.pdn-card svg.pdnsvg { max-height: 340px; }
+.pdn-card svg.pdnsvg { max-height: 460px; }
 .pdn-legend .lg { white-space: nowrap; }
 .pdn-legend { display: flex; gap: 16px; align-items: center; margin: 0 0 6px; color: var(--muted); }
 .pdn-legend .lg::before { content: ""; display: inline-block; width: 22px; height: 0; vertical-align: middle; margin-right: 6px; border-top: 2px solid #4da3ff; }

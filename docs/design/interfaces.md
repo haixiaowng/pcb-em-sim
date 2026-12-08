@@ -589,3 +589,39 @@ ignores dot-folders and `benchmarks/`. A run whose manifest says `running` but w
   `{"run_a", "run_b", "findings_diff": {"added", "removed", "changed", "unchanged"}, "result_diffs": [{"quantity", "id_a", "id_b", "a", "b", "unit", "delta_pct", "location"}],
   "map_diffs": [{"layer", "quantity", "unit", "file", "min", "max"}]}`), `DIR/compare.html`, and the map difference files.
   The UI opens the same comparison at `/?compare=<run_id_a>,<run_id_b>` and from the runs list, in `data-testid="compare-view"`.
+
+**J10 additions** (fields added, nothing renamed):
+- `analyse --analyses` accepts `thermal` and `pdn` (not in the CLI default list; the UI ticks them by default). `thermal`
+  implies `dc` (its heat source). Steps `thermal` and `pdn` run after `dc` / `loops`.
+- Benchmarks `T1` (quantities `T_fin`, `T_fin_tcr`, `T_disc`, `T_two_top`, `T_two_bottom`, K) and `P1` (`f_10`, `f_01`,
+  `f_11`, `f_10_sweep` Hz, `Z_low`, `Z_spread` ohm): status PASS|FAIL against closed forms computed in the case,
+  `tolerance_pct` 5, `tolerance_source` "brief (J10 ...)". They are not in `reference_values.json` and are not
+  exportable (`export-reference --all` skips them; `--benchmark T1` is an error that says why).
+- Results: `T_rise:<layer>` (K, max rise of the sheet, `location` = hot spot, extras `t_ambient_c`, `T_abs_c`),
+  `T_rise:<layer>:after_2oz` / `:after_thermal_vias` (`scenario: after`), `ir_drop:<net>:hot` (`scenario:
+  operating_temperature`, provenance `r_ratio`), `pdn_Z:<net>` (ohm, max |Z| up to the band limit; extras
+  `frequency_hz`, `target_ohm`, `band_max_hz`), `pdn_Z:<net>:after`, `f_res:<net>:<k>` (Hz, FEM cavity eigenmode,
+  tier 1) and `f_res:<net>:rect` (tier 0, analytic rectangular approximation).
+- Maps `T_<layer>` (quantity `T`, unit K = rise above ambient; extra `t_ambient_c`) for every copper layer.
+- `tables.thermal`: `[{layer, T_rise_max_k, T_max_c, location_m, net, P_joule_w, P_fixed_w, copper_fill_mean,
+  copper_t_m, result_id}]`; `tables.ir_drop` rows add `ir_drop_hot_v`, `R_ratio_hot`, `result_id_hot`.
+- `tables.pdn_impedance` rows add: `plane_layer`, `reference_layers`, `dielectric` [{layer, d_m, er, tan_d}],
+  `area_m2`, `C_plane_f`, `voltage_v`, `port` {ref, pad, x, y, via_dist_m, choice}, `phase_deg`, `target_ohm`,
+  `target_basis`, `band_max_hz`, `band_basis`, `z_max_ohm`, `f_at_max_hz`, `peaks` [{f_hz, z_ohm, ratio, kind}],
+  `cavity_modes_fem_hz`, `cavity_modes_rect` [{m, n, f_hz}], `decaps` [{ref, value, C_f, package, esr_ohm,
+  esl_body_h, L_mount_h, esl_total_h, srf_hz, x, y, drill_m, pad_xy, via_dist_m, side, source, basis}],
+  `decaps_not_modelled` [{ref, value, reason}], `vrm` {stage, at, x, y, R_ohm, L_h, f_bw_hz, f_sw_hz, basis} | null,
+  `z_after_ohm` (same length as `frequency_hz`), `after_change` {action, text, capacitor, z_max_ohm, f_at_max_hz,
+  result_id}, `result_id`, `mode_result_ids`.
+- Findings: physics `thermal` (threshold `thermal_rise_max`, K; suggestion actions `heavier_copper`,
+  `add_thermal_vias` with `modification.thermal_vias`, `alternatives`) and `pdn` (threshold
+  `pdn_ripple_pct_of_rail`, `threshold_metric` = |Z| / Z_target x ripple %; actions `add_capacitor`,
+  `move_capacitor`, `reduce_mounting_inductance` with `rejected_alternatives`).
+- Thresholds `thermal_rise_max` (K), `pdn_ripple_pct_of_rail` (%); defaults `thermal_h_top_w_m2k`,
+  `thermal_h_bottom_w_m2k`, `thermal_emissivity`, `thermal_ambient_c`, `thermal_k_fr4_xy`, `thermal_k_fr4_z`,
+  `thermal_copper_tcr`, `pdn_min_plane_area_m2`, `pdn_f_min_hz`, `pdn_f_max_hz`, `pdn_band_max_hz`,
+  `pdn_transient_fraction`, `pdn_vrm_load_regulation_pct`.
+- `--overrides` YAML may add `component_power_w: {REF: W}` (fixed heat over the part's pads), `decaps: {REF: {c_f,
+  esr_ohm, esl_h}}` (datasheet values) and `pdn_target_ohm: {net: ohm}`.
+- report.html sections `#thermal` and `#pdn` (inline SVG |Z(f)| per rail). UI: Results tab cards "Temperature rise
+  per layer" and one `data-testid="pdn-plot"` card per rail (`data-net`), the field select lists the `T` maps.

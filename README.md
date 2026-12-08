@@ -298,6 +298,8 @@ pcb-em-sim analyse $B --datasheets examples/datasheets --analyses dc,loops --thr
     --stackup my_stackup.yaml --overrides run/datasheet_overrides.yaml --out runs/mppt_dc_loops
 pcb-em-sim analyse $B --datasheets examples/datasheets --analyses loops --profile smoke \
     --refine 121.34,76.88,128.65,88.65 --out runs/mppt_refine                                  # tier 2 on a region (mm)
+pcb-em-sim analyse $B --datasheets examples/datasheets --analyses dc,thermal,pdn --profile smoke \
+    --out runs/mppt_thermal_pdn                                                               # thermal map + PDN |Z(f)|, ~40 s
 pcb-em-sim analyse $B --datasheets examples/datasheets --analyses loops --profile smoke \
     --refine finding:loops:loop_L:buck_Q1_Q2_commutation:1MHz --out runs/mppt_refine_f       # tier 2 on a finding
 ```
@@ -352,9 +354,32 @@ What it does (run folder layout and JSON fields: `docs/design/interfaces.md` sec
    meshed by gmsh), `refinements[]` with tier-1 / tier-2 values, `difference_pct` and both provenances. Gate-drive
    loops are not sent to tier 2 (its 0.4 mm hex grid opens 0.25 mm traces; listed in `refinements_not_run` with the
    reason), and a tier-2 solve that does not connect the loop is rejected instead of reported.
-5. **report.html**: one self-contained file (no external resources) with per-layer |J| / IR-drop maps, |H| maps,
+5. **Thermal and PDN** (on request: `--analyses ...,thermal,pdn`; the UI ticks them by default):
+   - `thermal`: the copper Joule heat of every sheet-DC solution (J²ρ per FEM element plus the barrels' I²R) heats a
+     2.5D model of the whole board with the same scikit-fem / gmsh code: one temperature sheet per copper layer
+     (in-plane conductance from its copper fill and its share of the laminate, FR-4 anisotropic 0.8 / 0.3 W/mK),
+     through-plane FR-4 and via-barrel conductances between the sheets, convection (h 10 / 5 W/m²K top / bottom)
+     and radiation (ε 0.9) on both faces, copper TCR coupled (ρ(T) at fixed current, Picard). Outputs: `T_rise`
+     per layer (K) with provenance, maps `T_<layer>` (quantity `T`), `tables.thermal`, the IR drop at the operating
+     temperature (`ir_drop:<net>:hot`), and a hot-spot finding over `thermal_rise_max` (20 K) with re-simulated
+     changes (2 oz copper; thermal vias of the hot net to its copper on the other layers). Only copper Joule heat is
+     a source; add part losses with `component_power_w: {Q1: 1.5}` in the `--overrides` file.
+   - `pdn`: every power rail whose plane overlaps a ground plane on an adjacent layer (≥ 200 mm²) is a plane-pair
+     cavity (2.5D Helmholtz FEM, open edges; a plane between two ground planes is two cavities in parallel). The
+     rail's decoupling capacitors (value from the footprint value field; ESR / body ESL by package, flagged;
+     mounting inductance of the via pair μ0 h/π ln(s/r); pad-to-via traces 0.5 nH/mm), the regulator as R-L
+     (1 % load regulation / I_out, bandwidth f_sw/10 from its datasheet) and the port at the load IC's supply pin
+     via give |Z(f)| over 10 kHz - 1 GHz (121 log points smoke, 201 full). Target impedance = V × 3 % ripple /
+     (0.5 × rail current), checked up to 100 MHz (a rail feeding a switching stage: up to its edge knee 0.35 /
+     t_rise). Cavity resonances: FEM eigenmodes of the real plane shape and the analytic f_mn of its bounding box.
+     A peak over the target is a finding with a re-simulated after curve: add a capacitor at the pin (value from
+     the peak's series resonance, best of the tried values, voltage-rated package limits) or move the farthest
+     capacitor there (never the local decap of another IC). `tables.pdn_impedance` holds the arrays. Overrides:
+     `decaps: {C21: {c_f: 6.0e-6, esr_ohm: 0.004, esl_h: 0.6e-9}}` (datasheet values), `pdn_target_ohm: {+3V3: 0.1}`.
+6. **report.html**: one self-contained file (no external resources) with per-layer |J| / IR-drop maps, |H| maps,
    per-layer |E| maps of the high-voltage gaps, a 2D |E| cross-section per clearance solve, findings, suggestions
-   with before/after and sensitivity bars, tables (impedance, differential pairs, IR drop, loops, clearance, AC R),
+   with before/after and sensitivity bars, tables (impedance, differential pairs, IR drop, loops, clearance, AC R,
+   temperature rise per layer), the PDN |Z(f)| plots with target, band limit and cavity modes,
    assumptions, thresholds, verification status (SELF-REF rows labelled converged, not validated), accuracy limits
    and per-number provenance; A4 print stylesheet.
 
@@ -375,6 +400,15 @@ pcb-em-sim benchmarks --json runs/benchmarks/benchmarks.json    # full profile, 
 pcb-em-sim benchmarks --quick --only V5,V8 --json out/j5.json   # magnetic cases only, about 20-25 s
 pcb-em-sim benchmarks --list
 ```
+
+Nice-to-have physics have their own benchmarks with an exact closed form and **their own 5 % tolerance** (the V1-V8
+tolerances are unchanged): **T1** (2.5D heat spreading: uniformly heated 35 µm strip as a 1D fin with both ends at
+ambient, the same fin with the copper TCR coupled, a heated disc with its rim at ambient, two strips coupled
+through a dielectric, all within 0.04 %) and **P1** (100 × 60 mm plane pair, d 0.487 mm, εr 4.4: modes f10, f01,
+f11 from the FEM eigenproblem within 0.015 % of c/(2√εr)·√((m/a)²+(n/b)²), the swept |Z| peak near f10 within
+0.4 %, |Z(10 kHz)| vs 1/(2πfC) within 0.001 %, radial spreading impedance of a via in a shorted disc within
+0.4 %). `pcb-em-sim benchmarks --quick --only T1,P1` takes about 10 s; they have no COMSOL export (the
+references are exact).
 
 Every case is solved on three mesh levels. Cases with an exact or published reference (V1a, V2, V4a, V5a, V6a,
 V7a, V8a, V8b) print PASS / FAIL against `src/pcb_em_sim/data/reference_values.json` with the fixed tolerances
@@ -545,6 +579,22 @@ copper as a staircase in this tight region, which is exactly the kind of number 
 (Screenshots from the smoke-profile runs of the Playwright gate and `scripts/ui_tour.py`; numbers differ slightly
 from the full profile above.)
 
+### 5. Thermal map and PDN impedance (nice-to-haves)
+
+`pcb-em-sim analyse $B --datasheets examples/datasheets --profile smoke --analyses dc,thermal,pdn` (about 40 s):
+the Joule heat of the three 20 A DC paths (1.4 W of copper loss) raises the board by at most **+11.9 K** (on 3V3,
+under `/DCDC_HV+` at (124.6, 85.7) mm; below the 20 K threshold, so no finding; MOSFET and inductor losses are not
+included unless given as `component_power_w`). The `+3V3` plane on layer 3V3 (4943 mm² between the GND and Bottom
+planes, 769 pF, first cavity mode 705 MHz) with 10 decoupling capacitors and the LMR16006 as R-L reaches 274 mΩ at
+U2.36 at the 100 MHz band limit against a 330 mΩ target (low); re-simulated, a 100 nF 0603 at U2.36's via gives
+208 mΩ. The `/DCDC_HV+` input plane at Q1.2 peaks at 346 mΩ at 7.5 MHz against 300 mΩ (medium): a 1 µF 0805
+(rated for the 100 V bus) next to Q1.2 brings it to 83 mΩ.
+
+| | |
+|---|---|
+| ![Temperature-rise map on layer 3V3](docs/screenshots/ui_j10_thermal_map.png) | ![PDN |Z(f)| of +3V3 with target and after curve](docs/screenshots/ui_j10_pdn.png) |
+| Temperature rise on 3V3 (K) over the board, findings numbered | \|Z(f)\| at U2.36: as built, after the added capacitor, target to the band limit, cavity modes |
+
 ## Accuracy limits per tier
 
 Numbers from the benchmark suite on this machine (`docs/verification/benchmarks_full.txt`, full profile: 13 PASS,
@@ -561,6 +611,8 @@ Numbers from the benchmark suite on this machine (`docs/verification/benchmarks_
 | 1 | DC IR drop, \|J\| (2.5D sheet FEM) | V4a R_dc +0.006 % vs exact; V4b maps SELF-REF; board solves current balance ≤ 1e-9 | barrel plating 25 µm assumed; pads and pins are equipotential terminals; in-plane conduction only |
 | 1 | AC resistance (2D eddy current) | V6a Rac/Rdc −0.001 % vs exact; V6b / V6c SELF-REF | straight-trace approximation, proximity to neighbours not modelled |
 | 1 | loop L, \|H\| (filament PEEC + Biot-Savart) | V5a wire loop L_dc −0.57 %, L(1 MHz) −0.47 % vs exact; V8a / V8b \|H\| within 0.01 %, map L2 0.013 %. **PCB loop L: about 1-2 % at DC and about 3-5 % at 1 MHz until V5b is run against COMSOL / Maxwell** (V5b is SELF-REF; the 1 MHz return-current redistribution in the plane is the uncertain part) | on boards the cell grid follows the copper as a staircase; the Richardson estimate in each result adds to the above |
+| 1 | temperature rise (2.5D heat spreading, Joule heat of the DC FEM) | T1 fin / TCR fin / disc / coupled strips within 0.04 % of exact; board heat balance (sources vs convection + radiation) < 1e-4 | the board number is only as good as its inputs: convection h (±30 % between still air and a slight draught), copper Joule heat only (part losses via `component_power_w`), copper fill sampled on the map grid, adiabatic edges, no enclosure; first-order R(T) for the hot IR drop |
+| 1 | PDN \|Z(f)\| (plane-pair cavity FEM + lumped capacitors / VRM) | P1 modes within 0.015 %, \|Z\| peak 0.4 %, low-f \|Z\| 0.001 %, spreading impedance 0.4 % vs exact | on a board dominated by the capacitor models (ESR / ESL defaults by package, no MLCC DC-bias derating) and the mounting-inductance closed form (±30 %); IC package / on-die capacitance not modelled; trace-only decaps get 0.5 nH/mm; trusted to ~100-300 MHz |
 | 2 | loop L, R_dc, \|H\| in a region (DOLFINx 3D) | V5a L_dc_tier2 −1.08 % vs exact; V5b tier 2 within 2.0-2.8 % of tier 1 (SELF-REF); MPPT buck loop R_dc within 3 % of the sheet-DC FEM | staircase copper in the box; 3D peak \|E\| per volt is a screening value; two mesh levels only; gate-drive loops not resolvable (0.4 mm grid) |
 
 **Self-referenced cases are not validated.** V1b (t = 35 µm), V3, V4b, V5b, V6b, V6c and V7b compare the tool with

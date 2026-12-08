@@ -1058,7 +1058,7 @@ function pdnCard(z) {
   const f = z.frequency_hz || [], y = z.z_ohm || [], ya = z.z_after_ohm || [];
   if (f.length < 2) return { html: "", bind: () => {} };
   const id = "pdn" + Math.random().toString(36).slice(2, 8);
-  const W = 760, H = 300, L = 62, B = 34, T = 18, Rm = 14;
+  const W = 1100, H = 330, L = 62, B = 34, T = 18, Rm = 14;
   const lx = (v) => Math.log10(v), fx0 = lx(f[0]), fx1 = lx(f[f.length - 1]);
   const pos = [...y, ...ya, z.target_ohm || 0].filter((v) => v > 0);
   let fy0 = Math.floor(lx(Math.min(...pos))), fy1 = Math.ceil(lx(Math.max(...pos)));

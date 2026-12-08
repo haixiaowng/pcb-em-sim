@@ -13,6 +13,23 @@ pcb-em-sim checks its solvers in three steps:
 The committed full-profile run on this machine is [`benchmarks_full.json`](benchmarks_full.json) (printed table:
 [`benchmarks_full.txt`](benchmarks_full.txt), maps in [`full_maps/`](full_maps/)). A copy ships in the package for the UI (`pcb_em_sim.verification.full_record()`).
 
+## Nice-to-have benchmarks T1 and P1 (J10)
+
+| case | quantity | reference (exact closed form) | tolerance |
+|---|---|---|---|
+| T1 | `T_fin` | heated 40 x 4 mm, 35 µm Cu strip, ends at ambient, h 10 + 10 W/m²K: q/H (1 - 1/cosh(mL/2)), m = √(H/kt) | 5 % |
+| T1 | `T_fin_tcr` | the same fin with ρ(T) = ρ20 (1 + α(T - 20 °C)) at fixed current: a fin with H' = H - qα, q' = q(1 + α(T_amb - 20 °C)) | 5 % |
+| T1 | `T_disc` | heated disc R 10 mm, rim at ambient, no convection: qR²/(4kt) | 5 % |
+| T1 | `T_two_top`, `T_two_bottom` | two strips coupled by g = 200 W/m²K, top heated, bottom convecting: eigen-decomposition of the 2 x 2 fin ODE system | 5 % |
+| P1 | `f_10`, `f_01`, `f_11` | 100 x 60 mm plane pair, d 0.487 mm, εr 4.4: c/(2√εr)·√((m/a)²+(n/b)²) (FEM eigenproblem) | 5 % |
+| P1 | `f_10_sweep` | peak of the swept \|Z\| (tan δ 0.02, copper plates) near f_10, golden-section refined | 5 % |
+| P1 | `Z_low` | \|Z(10 kHz)\| = 1/(2πfC\|1 - j tan δ\|) | 5 % |
+| P1 | `Z_spread` | via r 0.3 mm in a disc cavity shorted at r 10 mm, 1 MHz: \|(jωμ0d + 2Z_surf) ln(b/a)/(2π)\| | 5 % |
+
+Their tolerance is their own (5 %, the brief's J10 item); the V1-V8 tolerances are unchanged. All rows are within
+0.4 % (quick and full profile). They solve with the same code the board analyses use (`solvers/thermal.py`,
+`solvers/pdn.py`); there are no COMSOL/Maxwell exports for them because the references are exact.
+
 ## The workflow: run the scripts, then verify
 
 The exported scripts for all 15 benchmarks are committed in [`reference_scripts/`](reference_scripts/)

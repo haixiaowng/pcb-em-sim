@@ -132,6 +132,22 @@
    "kind": "exact",
    "runtime_s": 0.7016678329673596,
    "error": null
+  },
+  {
+   "id": "P1",
+   "group": "P1",
+   "title": "Plane-pair cavity: resonances and |Z| (exact)",
+   "kind": "exact",
+   "runtime_s": 59.42745554202702,
+   "error": null
+  },
+  {
+   "id": "T1",
+   "group": "T1",
+   "title": "2.5D heat spreading: heated strip / disc / coupled strips (exact)",
+   "kind": "exact",
+   "runtime_s": 2.387833957967814,
+   "error": null
   }
  ],
  "rows": [
@@ -3427,13 +3443,674 @@
     "cross_checks": [],
     "grid": "41 x 41 points, z = 5 mm, 1681 used (excluded within 0.2 mm of copper)"
    }
+  },
+  {
+   "benchmark": "P1",
+   "quantity": "f_10",
+   "tool_value": 714616136.6574534,
+   "reference_value": 714602233.1024511,
+   "unit": "Hz",
+   "error_pct": 0.001945635537964854,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "analytic plane-pair cavity f_mn = c / (2 sqrt(er)) sqrt((m/a)^2 + (n/b)^2) (open edges), (m, n) = (1, 0)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D plane-pair cavity (Helmholtz) FEM, lumped decoupling capacitors / VRM at equipotential via rims",
+    "solver": "pcb-em-sim pdn (scikit-fem P1 + gmsh + SciPy SuperLU, complex)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "56554 triangles, h = 0.5 mm (0.125 mm at the via holes)",
+    "dofs": 28590,
+    "frequency_hz": 714616136.6574534,
+    "boundary_conditions": "open plane edges (magnetic wall); port: 1 A into its via rim; lumped elements R + jwL + 1/(jwC) at their via rims; cavity: d = 0.487 mm, er = 4.4, tan d = 0.02",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 714692829.8614259,
+       "dofs": 2127
+      },
+      {
+       "scale": 0.5,
+       "value": 714632003.5110422,
+       "dofs": 7540
+      },
+      {
+       "scale": 0.25,
+       "value": 714616136.6574534,
+       "dofs": 28590
+      }
+     ],
+     "extrapolated": 714610537.0164263,
+     "observed_order": 1.9386803754409547,
+     "error_estimate_pct": 0.0007835934032643879,
+     "last_change_pct": -0.0022203323959398887,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0006214778420496799
+    },
+    "entities": [
+     {
+      "benchmark": "P1"
+     }
+    ],
+    "runtime_s": 3.058273874979932,
+    "method_detail": "lossless generalised eigenproblem K v = w^2 M v, mode 1"
+   }
+  },
+  {
+   "benchmark": "P1",
+   "quantity": "f_01",
+   "tool_value": 1191043468.344316,
+   "reference_value": 1191003721.8374186,
+   "unit": "Hz",
+   "error_pct": 0.0033372277658486786,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "analytic plane-pair cavity f_mn = c / (2 sqrt(er)) sqrt((m/a)^2 + (n/b)^2) (open edges), (m, n) = (0, 1)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D plane-pair cavity (Helmholtz) FEM, lumped decoupling capacitors / VRM at equipotential via rims",
+    "solver": "pcb-em-sim pdn (scikit-fem P1 + gmsh + SciPy SuperLU, complex)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "56554 triangles, h = 0.5 mm (0.125 mm at the via holes)",
+    "dofs": 28590,
+    "frequency_hz": 1191043468.344316,
+    "boundary_conditions": "open plane edges (magnetic wall); port: 1 A into its via rim; lumped elements R + jwL + 1/(jwC) at their via rims; cavity: d = 0.487 mm, er = 4.4, tan d = 0.02",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 1191396751.968048,
+       "dofs": 2127
+      },
+      {
+       "scale": 0.5,
+       "value": 1191117199.484204,
+       "dofs": 7540
+      },
+      {
+       "scale": 0.25,
+       "value": 1191043468.344316,
+       "dofs": 28590
+      }
+     ],
+     "extrapolated": 1191017055.7241051,
+     "observed_order": 1.9227731970633095,
+     "error_estimate_pct": 0.002217652558705624,
+     "last_change_pct": -0.006190465910580302,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0017548231490025084
+    },
+    "entities": [
+     {
+      "benchmark": "P1"
+     }
+    ],
+    "runtime_s": 3.058273874979932,
+    "method_detail": "lossless generalised eigenproblem K v = w^2 M v, mode 2"
+   }
+  },
+  {
+   "benchmark": "P1",
+   "quantity": "f_11",
+   "tool_value": 1389009745.2480526,
+   "reference_value": 1388937081.7231402,
+   "unit": "Hz",
+   "error_pct": 0.005231592263503373,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "analytic plane-pair cavity f_mn = c / (2 sqrt(er)) sqrt((m/a)^2 + (n/b)^2) (open edges), (m, n) = (1, 1)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D plane-pair cavity (Helmholtz) FEM, lumped decoupling capacitors / VRM at equipotential via rims",
+    "solver": "pcb-em-sim pdn (scikit-fem P1 + gmsh + SciPy SuperLU, complex)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "56554 triangles, h = 0.5 mm (0.125 mm at the via holes)",
+    "dofs": 28590,
+    "frequency_hz": 1389009745.2480526,
+    "boundary_conditions": "open plane edges (magnetic wall); port: 1 A into its via rim; lumped elements R + jwL + 1/(jwC) at their via rims; cavity: d = 0.487 mm, er = 4.4, tan d = 0.02",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 1389579064.1680954,
+       "dofs": 2127
+      },
+      {
+       "scale": 0.5,
+       "value": 1389127757.7801504,
+       "dofs": 7540
+      },
+      {
+       "scale": 0.25,
+       "value": 1389009745.2480526,
+       "dofs": 28590
+      }
+     ],
+     "extrapolated": 1388967959.4260585,
+     "observed_order": 1.9351671273427187,
+     "error_estimate_pct": 0.0030084079125434066,
+     "last_change_pct": -0.008496163004006968,
+     "monotone": true,
+     "extrapolation_band_pct": 0.0023848034215611107
+    },
+    "entities": [
+     {
+      "benchmark": "P1"
+     }
+    ],
+    "runtime_s": 3.058273874979932,
+    "method_detail": "lossless generalised eigenproblem K v = w^2 M v, mode 3"
+   }
+  },
+  {
+   "benchmark": "P1",
+   "quantity": "f_10_sweep",
+   "tool_value": 711900653.3055545,
+   "reference_value": 714602233.1024511,
+   "unit": "Hz",
+   "error_pct": -0.378053646035732,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "analytic plane-pair cavity f_mn = c / (2 sqrt(er)) sqrt((m/a)^2 + (n/b)^2) (open edges) (1, 0); the lossy peak sits within ~0.1 % of the lossless mode",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D plane-pair cavity (Helmholtz) FEM, lumped decoupling capacitors / VRM at equipotential via rims",
+    "solver": "pcb-em-sim pdn (scikit-fem P1 + gmsh + SciPy SuperLU, complex)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "56554 triangles, h = 0.5 mm (0.125 mm at the via holes)",
+    "dofs": 28590,
+    "frequency_hz": [
+     10000000.0,
+     1000000000.0
+    ],
+    "boundary_conditions": "open plane edges (magnetic wall); port: 1 A into its via rim; lumped elements R + jwL + 1/(jwC) at their via rims; cavity: d = 0.487 mm, er = 4.4, tan d = 0.02",
+    "convergence": {
+     "method": "golden-section search on the log-frequency axis, 25 steps",
+     "bracket_hz": [
+      630957344.4801943,
+      735642254.4596422
+     ]
+    },
+    "entities": [
+     {
+      "benchmark": "P1"
+     }
+    ],
+    "runtime_s": 54.47298291698098,
+    "method_detail": "peak of |Z_port(f)| (tan d 0.02, copper plates): 61-point log sweep, then golden-section search",
+    "Z_peak_ohm": 36.62329438005328
+   }
+  },
+  {
+   "benchmark": "P1",
+   "quantity": "Z_low",
+   "tool_value": 33152.7085284511,
+   "reference_value": 33151.98937738924,
+   "unit": "ohm",
+   "error_pct": 0.00216925462201127,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "parallel-plate capacitor |Z| = 1 / (2 pi f C |1 - j tan d|), C = eps0 er a b / d",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D plane-pair cavity (Helmholtz) FEM, lumped decoupling capacitors / VRM at equipotential via rims",
+    "solver": "pcb-em-sim pdn (scikit-fem P1 + gmsh + SciPy SuperLU, complex)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "56554 triangles, h = 0.5 mm (0.125 mm at the via holes)",
+    "dofs": 28590,
+    "frequency_hz": [
+     10000.0,
+     10000.0
+    ],
+    "boundary_conditions": "open plane edges (magnetic wall); port: 1 A into its via rim; lumped elements R + jwL + 1/(jwC) at their via rims; cavity: d = 0.487 mm, er = 4.4, tan d = 0.02",
+    "convergence": {
+     "method": "mesh levels",
+     "levels": [
+      {
+       "h_m": 0.002
+      },
+      {
+       "h_m": 0.001
+      },
+      {
+       "h_m": 0.0005
+      }
+     ]
+    },
+    "entities": [
+     {
+      "benchmark": "P1"
+     }
+    ],
+    "method_detail": "|Z_port| at 10 kHz",
+    "C_plane_f": 4.799751005594989e-10
+   }
+  },
+  {
+   "benchmark": "P1",
+   "quantity": "Z_spread",
+   "tool_value": 0.0023087589167707255,
+   "reference_value": 0.0023154134418266036,
+   "unit": "ohm",
+   "error_pct": -0.28740115850016273,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "radial line, k r << 1: |Z| = |(j w mu0 d + 2 Z_surf) ln(b/a) / (2 pi)| (spreading inductance mu0 d ln(b/a) / 2 pi plus plate impedance)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D plane-pair cavity (Helmholtz) FEM, lumped decoupling capacitors / VRM at equipotential via rims",
+    "solver": "pcb-em-sim pdn (scikit-fem P1 + gmsh + SciPy SuperLU, complex)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "20976 triangles, h = 0.25 mm (0.1 mm at the via holes)",
+    "dofs": 10074,
+    "frequency_hz": [
+     1000000.0,
+     1000000.0
+    ],
+    "boundary_conditions": "open plane edges (magnetic wall); port: 1 A into its via rim; lumped elements R + jwL + 1/(jwC) at their via rims; disc: d = 0.487 mm, er = 4.4, tan d = 0",
+    "convergence": {
+     "method": "single mesh; benchmark P1 (rectangular cavity) within 0.1 % of the analytic modes"
+    },
+    "entities": [
+     {
+      "benchmark": "P1"
+     }
+    ],
+    "runtime_s": 0.8373277080245316,
+    "method_detail": "via (r 0.3 mm) at the centre of a disc cavity shorted at r 10 mm, 1 MHz"
+   }
+  },
+  {
+   "benchmark": "T1",
+   "quantity": "T_fin",
+   "tool_value": 11.762745081435089,
+   "reference_value": 11.763028511657868,
+   "unit": "K",
+   "error_pct": -0.0024095004317872784,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact 1D fin: q/H (1 - 1/cosh(m L/2)), m = sqrt(H / k t)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D multilayer heat-spreading FEM (in-plane conduction per copper layer incl. its laminate share, through-plane FR-4 and barrel conductances, convection + radiation on both faces)",
+    "solver": "pcb-em-sim thermal (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "1 sheets on one board mesh, 5962 triangles, h = 0.25 mm",
+    "dofs": 3158,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "convection h = 10 W/m^2K on cu and 10 W/m^2K on cu, grey-body radiation eps = 0 / 0 to T_amb = 25 C; adiabatic board edges; fixed temperature (rise 0) on cu",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 11.761455275650906,
+       "dofs": 248
+      },
+      {
+       "scale": 0.5,
+       "value": 11.762144128673546,
+       "dofs": 890
+      },
+      {
+       "scale": 0.25,
+       "value": 11.762745081435089,
+       "dofs": 3158
+      }
+     ],
+     "extrapolated": 11.766853649681655,
+     "observed_order": 0.1969446036510089,
+     "error_estimate_pct": 0.0349164557398727,
+     "last_change_pct": 0.005108949971987404,
+     "monotone": true,
+     "extrapolation_band_pct": 0.018648006057375068,
+     "picard_iterations": 1,
+     "heat_balance_rel": 1.0477729794899893e-13
+    },
+    "entities": [
+     {
+      "benchmark": "T1"
+     }
+    ],
+    "heat_in_w": 0.16000000000000034,
+    "heat_out_w": {
+     "convection cu": 0.02533388973003895,
+     "fixed-temperature boundary": 0.13466611026994463
+    },
+    "runtime_s": 0.812134292034898,
+    "method_detail": "uniformly heated strip, ends at ambient"
+   }
+  },
+  {
+   "benchmark": "T1",
+   "quantity": "T_fin_tcr",
+   "tool_value": 12.479556091877216,
+   "reference_value": 12.479870709962103,
+   "unit": "K",
+   "error_pct": -0.0025210043613392258,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact 1D fin with rho(T) = rho20 (1 + alpha (T - 20 C)) at fixed current: a fin with H' = H - q alpha and q' = q (1 + alpha (T_amb - 20 C))",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D multilayer heat-spreading FEM (in-plane conduction per copper layer incl. its laminate share, through-plane FR-4 and barrel conductances, convection + radiation on both faces); copper TCR coupled (rho(T) at fixed current, Picard)",
+    "solver": "pcb-em-sim thermal (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "1 sheets on one board mesh, 5962 triangles, h = 0.25 mm",
+    "dofs": 3158,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "convection h = 10 W/m^2K on cu and 10 W/m^2K on cu, grey-body radiation eps = 0 / 0 to T_amb = 25 C; adiabatic board edges; fixed temperature (rise 0) on cu",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 12.478011758430268,
+       "dofs": 248
+      },
+      {
+       "scale": 0.5,
+       "value": 12.478882011923053,
+       "dofs": 890
+      },
+      {
+       "scale": 0.25,
+       "value": 12.479556091877216,
+       "dofs": 3158
+      }
+     ],
+     "extrapolated": 12.481872325696488,
+     "observed_order": 0.36851597634511835,
+     "error_estimate_pct": 0.018556781857986863,
+     "last_change_pct": 0.005401473812047012,
+     "monotone": true,
+     "extrapolation_band_pct": 0.01045700606865188,
+     "picard_iterations": 5,
+     "heat_balance_rel": 1.0514487457691752e-13
+    },
+    "entities": [
+     {
+      "benchmark": "T1"
+     }
+    ],
+    "heat_in_w": 0.16841579120261466,
+    "heat_out_w": {
+     "convection cu": 0.02682850531210278,
+     "fixed-temperature boundary": 0.14158728589049416
+    },
+    "runtime_s": 0.31878283398691565,
+    "method_detail": "fin with the copper TCR coupled (Picard)"
+   }
+  },
+  {
+   "benchmark": "T1",
+   "quantity": "T_disc",
+   "tool_value": 1.8311455289925946,
+   "reference_value": 1.8315018315018317,
+   "unit": "K",
+   "error_pct": -0.019454117004341097,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact: q R^2 / (4 k t) at the centre",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D multilayer heat-spreading FEM (in-plane conduction per copper layer incl. its laminate share, through-plane FR-4 and barrel conductances, convection + radiation on both faces)",
+    "solver": "pcb-em-sim thermal (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "1 sheets on one board mesh, 11734 triangles, h = 0.25 mm",
+    "dofs": 5996,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "convection h = 0 W/m^2K on cu and 0 W/m^2K on cu, grey-body radiation eps = 0 / 0 to T_amb = 25 C; adiabatic board edges; fixed temperature (rise 0) on cu",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 1.8317113886259606,
+       "dofs": 692
+      },
+      {
+       "scale": 0.5,
+       "value": 1.8308472988406614,
+       "dofs": 1790
+      },
+      {
+       "scale": 0.25,
+       "value": 1.8311455289925946,
+       "dofs": 5996
+      }
+     ],
+     "extrapolated": 1.8311455289925946,
+     "observed_order": null,
+     "error_estimate_pct": 0.04718848237990951,
+     "last_change_pct": 0.016286534697068568,
+     "monotone": false,
+     "extrapolation_band_pct": 0.04718848237990951,
+     "picard_iterations": 1,
+     "heat_balance_rel": 2.650727306207284e-15
+    },
+    "entities": [
+     {
+      "benchmark": "T1"
+     }
+    ],
+    "heat_in_w": 0.3141278495600006,
+    "heat_out_w": {
+     "convection cu": 0.0,
+     "fixed-temperature boundary": 0.3141278495599998
+    },
+    "runtime_s": 0.6461630000267178,
+    "method_detail": "uniformly heated disc, rim at ambient, no convection"
+   }
+  },
+  {
+   "benchmark": "T1",
+   "quantity": "T_two_top",
+   "tool_value": 8.208190646759743,
+   "reference_value": 8.208390479966852,
+   "unit": "K",
+   "error_pct": -0.002434499279689856,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact coupled fins: eigen-decomposition of k_i theta_i'' = A theta - q (2 x 2)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D multilayer heat-spreading FEM (in-plane conduction per copper layer incl. its laminate share, through-plane FR-4 and barrel conductances, convection + radiation on both faces)",
+    "solver": "pcb-em-sim thermal (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "2 sheets on one board mesh, 5962 triangles, h = 0.25 mm",
+    "dofs": 6316,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "convection h = 0 W/m^2K on top and 10 W/m^2K on bottom, grey-body radiation eps = 0 / 0 to T_amb = 25 C; adiabatic board edges; fixed temperature (rise 0) on top, bottom",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 8.207148964340004,
+       "dofs": 496
+      },
+      {
+       "scale": 0.5,
+       "value": 8.207756969964466,
+       "dofs": 1780
+      },
+      {
+       "scale": 0.25,
+       "value": 8.208190646759743,
+       "dofs": 6316
+      }
+     ],
+     "extrapolated": 8.209269501953345,
+     "observed_order": 0.4874644185805779,
+     "error_estimate_pct": 0.013141914677621774,
+     "last_change_pct": 0.005283463968372082,
+     "monotone": true,
+     "extrapolation_band_pct": 0.007670627716061562,
+     "picard_iterations": 1,
+     "heat_balance_rel": 9.194034422677059e-15
+    },
+    "entities": [
+     {
+      "benchmark": "T1"
+     }
+    ],
+    "heat_in_w": 0.16000000000000034,
+    "heat_out_w": {
+     "convection top": 0.0,
+     "convection bottom": 0.005982197424785212,
+     "fixed-temperature boundary": 0.15401780257521366
+    },
+    "runtime_s": 0.27775558398570865,
+    "method_detail": "two strips coupled by g = 200 W/m^2K, top heated, bottom convecting 10 W/m^2K"
+   }
+  },
+  {
+   "benchmark": "T1",
+   "quantity": "T_two_bottom",
+   "tool_value": 5.75118137254825,
+   "reference_value": 5.751379794961096,
+   "unit": "K",
+   "error_pct": -0.0034499966950542822,
+   "tolerance_pct": 5.0,
+   "tolerance_source": "brief (J10: T1/P1 own 5 % tolerance)",
+   "status": "PASS",
+   "self_ref_ok": null,
+   "reference_source": "exact coupled fins: eigen-decomposition of k_i theta_i'' = A theta - q (2 x 2)",
+   "tool_location_m": null,
+   "peak_location_error_mm": null,
+   "map_file": null,
+   "provenance": {
+    "tier": 1,
+    "method": "2.5D multilayer heat-spreading FEM (in-plane conduction per copper layer incl. its laminate share, through-plane FR-4 and barrel conductances, convection + radiation on both faces)",
+    "solver": "pcb-em-sim thermal (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "solver_version": "scikit-fem 12.0.2 + gmsh 4.15.2 + scipy 1.18.1 + numpy 2.5.5",
+    "mesh": "2 sheets on one board mesh, 5962 triangles, h = 0.25 mm",
+    "dofs": 6316,
+    "frequency_hz": 0.0,
+    "boundary_conditions": "convection h = 0 W/m^2K on top and 10 W/m^2K on bottom, grey-body radiation eps = 0 / 0 to T_amb = 25 C; adiabatic board edges; fixed temperature (rise 0) on top, bottom",
+    "convergence": {
+     "method": "Richardson extrapolation over mesh-refinement levels (h ratio from the scale factors)",
+     "levels": [
+      {
+       "scale": 1.0,
+       "value": 5.749840526991381,
+       "dofs": 496
+      },
+      {
+       "scale": 0.5,
+       "value": 5.750726405547675,
+       "dofs": 1780
+      },
+      {
+       "scale": 0.25,
+       "value": 5.75118137254825,
+       "dofs": 6316
+      }
+     ],
+     "extrapolated": 5.7516617378781305,
+     "observed_order": 0.9613470272124691,
+     "error_estimate_pct": 0.008351766007328154,
+     "last_change_pct": 0.007910844244050258,
+     "monotone": true,
+     "extrapolation_band_pct": 0.005517899041523748,
+     "picard_iterations": 1,
+     "heat_balance_rel": 9.194034422677059e-15
+    },
+    "entities": [
+     {
+      "benchmark": "T1"
+     }
+    ],
+    "heat_in_w": 0.16000000000000034,
+    "heat_out_w": {
+     "convection top": 0.0,
+     "convection bottom": 0.005982197424785212,
+     "fixed-temperature boundary": 0.15401780257521366
+    },
+    "runtime_s": 0.27775558398570865,
+    "method_detail": "two strips coupled by g = 200 W/m^2K, top heated, bottom convecting 10 W/m^2K"
+   }
   }
  ],
  "summary": {
-  "passed": 13,
+  "passed": 24,
   "failed": 0,
   "self_ref": 26,
   "self_ref_converged": 26,
   "not_run": 0
- }
+ },
+ "merged_runs": [
+  {
+   "cases": [
+    "T1",
+    "P1"
+   ],
+   "created": "2026-12-08T11:30:13.615211+00:00",
+   "profile": "full",
+   "wall_time_s": 59.65165429201443,
+   "machine": {
+    "cpu": "Apple M3",
+    "cores": 8,
+    "ram_gb": 16.0,
+    "os": "Darwin 25.6.0 (arm64)",
+    "python": "3.12.16"
+   },
+   "note": "J10: T1/P1 rows from a separate full-profile run on this machine (V1-V8 rows unchanged from the run above)"
+  }
+ ]
 }

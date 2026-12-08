@@ -605,13 +605,29 @@ def find_plane_pairs(ctx) -> list[dict]:
                 regions.append({"layer": names[kk], "geom": ov, "d": d, "er": er, "tan_d": td})
         if not regions:
             continue
-        shape = unary_union([r["geom"] for r in regions]).buffer(0)
-        pieces = list(getattr(shape, "geoms", [shape]))
-        piece = max(pieces, key=lambda p: p.area)
-        if piece.area < float(de["pdn_min_plane_area_m2"]):
+        overlap = unary_union([r["geom"] for r in regions]).buffer(0)
+        if overlap.area < float(de["pdn_min_plane_area_m2"]):
             continue
+        # the cavity is the connected piece of rail copper with the largest ground overlap (copper of the rail that
+        # is not over an adjacent ground plane returns through the next ground layer further away: fallback)
+        pieces = list(getattr(rail, "geoms", [rail]))
+        piece = max(pieces, key=lambda p: p.intersection(overlap).area)
+        fallback = None
+        if piece.difference(overlap).area > 0.02 * piece.area:
+            far = [kk for kk in range(len(names)) if abs(kk - k) >= 2 and
+                   any(board.net_geometry(names[kk]).get(gn) is not None for gn in gnds)]
+            if far:
+                kk = min(far, key=lambda x: abs(x - k))
+                d, er, td = _dielectric_between(board, L, names[kk])
+                fallback = {"layer": names[kk], "d": d, "er": er, "tan_d": td, "note": "rail copper outside the "
+                            f"adjacent ground planes returns in {names[kk]} ({d * 1e3:.2f} mm away)"}
+            else:
+                r0 = max(regions, key=lambda r: r["geom"].area)
+                fallback = {"layer": r0["layer"], "d": 3 * r0["d"], "er": r0["er"], "tan_d": r0["tan_d"],
+                            "note": "no other ground layer: 3x the adjacent spacing assumed outside the overlap"}
         piece = _fill_small_holes(piece, math.pi * (1.0e-3) ** 2)
         out.append({"net": net, "layer": L, "shape": piece, "regions": regions, "area": piece.area,
+                    "fallback": fallback, "overlap_area": float(piece.intersection(overlap).area),
                     "voltage_v": ni.voltage_v, "current_a": ni.current_a, "current_reason": ni.current_reason,
                     "voltage_reason": ni.voltage_reason})
     out.sort(key=lambda r: -r["area"])
@@ -622,6 +638,9 @@ def _cavity_regions(pp: dict):
     from ..solvers import pdn as PD
     rs = pp["regions"]
     out = []
+    fb = pp.get("fallback")
+    if fb:      # region 0 = elements in no other region
+        out.append(PD.CavityRegion(None, [PD.Cavity(fb["d"], fb["er"], fb["tan_d"])], f"over {fb['layer']} (far)"))
     if len(rs) == 2:
         both = rs[0]["geom"].intersection(rs[1]["geom"])
         if both.area > 0:
@@ -661,7 +680,7 @@ def _load_port(ctx, pp: dict) -> dict | None:
     _, fp, pads = cands[0]
     best = None
     for p in sorted(pads, key=lambda p: p.number):
-        at = _attach(board, net, p, pp)
+        at = _attach(board, net, p, pp, 25e-3)
         if at is None:
             continue
         if best is None or at["dist"] < best["via_dist_m"]:

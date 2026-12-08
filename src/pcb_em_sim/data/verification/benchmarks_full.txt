@@ -44,3 +44,21 @@ V8b       map_L2       1.29619e-04             - 1       L2 0.013     10  PASS  
 13 passed, 0 failed; 26 SELF-REF rows (26 converged within tolerance; self-referenced, not validated against COMSOL/Maxwell)
 map rows (..._L2): the value is the relative L2 difference of the map itself; the error column shows it in % ('L2 x'), against the 10 % tolerance
 * tool's own self-ref acceptance level (C/L matrix entries 3 %, NEXT/FEXT 10 %); the brief fixes none for these quantities
+
+
+J10 addition: T1 / P1 (own 5 % tolerance), full profile, separate run 2026-12-08T11:30:13.615211+00:00
+benchmark quantity      tool value     reference unit     error %  tol %  status                       loc. err mm  reference source
+------------------------------------------------------------------------------------------------------------------------------------
+P1        f_10         7.14616e+08   7.14602e+08 Hz        +0.002      5  PASS                                   -  analytic plane-pair cavity f_mn = c / (2 sqrt(er)) sqrt((m/a)^2 + (n/b
+P1        f_01         1.19104e+09   1.19100e+09 Hz        +0.003      5  PASS                                   -  analytic plane-pair cavity f_mn = c / (2 sqrt(er)) sqrt((m/a)^2 + (n/b
+P1        f_11         1.38901e+09   1.38894e+09 Hz        +0.005      5  PASS                                   -  analytic plane-pair cavity f_mn = c / (2 sqrt(er)) sqrt((m/a)^2 + (n/b
+P1        f_10_sweep   7.11901e+08   7.14602e+08 Hz        -0.378      5  PASS                                   -  analytic plane-pair cavity f_mn = c / (2 sqrt(er)) sqrt((m/a)^2 + (n/b
+P1        Z_low              33153         33152 ohm       +0.002      5  PASS                                   -  parallel-plate capacitor |Z| = 1 / (2 pi f C |1 - j tan d|), C = eps0 
+P1        Z_spread       0.0023088     0.0023154 ohm       -0.287      5  PASS                                   -  radial line, k r << 1: |Z| = |(j w mu0 d + 2 Z_surf) ln(b/a) / (2 pi)|
+T1        T_fin        1.17627e+01   1.17630e+01 K         -0.002      5  PASS                                   -  exact 1D fin: q/H (1 - 1/cosh(m L/2)), m = sqrt(H / k t)
+T1        T_fin_tcr    1.24796e+01   1.24799e+01 K         -0.003      5  PASS                                   -  exact 1D fin with rho(T) = rho20 (1 + alpha (T - 20 C)) at fixed curre
+T1        T_disc       1.83115e+00   1.83150e+00 K         -0.019      5  PASS                                   -  exact: q R^2 / (4 k t) at the centre
+T1        T_two_top    8.20819e+00   8.20839e+00 K         -0.002      5  PASS                                   -  exact coupled fins: eigen-decomposition of k_i theta_i'' = A theta - q
+T1        T_two_bottom   5.75118e+00   5.75138e+00 K         -0.003      5  PASS                                   -  exact coupled fins: eigen-decomposition of k_i theta_i'' = A theta - q
+------------------------------------------------------------------------------------------------------------------------------------
+11 passed, 0 failed; 0 SELF-REF rows (0 converged within tolerance; self-referenced, not validated against COMSOL/Maxwell)
