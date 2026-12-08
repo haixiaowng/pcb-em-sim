@@ -512,8 +512,9 @@ the CLI in child processes and shows the numbers of the run folders' JSON files.
   runs and press *Compare selected* to compare them.
 - **Compare** (`/?compare=RUN_A,RUN_B`): the server runs `pcb-em-sim compare` on demand (cached under
   `RUNS/.ui/compare/`) and shows its `compare.json`: three board views of run A, run B (shared colour scale) and
-  B − A (diverging) or the relative difference, with synced pan / zoom and a hover readout of A, B and the
-  difference; the inputs that differ, the findings diff (click flies all three views to the finding and shows its
+  B − A (diverging) or the relative difference, with synced pan / zoom and a hover readout in every panel
+  (A, B, B − A and the relative %, with the point's x / y in mm, plus a cursor ring at the same point in the other
+  two panels); a per-layer table of the map differences (click a cell to show that layer); the inputs that differ, the findings diff (click flies all three views to the finding and shows its
   map) and the result deltas (IR drop, current density, loop L, ...); links to `compare.html`.
 - **Verification**: the newest `runs/benchmarks/benchmarks*.json`, else the packaged record of the last full run,
   with PASS / FAIL / SELF-REF labels; *Run benchmarks* (quick / full) in the background; drop COMSOL / Maxwell
