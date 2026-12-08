@@ -78,13 +78,15 @@ export PCBEM_OPT="${PCBEM_OPT:-$HOME/opt}"       # install root; the tests expec
 export MAMBA_ROOT_PREFIX="$PCBEM_OPT/mamba"      # micromamba package cache
 mkdir -p "$PCBEM_OPT/bin"
 curl -Ls https://micro.mamba.pm/api/micromamba/osx-arm64/latest | tar -xj -C "$PCBEM_OPT" bin/micromamba
-"$PCBEM_OPT/bin/micromamba" --version
-"$PCBEM_OPT/bin/micromamba" create -y -p "$PCBEM_OPT/envs/pcbem" -f environment.yml
-"$PCBEM_OPT/envs/pcbem/bin/python" -m pip install --no-deps -e .
-"$PCBEM_OPT/envs/pcbem/bin/python" -m playwright install chromium webkit   # browsers for the UI tests only
-"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" --version
-"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" doctor
-"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" benchmarks --quick                 # ends with "N passed, 0 failed; ..."
+export PATH="$PCBEM_OPT/bin:$PATH"
+micromamba --version
+micromamba create -y -p "$PCBEM_OPT/envs/pcbem" -f environment.yml
+export PATH="$PCBEM_OPT/envs/pcbem/bin:$PATH"   # python, pip and pcb-em-sim of the new environment
+python -m pip install --no-deps -e .
+python -m playwright install chromium webkit     # browsers for the UI tests only
+pcb-em-sim --version
+pcb-em-sim doctor
+pcb-em-sim benchmarks --quick                    # ends with "N passed, 0 failed; ..."
 ```
 <!-- install:macos:end -->
 
@@ -107,18 +109,20 @@ under `/mnt/c` (10x slower I/O).
 ```bash
 # Linux x86_64 or Windows 11 + WSL2 (Ubuntu 22.04 / 24.04): linux-64. User space only, nothing outside $PCBEM_OPT.
 # Run from the repository checkout (the folder that contains environment.yml).
-uname -m                                         # must print x86_64 (aarch64: see the note below)
+uname -m                                         # must print x86_64
 export PCBEM_OPT="${PCBEM_OPT:-$HOME/opt}"       # install root; the tests expect $HOME/opt/envs/pcbem
 export MAMBA_ROOT_PREFIX="$PCBEM_OPT/mamba"      # micromamba package cache
 mkdir -p "$PCBEM_OPT/bin"
 curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C "$PCBEM_OPT" bin/micromamba
-"$PCBEM_OPT/bin/micromamba" --version
-"$PCBEM_OPT/bin/micromamba" create -y -p "$PCBEM_OPT/envs/pcbem" -f environment.yml
-"$PCBEM_OPT/envs/pcbem/bin/python" -m pip install --no-deps -e .
-"$PCBEM_OPT/envs/pcbem/bin/python" -m playwright install chromium webkit   # browsers for the UI tests only
-"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" --version
-"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" doctor
-"$PCBEM_OPT/envs/pcbem/bin/pcb-em-sim" benchmarks --quick                 # ends with "N passed, 0 failed; ..."
+export PATH="$PCBEM_OPT/bin:$PATH"
+micromamba --version
+micromamba create -y -p "$PCBEM_OPT/envs/pcbem" -f environment.yml
+export PATH="$PCBEM_OPT/envs/pcbem/bin:$PATH"   # python, pip and pcb-em-sim of the new environment
+python -m pip install --no-deps -e .
+python -m playwright install chromium webkit     # browsers for the UI tests only
+pcb-em-sim --version
+pcb-em-sim doctor
+pcb-em-sim benchmarks --quick                    # ends with "N passed, 0 failed; ..."
 ```
 <!-- install:linux:end -->
 
@@ -133,7 +137,8 @@ curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C "$PC
 
 ### Using the environment
 
-Either call the tools by full path as above, or put the environment first on `PATH` for the shell:
+The block puts the environment first on `PATH` for that shell only. In a new shell, call the tools by full path
+(`~/opt/envs/pcbem/bin/pcb-em-sim`) or put the environment first on `PATH` again:
 
 ```bash
 export PATH="$HOME/opt/envs/pcbem/bin:$PATH"     # then: pcb-em-sim --version
