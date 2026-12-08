@@ -1,6 +1,6 @@
 """Command-line interface: ``pcb-em-sim <command> ...`` (also ``python -m pcb_em_sim``).
 
-Commands (docs/design/interfaces.md): ``import``, ``datasheets``, ``analyse``, ``benchmarks``,
+Commands (docs/design/interfaces.md): ``import``, ``datasheets``, ``analyse``, ``compare``, ``benchmarks``,
 ``verify``, ``export-reference``, ``ui``, plus ``doctor`` (environment check). Commands that later
 jobs implement exit with status 2 and "not implemented yet" until then.
 
@@ -298,6 +298,60 @@ def print_run_summary(run: Path, out=None) -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# compare
+# ---------------------------------------------------------------------------------------------
+def cmd_compare(a: argparse.Namespace) -> int:
+    from .analysis.compare import compare_runs
+    from .report.html import fmt_value
+
+    out = a.out if a.out is not None else Path(a.run_b).parent / f"compare_{Path(a.run_a).name}__{Path(a.run_b).name}"
+    doc = compare_runs(a.run_a, a.run_b, out, html=not a.no_html)
+    if a.quiet:
+        return EXIT_OK
+    ra, rb = doc["run_a"], doc["run_b"]
+    print(f"Compare A = {ra['run_id']} ({ra.get('board')}, {ra.get('profile')})  ->  B = {rb['run_id']} "
+          f"({rb.get('board')}, {rb.get('profile')})")
+    for n in doc["notes"]:
+        print(f"Note: {n}")
+    if doc["input_diffs"]:
+        print("Inputs that differ:")
+        for d in doc["input_diffs"][:20]:
+            u = d.get("unit") or ""
+            fa = fmt_value(d["a"], u) if isinstance(d.get("a"), (int, float)) and not isinstance(d.get("a"), bool) else d.get("a")
+            fb = fmt_value(d["b"], u) if isinstance(d.get("b"), (int, float)) and not isinstance(d.get("b"), bool) else d.get("b")
+            print(f"  {d['category']:<9} {d['field']:<44} {fa}  ->  {fb}")
+    fd = doc["findings_diff"]
+    print(f"Findings: {len(fd['removed'])} resolved, {len(fd['added'])} new, {len(fd['changed'])} changed, "
+          f"{len(fd['unchanged'])} unchanged")
+    for st, tag in (("removed", "resolved"), ("added", "new"), ("changed", "changed"), ("unchanged", "same")):
+        for f in fd[st]:
+            side = f["b"] or f["a"]
+            dp = "" if f.get("delta_pct") is None else f"  ({f['delta_pct']:+.1f} %)"
+            sev = f"{(f['a'] or {}).get('severity', '-')} -> {(f['b'] or {}).get('severity', '-')}"
+            print(f"  [{tag:<8}] {f['physics']:<9} {sev:<17} {str(side.get('title'))[:90]}{dp}")
+    base = [d for d in doc["result_diffs"] if d.get("scenario") is None]
+    if base:
+        print("Result deltas (A -> B):")
+        print(f"  {'quantity':<10} {'nets':<28} {'A':>13} {'B':>13} {'delta':>9}")
+        for d in base:
+            dp = "-" if d.get("delta_pct") is None else f"{d['delta_pct']:+.2f} %"
+            print(f"  {d['quantity']:<10} {', '.join(d['nets'])[:28]:<28} {fmt_value(d['a'], d['unit']):>13} "
+                  f"{fmt_value(d['b'], d['unit']):>13} {dp:>9}")
+        ns = len(doc["result_diffs"]) - len(base)
+        if ns:
+            print(f"  (+ {ns} re-simulated suggestion scenarios in compare.json)")
+    if doc["map_diffs"]:
+        print("Field-map differences (B - A on A's grid):")
+        for m in doc["map_diffs"]:
+            l2 = "-" if m.get("l2_rel") is None else f"{100 * m['l2_rel']:.1f} %"
+            pk = "-" if m.get("peak_delta_pct") is None else f"{m['peak_delta_pct']:+.1f} %"
+            print(f"  {m['id']:<24} {m['layer']:<8} peak {pk:>8}  rel. L2 {l2:>7}  -> {m['file']}")
+    print(f"Written: {Path(out) / 'compare.json'}" + ("" if a.no_html else f", {Path(out) / 'compare.html'}")
+          + f" ({doc['elapsed_s']:.1f} s)")
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------------------------
 # ui
 # ---------------------------------------------------------------------------------------------
 def cmd_ui(a: argparse.Namespace) -> int:
@@ -437,6 +491,20 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--name", help="model id for a region export (default: region_<x0>_<y0>_<x1>_<y1>)")
     s.add_argument("--out", type=Path, required=True, help="output folder")
     s.set_defaults(func=cmd_export_reference)
+
+    s = sub.add_parser("compare", help="compare two run folders (before/after a design change)",
+                       description="Compare two finished run folders: findings matched by physics, nets and location "
+                                   "(resolved / new / changed / unchanged with value deltas), results matched by "
+                                   "quantity and entities (a, b, delta %), and per-layer field-map differences (B "
+                                   "resampled onto A's grid: signed B - A and relative difference). Writes "
+                                   "compare.json (pcbem.compare/1), maps/diff_*.json + maps/rel_*.json and a "
+                                   "self-contained compare.html. No new solve: every number comes from the two runs.")
+    s.add_argument("run_a", type=Path, help="run folder A (before)")
+    s.add_argument("run_b", type=Path, help="run folder B (after)")
+    s.add_argument("--out", type=Path, help="output folder (default: <runs>/compare_<A>__<B> next to run B)")
+    s.add_argument("--no-html", action="store_true", help="skip compare.html (compare.json and the maps only)")
+    s.add_argument("--quiet", "-q", action="store_true")
+    s.set_defaults(func=cmd_compare)
 
     s = sub.add_parser("ui", help="start the local web UI on 127.0.0.1",
                        description="Serve the local web UI (upload, configure, run with live progress, board and "
