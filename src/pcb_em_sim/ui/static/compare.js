@@ -23,6 +23,7 @@ async function api(path) {
 // engine titles use ASCII units ("A/mm^2"); show them with superscripts
 const pretty = (t) => String(t ?? "").replace(/\^2/g, "²").replace(/\^3/g, "³");
 const pct = (d) => (d === null || d === undefined ? "—" : `${d >= 0 ? "+" : ""}${sig(d, 3)} %`);
+const cells = (n) => `${n} ${n === 1 ? "cell" : "cells"}`;
 const cls = (better) => (better === true ? "better" : better === false ? "worse" : "");
 
 export function initCompare({ switchTab, toast, currentRun = () => null }) {
@@ -47,19 +48,56 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
     C.syncing = false;
     $("#cmp-zoom").textContent = `${sig(v.zoom, 3)} px/mm`;
   }
+  // hover: the same board point in all three panels (cursor marker + a readout box in each), values straight from
+  // the map files (A, B, the engine's B − A and relative difference); nothing is computed here
   function hover(x, y) {
     const m = current();
     const parts = [`x ${x.toFixed(2)}  y ${y.toFixed(2)} mm`];
+    let va = null, vb = null, vd = null, vr = null;
     if (m) {
-      const [va, vb, vd] = C.views.map((v) => v.mapValueAt(x, y));
+      [va, vb] = [C.views[0].mapValueAt(x, y), C.views[1].mapValueAt(x, y)];
+      vd = valueAt(C.diffMap, x, y);
+      vr = valueAt(C.relMap, x, y);
       const u = m.unit;
       if (va !== null || vb !== null) parts.push(`A ${fmt(va, u, 4)}`, `B ${fmt(vb, u, 4)}`);
-      if (vd !== null) parts.push(C.rel ? `(B−A)/|A| ${pct(vd)}` : `B−A ${fmt(vd, u, 4)}`);
+      if (vd !== null) parts.push(`B−A ${fmt(vd, u, 4)}`);
+      if (vr !== null) parts.push(`(B−A)/|A| ${pct(vr)}`);
     }
     const p = C.views[0]?.padAt(x, y);
     if (p) parts.push(`${p.ref}.${p.pad}${p.net ? " · " + p.net : ""}`);
     $("#cmp-hover").textContent = parts.join("   ");
+    const u = m?.unit;
+    const box = [
+      m ? `A ${fmt(va, u, 4)}` : "",
+      m ? `B ${fmt(vb, u, 4)}` : "",
+      m ? `B−A ${fmt(vd, u, 4)}${vr !== null ? ` · ${pct(vr)}` : ""}` : "",
+    ];
+    C.views.forEach((v, i) => {
+      const tip = $(".cmp-tip", panels[i]), dot = $(".cmp-dot", panels[i]);
+      if (!v.scene || !tip) return;
+      const [sx, sy] = v.toScreen(x, y);
+      dot.hidden = i === C.hoverPanel; dot.style.left = `${sx}px`; dot.style.top = `${sy}px`;
+      tip.hidden = false;
+      tip.innerHTML = `<b>${esc(box[i] || "")}</b><span>x ${x.toFixed(2)} · y ${y.toFixed(2)} mm</span>`;
+      // keep the box clear of the cursor: top-left by default, top-right when the point is in that corner
+      tip.classList.toggle("right", sx < 230 && sy < 60);
+    });
   }
+  panels.forEach((p, i) => {
+    const b = $(".cmp-board", p);
+    b.insertAdjacentHTML("beforeend", '<div class="cmp-dot" hidden></div><div class="cmp-tip" data-testid="compare-hover-readout" hidden></div>');
+    b.addEventListener("mouseenter", () => { C.hoverPanel = i; });
+  });
+  function valueAt(m, xmm, ymm) {
+    if (!m) return null;
+    const i = Math.round((xmm / 1e3 - m.x0) / m.dx), j = Math.round((ymm / 1e3 - m.y0) / m.dy);
+    if (i < 0 || j < 0 || i >= m.nx || j >= m.ny) return null;
+    const v = m.values[j][i];
+    return v === null || v === undefined ? null : v;
+  }
+  panels.forEach((p) => $(".cmp-board", p).addEventListener("mouseleave", () => {
+    $$(".cmp-tip, .cmp-dot", view).forEach((e) => { e.hidden = true; });
+  }));
 
   // ------------------------------------------------------------------ run pickers
   async function fillPickers() {
@@ -247,12 +285,16 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
     C.rel = $("#cmp-mode").value === "rel";
     const ra = encodeURIComponent(C.a), rb = encodeURIComponent(C.b);
     try {
-      const [ma, mb, md] = await Promise.all([
+      const cmpUrl = (f) => C.mapBase + encodeURIComponent(f.replace(/^maps\//, "").replace(/\.json$/, ""));
+      const [ma, mb, mdiff, mrel] = await Promise.all([
         getJson(`/api/runs/${ra}/map/${encodeURIComponent(m.map_id_a)}`),
         getJson(`/api/runs/${rb}/map/${encodeURIComponent(m.map_id_b)}`),
-        getJson(C.mapBase + encodeURIComponent((C.rel ? m.rel_file : m.file).replace(/^maps\//, "").replace(/\.json$/, ""))),
+        getJson(cmpUrl(m.file)),
+        m.rel_file ? getJson(cmpUrl(m.rel_file)) : Promise.resolve(null),
       ]);
       if (current() !== m) return;
+      C.diffMap = mdiff; C.relMap = mrel;
+      const md = C.rel && mrel ? mrel : mdiff;
       const lo = Math.min(m.a_min ?? 0, m.b_min ?? 0, 0), hi = Math.max(m.a_max ?? 1, m.b_max ?? 1) || 1;
       const cmap = QTY_CMAP[m.quantity] || "viridis";
       const clip = ["J", "V_drop"].includes(m.quantity);
@@ -310,7 +352,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
       const geo = m.n_only_a || m.n_only_b;
       return `<td class="click" data-k="${k}" data-testid="compare-map-row" data-layer="${esc(m.layer)}" data-quantity="${esc(m.quantity)}" title="${esc(m.id)} · mean B−A ${esc(fmt(m.mean_delta, m.unit))} · ${m.resampled ? "B resampled onto A's grid" : "same grid"}">
         <span class="${c}">peak ${pct(pk)}</span> <span class="muted">· L2 ${l2 === null || l2 === undefined ? "—" : sig(100 * l2, 3) + " %"}</span><span class="dbar neutral" style="width:${w}px"></span>
-        <div class="muted small">${esc(fmt(m.a_peak, m.unit))} → ${esc(fmt(m.b_peak, m.unit))}${geo ? ` · <span title="map cells with copper only in A / only in B">copper −${m.n_only_a} / +${m.n_only_b} cells</span>` : ""}${m.resampled ? " · resampled" : ""}</div></td>`;
+        <div class="muted small">${esc(fmt(m.a_peak, m.unit))} → ${esc(fmt(m.b_peak, m.unit))}${geo ? ` · <span title="map cells with copper only in A / only in B">copper −${cells(m.n_only_a)} / +${cells(m.n_only_b)}</span>` : ""}${m.resampled ? " · resampled" : ""}</div></td>`;
     };
     el.innerHTML = `<thead><tr><th>map difference (click a cell)</th>${layers.map((l) => `<th>${esc(l)}</th>`).join("")}</tr></thead><tbody>${qs.map((q) => {
       const u = md.find((m) => m.quantity === q).unit;
@@ -328,7 +370,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
     const pt = (p, lab) => (p ? `<a href="#" class="cmp-goto" data-x="${p.x_m}" data-y="${p.y_m}">${lab} ${esc(fmt(p.value, u))} at (${(p.x_m * 1e3).toFixed(2)}, ${(p.y_m * 1e3).toFixed(2)}) mm</a>` : "");
     el.innerHTML = [`<b>${esc(m.id)}</b>`, `peak ${esc(fmt(m.a_peak, u))} → ${esc(fmt(m.b_peak, u))} <span class="${m.peak_delta_pct < 0 ? "better" : "worse"}">${pct(m.peak_delta_pct)}</span>`,
       `relative L2 of B − A ${m.l2_rel === null ? "—" : sig(100 * m.l2_rel, 3) + " %"}`, pt(m.max_decrease, "largest decrease"), pt(m.max_increase, "largest increase"),
-      m.n_only_a || m.n_only_b ? `cells only in A ${m.n_only_a} / only in B ${m.n_only_b}` : "", m.resampled ? "B resampled onto A's grid" : "same grid"].filter(Boolean).join(" · ");
+      m.n_only_a || m.n_only_b ? `copper only in A ${cells(m.n_only_a)} / only in B ${cells(m.n_only_b)}` : "", m.resampled ? "B resampled onto A's grid" : "same grid"].filter(Boolean).join(" · ");
     $$(".cmp-goto", el).forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); flyTo({ x_m: +a.dataset.x, y_m: +a.dataset.y, layer: m.layer }, [], null); }));
   }
   $("#cmp-qty").addEventListener("change", () => { fillLayers(); showMap(); });

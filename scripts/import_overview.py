@@ -46,7 +46,7 @@ h1{font-size:22px;margin:0 0 4px} h2{font-size:18px;margin:28px 0 8px} .meta{col
 table{border-collapse:collapse;background:#fff;margin:8px 0 14px;font-variant-numeric:tabular-nums;font-size:12.5px}
 th,td{border:1px solid #d9dde1;padding:3px 6px;text-align:right;white-space:nowrap} th{background:#eef1f4;text-align:center;white-space:normal;vertical-align:bottom}
 td.w{white-space:normal;max-width:130px} td.r{white-space:normal;text-align:left;min-width:420px}
-td.l{text-align:left} .ok{color:#1a7f37;font-weight:600} .bad{color:#b42318;font-weight:600} .def{background:#fff4d6} .cad{background:#eef4ff}
+td.l{text-align:left} td.jw{white-space:normal;min-width:320px;max-width:560px} td.jc{white-space:normal;overflow-wrap:anywhere;max-width:300px} td.jc code{white-space:normal}.ok{color:#1a7f37;font-weight:600} .bad{color:#b42318;font-weight:600} .def{background:#fff4d6} .cad{background:#eef4ff}
 img{max-width:100%;border:1px solid #d9dde1;background:#fff} .note{color:#5b636b;font-size:13px;max-width:1100px}
 figure{margin:10px 0 24px} h3{font-size:15px;margin:18px 0 6px} .warns{max-width:1100px;font-size:13px} details{margin:2px 0} details ul{margin:4px 0 8px;color:#3d444b} figcaption{color:#5b636b;font-size:13px}
 """
@@ -127,7 +127,7 @@ def _job_status() -> str:
          "this page, below"),
     ]
     rows = "".join(
-        f"<tr><td class=l><b>{j}</b></td><td class=l>{what}</td><td class=l>{cmd}</td>"
+        f"<tr><td class=l><b>{j}</b></td><td class='l jw'>{what}</td><td class='l jc'>{cmd}</td>"
         f"<td class=l style='color:{'#11632a' if st == 'done' else '#7a5600'};font-weight:600'>{st}</td>"
         f"<td class=l>{f'<a href={chr(39)}{href}{chr(39)}>{label}</a>' if href else '-'}</td></tr>"
         for j, what, cmd, st, href, label in jobs)
