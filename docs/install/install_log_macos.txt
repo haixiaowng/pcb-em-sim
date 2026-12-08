@@ -1,0 +1,323 @@
+### pcb-em-sim fresh-install check (README block: macos)
+### date: 2026-12-08T08:38:42Z
+### repository commit: c38799c8ffb0cb7407c52e79f8f67c21e4421f3d
+### README block sha256: dcace98caecea5e91b2e8a9b110c95de535c4c0a57ba36373840194887687f1e
+### machine: Apple M3, 8 cores, 16 GiB, macOS 26.6.2 (Darwin 25.6.0)
+### install root: PCBEM_OPT=/Users/haixi/opt/fresh3 (new, own micromamba and package cache; ~/opt/envs/pcbem untouched)
+### note: pip's user download cache and Playwright's browser cache are per user and were not cleared
+### free disk before: 5.1Gi
+### the README block, run verbatim with 'bash -euv -o pipefail' (each line is echoed before it runs):
+### ---------------------------------------------------------------------------
+[    0s] # macOS on Apple Silicon (osx-arm64). User space only: no root, no Homebrew, nothing outside $PCBEM_OPT.
+[    0s] # Run from the repository checkout (the folder that contains environment.yml).
+[    0s] uname -m                                         # must print arm64
+[    0s] arm64
+[    0s] export PCBEM_OPT="${PCBEM_OPT:-$HOME/opt}"       # install root; the tests expect $HOME/opt/envs/pcbem
+[    0s] export MAMBA_ROOT_PREFIX="$PCBEM_OPT/mamba"      # micromamba package cache
+[    0s] mkdir -p "$PCBEM_OPT/bin"
+[    0s] curl -Ls https://micro.mamba.pm/api/micromamba/osx-arm64/latest | tar -xj -C "$PCBEM_OPT" bin/micromamba
+[    7s] export PATH="$PCBEM_OPT/bin:$PATH"
+[    7s] micromamba --version
+[    7s] 2.10.0
+[    7s] micromamba create -y -p "$PCBEM_OPT/envs/pcbem" -f environment.yml
+[    8s] [... 8 lines trimmed: micromamba download / extract / link progress]
+[   10s] Transaction
+[   10s] 
+[   10s]   Prefix: /Users/haixi/opt/fresh3/envs/pcbem
+[   10s] 
+[   10s]   Updating specs:
+[   10s] 
+[   10s]    - python=3.12.16
+[   10s]    - numpy=2.5.5
+[   10s]    - scipy=1.18.1
+[   10s]    - matplotlib=3.11.2
+[   10s]    - pillow=13.0.0
+[   10s]    - scikit-fem=12.0.2
+[   10s]    - gmsh=4.15.2
+[   10s]    - python-gmsh=4.15.2
+[   10s]    - meshio=5.3.5
+[   10s]    - fenics-dolfinx=0.11.0
+[   10s]    - fenics-basix=0.11.0
+[   10s]    - fenics-ffcx=0.11.0
+[   10s]    - fenics-ufl=2026.1.0
+[   10s]    - petsc=3.25.6
+[   10s]    - petsc4py=3.25.6
+[   10s]    - hypre=3.2.0
+[   10s]    - mpich=5.0.1
+[   10s]    - mpi4py=4.1.2
+[   10s]    - compilers=2.0.0
+[   10s]    - make=4.4.1
+[   10s]    - cmake=4.5.1
+[   10s]    - shapely=2.2.0
+[   10s]    - pyyaml=6.0.3
+[   10s]    - lxml=6.2.0
+[   10s]    - pdfplumber=0.11.10
+[   10s]    - pdfminer.six=20260107
+[   10s]    - pypdfium2=5.13.0
+[   10s]    - fastapi=0.165.2
+[   10s]    - starlette=1.10.0
+[   10s]    - uvicorn=0.55.0
+[   10s]    - python-multipart=0.0.34
+[   10s]    - jinja2=3.1.6
+[   10s]    - pytest=9.2.0
+[   10s]    - setuptools=84.2.1
+[   10s]    - pip=26.3
+[   10s]    - pip
+[   10s] 
+[   11s]   Package                                                Version  Build                    Channel          Size
+[   11s] ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[   11s]   Install:
+[   11s] ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[   11s] 
+[   11s] [... 25 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + clang                                                 21.1.8  default_cfg_h7f0254a_8   conda-forge      33kB
+[   11s] [... 30 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + fenics-dolfinx                                        0.11.0  py312h5826088_101        conda-forge       2MB
+[   11s] [... 26 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + gmsh                                                  4.15.2  h3844c86_13              conda-forge       8MB
+[   11s] [... 14 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + hypre                                                  3.2.0  hfdf4efe_0               conda-forge       2MB
+[   11s] [... 13 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + ld64                                                   956.6  llvm21_1_h5d6df6c_7      conda-forge      22kB
+[   11s] [... 93 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + mpich                                                  5.0.1  h7c78743_4               conda-forge       6MB
+[   11s] [... 6 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + numpy                                                  2.5.5  py312h5b140a5_1          conda-forge       7MB
+[   11s] [... 18 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + petsc                                                 3.25.6  real_h3709958_0          conda-forge      21MB
+[   11s] [... 18 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + python                                               3.12.16  hd05a0c4_0_cpython       conda-forge      12MB
+[   11s] [... 17 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   + scikit-fem                                            12.0.2  pyhd8ed1ab_0             conda-forge     119kB
+[   11s]   + scipy                                                 1.18.1  py312h3c5d247_5          conda-forge      14MB
+[   11s] [... 47 lines trimmed: micromamba package list (name, version, build, channel, size; the solver / tier-2 core is kept)]
+[   11s]   Summary:
+[   11s] 
+[   11s]   Install: 318 packages
+[   11s] 
+[   11s]   Total download: 489MB
+[   11s] 
+[   11s] ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[   11s] 
+[   11s] warning  libmamba Security Warning: This transaction includes executing package scripts (pre/post-link/unlink) if present. These scripts can contain arbitrary code. Please ensure you trust the package sources.
+[   11s] 
+[   11s] Transaction starting
+[   91s] [... 79 lines trimmed: micromamba download / extract / link progress]
+[   97s] [... 4 lines trimmed: micromamba: files already present in the environment (xorg headers, harmless)]
+[   97s] [... 239 lines trimmed: micromamba download / extract / link progress]
+[  120s] Transaction finished
+[  120s] 
+[  120s] To activate this environment, use:
+[  120s] 
+[  120s]     micromamba activate /Users/haixi/opt/fresh3/envs/pcbem
+[  120s] 
+[  120s] Or to execute a single command in this environment, use:
+[  120s] 
+[  120s]     micromamba run -p /Users/haixi/opt/fresh3/envs/pcbem mycommand
+[  120s] 
+[  120s] warning  libmamba You are using 'pip' as an additional package manager.
+[  120s]     Be aware that packages installed with 'pip' are managed independently from 'conda-forge' channel.
+[  120s] 
+[  120s] Installing pip packages: gerbonara==1.6.3, rtree==1.4.1, playwright==1.65.3, anthropic==2.17.0, joblib==1.6.0
+[  125s] [... 55 lines trimmed: pip resolver chatter (Collecting / Using cached / Requirement already satisfied / progress)]
+[  126s] Using cached gerbonara-1.6.3-py3-none-any.whl (1.1 MB)
+[  126s] Using cached rtree-1.4.1-py3-none-macosx_11_0_arm64.whl (436 kB)
+[  126s] Using cached playwright-1.65.3-py3-none-macosx_11_0_arm64.whl (48.8 MB)
+[  126s] Using cached anthropic-2.17.0-py3-none-any.whl (2.9 MB)
+[  126s] Using cached joblib-1.6.0-py3-none-any.whl (306 kB)
+[  126s] Using cached docstring_parser-0.18.0-py3-none-any.whl (22 kB)
+[  126s] Using cached greenlet-3.5.6-cp312-cp312-macosx_11_0_universal2.whl (295 kB)
+[  126s] Using cached jiter-0.19.0-cp312-cp312-macosx_11_0_arm64.whl (314 kB)
+[  126s] Using cached cloudpickle-3.1.3-py3-none-any.whl (22 kB)
+[  126s] Using cached quart-0.22.0-py3-none-any.whl (78 kB)
+[  126s] Using cached blinker-1.9.0-py3-none-any.whl (8.5 kB)
+[  126s] Using cached flask-3.1.3-py3-none-any.whl (103 kB)
+[  126s] Using cached hypercorn-0.18.0-py3-none-any.whl (61 kB)
+[  126s] Using cached itsdangerous-2.2.0-py3-none-any.whl (16 kB)
+[  126s] Using cached werkzeug-3.1.9-py3-none-any.whl (228 kB)
+[  126s] Using cached wsproto-1.3.2-py3-none-any.whl (24 kB)
+[  126s] Using cached aiofiles-25.1.0-py3-none-any.whl (14 kB)
+[  126s] Using cached priority-2.0.0-py3-none-any.whl (8.9 kB)
+[  127s] Installing collected packages: wsproto, werkzeug, rtree, priority, jiter, itsdangerous, greenlet, docstring-parser, cloudpickle, blinker, aiofiles, playwright, joblib, hypercorn, flask, quart, anthropic, gerbonara
+[  129s] 
+[  130s] Successfully installed aiofiles-25.1.0 anthropic-2.17.0 blinker-1.9.0 cloudpickle-3.1.3 docstring-parser-0.18.0 flask-3.1.3 gerbonara-1.6.3 greenlet-3.5.6 hypercorn-0.18.0 itsdangerous-2.2.0 jiter-0.19.0 joblib-1.6.0 playwright-1.65.3 priority-2.0.0 quart-0.22.0 rtree-1.4.1 werkzeug-3.1.9 wsproto-1.3.2
+[  130s] export PATH="$PCBEM_OPT/envs/pcbem/bin:$PATH"   # python, pip and pcb-em-sim of the new environment
+[  130s] python -m pip install --no-deps -e .
+[  130s] Obtaining file:///private/var/folders/jp/5m1vrbg1699052yrr__49chm0000gn/T/pcbem-fresh-pozWko/pcb-em-sim
+[  130s] [... 8 lines trimmed: pip resolver chatter (Collecting / Using cached / Requirement already satisfied / progress)]
+[  131s] Building wheels for collected packages: pcb-em-sim
+[  131s] [... 4 lines trimmed: pip resolver chatter (Collecting / Using cached / Requirement already satisfied / progress)]
+[  131s] Successfully built pcb-em-sim
+[  131s] Installing collected packages: pcb-em-sim
+[  131s] Successfully installed pcb-em-sim-0.2.0
+[  131s] python -m playwright install chromium webkit     # browsers for the UI tests only
+[  132s] pcb-em-sim --version
+[  132s] pcb-em-sim 0.2.0
+[  132s] pcb-em-sim doctor
+[  155s] pcb-em-sim 0.2.0, Python 3.12.16 (/Users/haixi/opt/fresh3/envs/pcbem)
+[  155s] Machine: Apple M3, 8 cores, 16.0 GB RAM, Darwin 25.6.0 (arm64)
+[  155s] [core]
+[  155s]   numpy              2.5.5
+[  155s]   scipy              1.18.1
+[  155s]   matplotlib         3.11.2
+[  155s]   shapely            2.2.0
+[  155s]   pyyaml             6.0.3
+[  155s]   lxml               6.2.0
+[  155s]   gerbonara          1.6.3
+[  155s]   pdfplumber         0.11.10
+[  155s]   pdfminer.six       20260107
+[  155s]   scikit-fem         12.0.2
+[  155s]   gmsh               4.15.2
+[  155s] [ui]
+[  155s]   fastapi            0.165.2
+[  155s]   starlette          1.10.0
+[  155s]   uvicorn            0.55.0
+[  155s]   python-multipart   0.0.34
+[  155s]   jinja2             3.1.6
+[  155s] [tier2]
+[  155s]   fenics-dolfinx     0.11.0
+[  155s]   petsc4py           3.25.6
+[  155s]   mpi4py             4.1.2
+[  155s] [optional]
+[  155s]   pypeec             not installed
+[  155s]   playwright         1.65.3
+[  155s]   anthropic          2.17.0
+[  155s] Tier 2 (DOLFINx): available
+[  155s] pcb-em-sim benchmarks --quick                    # ends with "N passed, 0 failed; ..."
+[  155s] Running benchmarks (quick profile) ...
+[  183s] [... 10 lines trimmed: DOLFINx JIT linker warning 'ld: warning: duplicate -rpath ... ignored' (harmless, macOS ld)]
+[  190s]   V5b   done in   25.3 s
+[  190s] [... 1 line trimmed: DOLFINx JIT linker warning 'ld: warning: duplicate -rpath ... ignored' (harmless, macOS ld)]
+[  194s]   V4b   done in   29.2 s
+[  198s]   V6a   done in    8.2 s
+[  217s]   V5a   done in   52.7 s
+[  220s]   V6b   done in   25.8 s
+[  227s]   V3    done in   62.0 s
+[  236s]   V1a   done in   18.7 s
+[  242s]   V1b   done in   22.5 s
+[  250s]   V7a   done in   13.4 s
+[  256s]   V7b   done in   14.0 s
+[  257s]   V8a   done in    0.5 s
+[  257s]   V8b   done in    0.1 s
+[  259s]   V4a   done in    9.4 s
+[  260s]   V2    done in   33.1 s
+[  260s]   V6c   done in   61.7 s
+[  260s] pcb-em-sim 0.2.0 benchmarks, profile quick, 2026-12-08T08:43:02 UTC; machine: Apple M3 (8 cores, 16 GB, Darwin 25.6.0 (arm64), Python 3.12.16), 4 workers; wall time 95.5 s
+[  260s] benchmark quantity      tool value     reference unit     error %  tol %  status                       loc. err mm  reference source
+[  260s] ------------------------------------------------------------------------------------------------------------------------------------
+[  260s] V1a       Z0                50.611        50.617 ohm       -0.013      3  PASS                                   -  Hammerstad & Jensen 1980, t=0 (Z0 < 0.03 %)
+[  260s] V1a       eeff              3.3257        3.3255 1         +0.008      3  PASS                                   -  Hammerstad & Jensen 1980, t=0 (< 0.2 %)
+[  260s] V1b       Z0                50.158        50.158 ohm       -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V1b       eeff              3.3025        3.3025 1         +0.001      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V2        Z0                47.879        47.912 ohm       -0.070      3  PASS                                   -  Cohn 1954 exact conformal map, t=0
+[  260s] V3        Z0_even           62.597        62.597 ohm       -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V3        Z0_odd            31.635        31.636 ohm       -0.002      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V3        C11          1.39523e-10   1.39521e-10 F/m       +0.001     3*  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V3        C12         -3.90408e-11  -3.90395e-11 F/m       -0.003     3*  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V3        L11          2.86213e-07   2.86216e-07 H/m       -0.001     3*  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V3        L12          1.07509e-07   1.07507e-07 H/m       +0.001     3*  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V3        NEXT             0.16386       0.16386 1         +0.002    10*  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V3        FEXT           -0.047903     -0.047903 1         +0.002    10*  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+[  260s] V4a       R_dc         3.28493e-04   3.28473e-04 ohm       +0.006      3  PASS                                   -  exact rho ln(b/a)/(2 pi t)
+[  260s] V4b       V_probe1     8.26747e-04   8.26776e-04 V         -0.004      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V4b       V_probe2     4.57945e-04   4.57946e-04 V         -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V4b       V_probe3     2.59645e-04   2.59645e-04 V         +0.002      3  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+[  260s] V4b       V_probe4     4.57945e-04   4.57945e-04 V         -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V4b       V_probe5     2.73298e-04   2.73299e-04 V         -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V4b       V_probe6     1.29694e-04   1.29694e-04 V         -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V4b       V_probe7     2.59645e-04   2.59645e-04 V         -0.000      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V4b       V_probe8     1.29694e-04   1.29696e-04 V         -0.002      3  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V4b       V_probe9     7.12945e-05   7.12945e-05 V         +0.006      3  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+[  260s] V4b       J_map_L2       0.0031776             - 1       L2 0.318     10  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V5a       L_dc         4.17417e-08   4.17432e-08 H         -0.003      5  PASS                                   -  thin-wire partial inductance (Ruehli/Grover) + mu0/8pi internal, +-0.5
+[  260s] V5a       L_1MHz       4.03470e-08   4.03025e-08 H         +0.110      5  PASS                                   -  thin-wire partial inductance (surface current) + exact Bessel internal
+[  260s] V5a       L_dc_tier2   4.09025e-08   4.17432e-08 H         -2.014      5  PASS                                   -  thin-wire partial inductance (Ruehli/Grover) + mu0/8pi internal, +-0.5
+[  260s] V5b       L_dc         2.22022e-08   2.22022e-08 H         +0.131      5  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+[  260s] V5b       L_1MHz       6.51830e-09   6.45837e-09 H         +0.928      5  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V5b       L_dc_tier2   2.15997e-08   2.22022e-08 H         -2.714      5  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V6a       Rac_Rdc           4.0496        4.0497 1         -0.004     10  PASS                                   -  exact Bessel J0/J1, isolated round wire
+[  260s] V6b       Rac_Rdc            5.166        5.1662 1         -0.005     10  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V6c       Rac_Rdc           1.4836        1.4836 1         +0.429     10  SELF-REF ok (non-monotone)             -  own converged solution (not validated)
+[  260s] V7a       E_peak       8.07942e+05   8.02278e+05 V/m       +0.706     10  PASS                              0.0012  exact image line-charge solution
+[  260s] V7b       E_peak       6.93545e+06   6.89137e+06 V/m       +0.640     10  SELF-REF ok                            -  own converged solution (not validated)
+[  260s] V8a       H            3.57886e+01   3.57771e+01 A/m       +0.032     10  PASS                                   -  exact Biot-Savart, circular filament on axis
+[  260s] V8b       H_center     3.63886e+01   3.63859e+01 A/m       +0.008     10  PASS                                   -  exact Biot-Savart, rectangular filament
+[  260s] V8b       H_peak       3.66380e+01   3.66339e+01 A/m       +0.011     10  PASS                              0.0000  exact Biot-Savart max of |H| over the 41 x 41 map grid
+[  260s] V8b       map_L2       1.34348e-04             - 1       L2 0.013     10  PASS                                   -  relative L2 of |H| map vs exact Biot-Savart on the grid above (the val
+[  260s] ------------------------------------------------------------------------------------------------------------------------------------
+[  260s] 13 passed, 0 failed; 26 SELF-REF rows (26 converged within tolerance; self-referenced, not validated against COMSOL/Maxwell)
+[  260s] map rows (..._L2): the value is the relative L2 difference of the map itself; the error column shows it in % ('L2 x'), against the 10 % tolerance
+[  260s] * tool's own self-ref acceptance level (C/L matrix entries 3 %, NEXT/FEXT 10 %); the brief fixes none for these quantities
+### ---------------------------------------------------------------------------
+### exit status of the README block: 0
+### wall time: 260 s
+### size of the fresh install root: 3.1G
+### free disk after: 1.9Gi
+
+### ==========================================================================
+### Linux solve check (dry run on this Mac; nothing installed or executed for Linux)
+### date: 2026-12-08T08:39:13Z, environment.yml sha256 188e50f333384a284e8f2f7f58391bda98e001c5b42d4c442e35eb697a9a951f
+$ CONDA_OVERRIDE_GLIBC=2.35 CONDA_OVERRIDE_LINUX=5.15 micromamba create --dry-run -y --platform linux-64 -p /tmp/envcheck/env-linux-64 -f environment.yml
+ + fenics-dolfinx 0.11.0 py312h347f9e7_101 conda-forge 2MB
+ + gmsh 4.15.2 hc0d6055_13 conda-forge 8MB
+ + hypre 3.2.0 h158544c_0 conda-forge 3MB
+ + mpich 5.0.1 hfbb40bb_4 conda-forge 10MB
+ + petsc 3.25.6 real_h848054b_0 conda-forge 25MB
+ + python 3.12.16 h5f976f7_0_cpython conda-forge 23MB
+ Install:
+ Install: 355 packages
+ Total download: 756MB
+Dry run. Not executing the transaction.
+  exit status 0; repo.anaconda.com queried: 0 times
+$ CONDA_OVERRIDE_GLIBC=2.35 CONDA_OVERRIDE_LINUX=5.15 micromamba create --dry-run -y --platform linux-aarch64 -p /tmp/envcheck/env-linux-aarch64 -f environment.yml
+ + fenics-dolfinx 0.11.0 py312he8cf3a9_101 conda-forge 2MB
+ + gmsh 4.15.2 h35c364f_13 conda-forge 10MB
+ + hypre 3.2.0 h9fb8d01_0 conda-forge 3MB
+ + mpich 5.0.1 ha88d0e1_4 conda-forge 9MB
+ + petsc 3.25.6 real_h97b4bb5_0 conda-forge 23MB
+ + python 3.12.16 h94ad73b_0_cpython conda-forge 22MB
+ Install:
+ Install: 355 packages
+ Total download: 732MB
+Dry run. Not executing the transaction.
+  exit status 0; repo.anaconda.com queried: 0 times
+$ CONDA_OVERRIDE_GLIBC=2.35 CONDA_OVERRIDE_LINUX=5.15 micromamba create --dry-run -y --platform osx-arm64 -p /tmp/envcheck/env-osx-arm64 -f environment.yml
+ + fenics-dolfinx 0.11.0 py312h5826088_101 conda-forge 2MB
+ + gmsh 4.15.2 h3844c86_13 conda-forge 8MB
+ + hypre 3.2.0 hfdf4efe_0 conda-forge 2MB
+ + mpich 5.0.1 h7c78743_4 conda-forge 6MB
+ + petsc 3.25.6 real_h3709958_0 conda-forge 21MB
+ + python 3.12.16 hd05a0c4_0_cpython conda-forge 12MB
+ Install:
+ Install: 318 packages
+ Total download: 489MB
+Dry run. Not executing the transaction.
+  exit status 0; repo.anaconda.com queried: 0 times
+### The pip section (gerbonara, rtree, playwright, anthropic, joblib) is not resolved by a dry run; all publish
+### manylinux wheels or are pure Python. Before the fix this check failed on linux-64 with
+### 'hypre =3.2.1 * does not exist' (conda-forge builds 3.2.1 for osx-arm64 and linux-aarch64 only).
+
+### ==========================================================================
+### Earlier fresh-install attempts on this machine (job J9) and what they changed
+### ==========================================================================
+### Run 1 (2026-12-08T08:06Z, commit ef1eb54, root ~/opt/fresh): README block passed, exit 0, 252 s,
+###   "13 passed, 0 failed; 26 SELF-REF rows (26 converged ...)". It revealed one problem: micromamba also
+###   queried Anaconda's commercial 'defaults' channel (repo.anaconda.com: "a commercial channel hosted by
+###   Anaconda.com, is used"), because this user's ~/.condarc lists 'defaults'. All 318 packages still came
+###   from conda-forge, but on another machine a package could be taken from there (Anaconda ToS).
+###   Fix: environment.yml channels = [conda-forge, nodefaults].
+###   A dry-run solve for linux-64 then showed a second problem: hypre=3.2.1 is not built for linux-64 on
+###   conda-forge. Fix: hypre=3.2.0 (solves on osx-arm64, linux-64 and linux-aarch64 with the same petsc
+###   3.25.6; see linux_solve_check.txt). The working environment ~/opt/envs/pcbem was aligned afterwards
+###   (micromamba install hypre=3.2.0: one package downgraded, nothing else changed).
+### Run 2 (2026-12-08T08:15Z, commit with both fixes, root ~/opt/fresh2): the conda part installed (no
+###   repo.anaconda.com access, hypre 3.2.0), then pip could not resolve pypi.org ("NameResolutionError ...
+###   Failed to resolve 'pypi.org'", a transient DNS failure of this machine's network) and the block stopped
+###   with exit 1 at the environment's pip section. Not a problem of the README or environment.yml.
+###   The install commands were then changed to call micromamba / python / pcb-em-sim through PATH.
+### Run 3: the log above (the committed README block, verbatim).
+###
+### Disk: each fresh root is about 3 GB. The builder's tools do not allow recursive deletes, so the roots
+### ~/opt/fresh, ~/opt/fresh2 and ~/opt/fresh3 are still on disk (this machine had 13 GB free before run 1).
+### Remove them with:   rm -rf ~/opt/fresh ~/opt/fresh2 ~/opt/fresh3
+### ~/opt/envs/pcbem (the working environment) was never touched by these runs.

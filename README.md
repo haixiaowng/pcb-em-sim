@@ -56,8 +56,9 @@ The research trial code (J1) was moved into the package and cleaned (`pcb_em_sim
 
 The reference install is a conda-forge environment created **in user space** (no root, no Homebrew, no system
 Python changes) with micromamba from the pinned [`environment.yml`](environment.yml), which pins every package
-(conda part `name=version`, pip part `name==version`). It needs about 2.5 GB of disk for the environment plus
-about 0.5 GB of package cache, and takes about 5-15 minutes depending on the network. Run the commands from the
+(conda part `name=version`, pip part `name==version`) and never uses Anaconda's commercial `defaults` channel
+(`nodefaults`). It needs about 3 GB of disk (environment plus package cache; 318 packages, 489 MB download on
+macOS) and took 4.3 minutes here including the quick benchmarks (longer on a slow network). Run the commands from the
 repository checkout (the folder that contains `environment.yml`).
 
 `PCBEM_OPT` is the install root (default `~/opt`): micromamba goes to `$PCBEM_OPT/bin`, the environment to
@@ -66,7 +67,10 @@ repository checkout (the folder that contains `environment.yml`).
 
 ### macOS (Apple Silicon, osx-arm64)
 
-Copy and paste as one block. This exact block was run verbatim into a new install root on this machine; the log is
+Copy and paste as one block. This exact block was run verbatim from a clean clone into a new install root on this
+machine (`scripts/fresh_install_check.sh`: Apple M3, macOS 26.6, 2026-12-08, exit 0 in 260 s, ending
+`13 passed, 0 failed; 26 SELF-REF rows`); the log, with the two problems the earlier attempts found and fixed
+(the `defaults` channel, `hypre` 3.2.1 missing on linux-64), is
 [`docs/install/install_log_macos.txt`](docs/install/install_log_macos.txt).
 
 <!-- install:macos:begin -->
@@ -366,7 +370,7 @@ L di/dt estimate, not a transient simulation.
 ### `benchmarks` — verification suite V1-V8
 
 ```bash
-pcb-em-sim benchmarks --quick                                   # all cases, coarse levels, ~2-6 min on an M3
+pcb-em-sim benchmarks --quick                                   # all cases, coarse levels, about 1.5 min on an M3
 pcb-em-sim benchmarks --json runs/benchmarks/benchmarks.json    # full profile, ~8 min; the UI shows the newest file
 pcb-em-sim benchmarks --quick --only V5,V8 --json out/j5.json   # magnetic cases only, about 20-25 s
 pcb-em-sim benchmarks --list

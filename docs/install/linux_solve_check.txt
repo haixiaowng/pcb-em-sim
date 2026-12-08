@@ -1,0 +1,42 @@
+### ==========================================================================
+### Linux solve check (dry run on this Mac; nothing installed or executed for Linux)
+### date: 2026-12-08T08:39:13Z, environment.yml sha256 188e50f333384a284e8f2f7f58391bda98e001c5b42d4c442e35eb697a9a951f
+$ CONDA_OVERRIDE_GLIBC=2.35 CONDA_OVERRIDE_LINUX=5.15 micromamba create --dry-run -y --platform linux-64 -p /tmp/envcheck/env-linux-64 -f environment.yml
+ + fenics-dolfinx 0.11.0 py312h347f9e7_101 conda-forge 2MB
+ + gmsh 4.15.2 hc0d6055_13 conda-forge 8MB
+ + hypre 3.2.0 h158544c_0 conda-forge 3MB
+ + mpich 5.0.1 hfbb40bb_4 conda-forge 10MB
+ + petsc 3.25.6 real_h848054b_0 conda-forge 25MB
+ + python 3.12.16 h5f976f7_0_cpython conda-forge 23MB
+ Install:
+ Install: 355 packages
+ Total download: 756MB
+Dry run. Not executing the transaction.
+  exit status 0; repo.anaconda.com queried: 0 times
+$ CONDA_OVERRIDE_GLIBC=2.35 CONDA_OVERRIDE_LINUX=5.15 micromamba create --dry-run -y --platform linux-aarch64 -p /tmp/envcheck/env-linux-aarch64 -f environment.yml
+ + fenics-dolfinx 0.11.0 py312he8cf3a9_101 conda-forge 2MB
+ + gmsh 4.15.2 h35c364f_13 conda-forge 10MB
+ + hypre 3.2.0 h9fb8d01_0 conda-forge 3MB
+ + mpich 5.0.1 ha88d0e1_4 conda-forge 9MB
+ + petsc 3.25.6 real_h97b4bb5_0 conda-forge 23MB
+ + python 3.12.16 h94ad73b_0_cpython conda-forge 22MB
+ Install:
+ Install: 355 packages
+ Total download: 732MB
+Dry run. Not executing the transaction.
+  exit status 0; repo.anaconda.com queried: 0 times
+$ CONDA_OVERRIDE_GLIBC=2.35 CONDA_OVERRIDE_LINUX=5.15 micromamba create --dry-run -y --platform osx-arm64 -p /tmp/envcheck/env-osx-arm64 -f environment.yml
+ + fenics-dolfinx 0.11.0 py312h5826088_101 conda-forge 2MB
+ + gmsh 4.15.2 h3844c86_13 conda-forge 8MB
+ + hypre 3.2.0 hfdf4efe_0 conda-forge 2MB
+ + mpich 5.0.1 h7c78743_4 conda-forge 6MB
+ + petsc 3.25.6 real_h3709958_0 conda-forge 21MB
+ + python 3.12.16 hd05a0c4_0_cpython conda-forge 12MB
+ Install:
+ Install: 318 packages
+ Total download: 489MB
+Dry run. Not executing the transaction.
+  exit status 0; repo.anaconda.com queried: 0 times
+### The pip section (gerbonara, rtree, playwright, anthropic, joblib) is not resolved by a dry run; all publish
+### manylinux wheels or are pure Python. Before the fix this check failed on linux-64 with
+### 'hypre =3.2.1 * does not exist' (conda-forge builds 3.2.1 for osx-arm64 and linux-aarch64 only).

@@ -1,0 +1,24 @@
+### ==========================================================================
+### Earlier fresh-install attempts on this machine (job J9) and what they changed
+### ==========================================================================
+### Run 1 (2026-12-08T08:06Z, commit ef1eb54, root ~/opt/fresh): README block passed, exit 0, 252 s,
+###   "13 passed, 0 failed; 26 SELF-REF rows (26 converged ...)". It revealed one problem: micromamba also
+###   queried Anaconda's commercial 'defaults' channel (repo.anaconda.com: "a commercial channel hosted by
+###   Anaconda.com, is used"), because this user's ~/.condarc lists 'defaults'. All 318 packages still came
+###   from conda-forge, but on another machine a package could be taken from there (Anaconda ToS).
+###   Fix: environment.yml channels = [conda-forge, nodefaults].
+###   A dry-run solve for linux-64 then showed a second problem: hypre=3.2.1 is not built for linux-64 on
+###   conda-forge. Fix: hypre=3.2.0 (solves on osx-arm64, linux-64 and linux-aarch64 with the same petsc
+###   3.25.6; see linux_solve_check.txt). The working environment ~/opt/envs/pcbem was aligned afterwards
+###   (micromamba install hypre=3.2.0: one package downgraded, nothing else changed).
+### Run 2 (2026-12-08T08:15Z, commit with both fixes, root ~/opt/fresh2): the conda part installed (no
+###   repo.anaconda.com access, hypre 3.2.0), then pip could not resolve pypi.org ("NameResolutionError ...
+###   Failed to resolve 'pypi.org'", a transient DNS failure of this machine's network) and the block stopped
+###   with exit 1 at the environment's pip section. Not a problem of the README or environment.yml.
+###   The install commands were then changed to call micromamba / python / pcb-em-sim through PATH.
+### Run 3: the log above (the committed README block, verbatim).
+###
+### Disk: each fresh root is about 3 GB. The builder's tools do not allow recursive deletes, so the roots
+### ~/opt/fresh, ~/opt/fresh2 and ~/opt/fresh3 are still on disk (this machine had 13 GB free before run 1).
+### Remove them with:   rm -rf ~/opt/fresh ~/opt/fresh2 ~/opt/fresh3
+### ~/opt/envs/pcbem (the working environment) was never touched by these runs.
