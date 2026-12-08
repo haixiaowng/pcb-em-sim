@@ -558,6 +558,11 @@ DOM hooks (`data-testid`) the Playwright tests use:
 | `compare-view` | (J11) side-by-side/diff view of two runs |
 
 **J8 additions** (nothing renamed). Extra CLI option `--host` (loopback names only; anything else is an error).
+Findings carry `tier2_refinable` (bool: a recognised hot loop has all its port and switch pads inside the finding's
+region, so `--refine x0,y0,x1,y1` of that region has something to solve) with `tier2_loop` (the loop it would
+refine) or `tier2_note` (why not); `POST /api/runs/<id>/refine` with a finding that is not refinable answers
+`{"ok": false, "error": tier2_note}`. The server answers 403 to a `Host` other than 127.0.0.1 / localhost / ::1
+and to non-GET requests with a foreign `Origin` (or `Origin: null`, or `Sec-Fetch-Site: cross-site`).
 Extra DOM hooks: `step-progress` rows carry `data-step` and `data-status`; `colorbar` carries `data-scale`
 (`linear|log`); the board-view `data-zoom` is CSS pixels per mm. HTTP API (JSON unless noted; user errors answer
 200 with `{"ok": false, "error"}`): `GET /api/info`, `POST /api/upload` (multipart `files`, optional `?upload_id=` to

@@ -246,7 +246,8 @@ function mapOpts() {
   const { meta, data } = S.currentMap;
   const scale = $("#map-scale").value;
   const r = mapRange({ min: meta.min, max: meta.max, signed: data.signed }, scale);
-  return { ...r, cmap: $("#map-cmap").value, signed: !!data.signed, alpha: $("#map-opacity").value / 100 };
+  return { ...r, cmap: $("#map-cmap").value, signed: !!data.signed, alpha: $("#map-opacity").value / 100,
+    smooth: $("#map-smooth").checked, clip: ["J", "V_drop"].includes(meta.quantity) && !meta.frame };
 }
 function applyBoardMap() {
   if (!S.currentMap || S.currentMap.meta.frame || !board) return;
@@ -279,7 +280,7 @@ function renderColorbar() {
   c.putImageData(img, 0, 0);
 }
 $("#field-select").addEventListener("change", (e) => showField(e.target.value));
-for (const id of ["#map-scale", "#map-cmap"]) $(id).addEventListener("change", () => { renderColorbar(); if (S.currentMap?.meta.frame) drawXs(); else applyBoardMap(); });
+for (const id of ["#map-scale", "#map-cmap", "#map-smooth"]) $(id).addEventListener("change", () => { renderColorbar(); if (S.currentMap?.meta.frame) drawXs(); else applyBoardMap(); });
 $("#map-opacity").addEventListener("input", (e) => board?.setMapAlpha(e.target.value / 100));
 
 // ---- cross-section viewer (2D FEM results in their own frame; never drawn on the board)
@@ -436,6 +437,25 @@ function uploadWithProgress(url, fd, onProgress) {
   });
 }
 
+// one line per kind of import assumption: copper_thickness[Top], [GND], ... with the same reason -> one entry
+function groupAssumptions(assum) {
+  const val = (a) => (typeof a.value === "number" ? fmt(a.value, a.unit || "", 4) : `${a.value ?? ""} ${a.unit || ""}`.trim());
+  const groups = new Map();
+  for (const a of assum) {
+    const m = String(a.field).match(/^(.*?)\[(.*)\]$/);
+    const base = m ? m[1] : String(a.field), key = m ? m[2] : null;
+    const g = `${base}|${a.category}|${a.reason}`;
+    if (!groups.has(g)) groups.set(g, { base, category: a.category, reason: a.reason, keys: [], vals: [] });
+    const e = groups.get(g);
+    if (key !== null) e.keys.push(key);
+    e.vals.push(val(a));
+  }
+  return [...groups.values()].map((g) => {
+    const uniq = [...new Set(g.vals)];
+    return { ...g, values: uniq.length === 1 ? uniq[0] : g.vals.map((v, i) => (g.keys[i] ? `${g.keys[i]}: ${v}` : v)).join(", ") };
+  });
+}
+
 function renderUpload() {
   const d = S.upload;
   if (!d || !d.summary) return;
@@ -458,7 +478,7 @@ function renderUpload() {
       <div class="stat"><div class="v">${mm(s.thickness_m, 3)}</div><div class="k">thickness (mm) · ${esc(s.thickness_source || "")}</div></div>
     </div>
     <div class="small">Stackup confidence: <b>${esc(s.stackup_confidence || "—")}</b>${defaults.length ? ` · <span class="flag-default">${defaults.length} default value(s) not read from the input</span>` : ""}${cad.length ? ` · <span class="flag-default">${cad.length} value(s) equal the CAD tool's built-in default</span>` : ""}</div>
-    ${assum.length ? `<ul class="assum">${assum.map((a) => `<li><span class="mono">${esc(a.field)}</span> = ${esc(typeof a.value === "number" ? fmt(a.value, a.unit || "", 4) : `${a.value} ${a.unit || ""}`)}${a.category === "cad_default" ? " [CAD default]" : " [default]"}: ${esc(a.reason)}</li>`).join("")}</ul>` : ""}
+    ${assum.length ? `<ul class="assum">${groupAssumptions(assum).map((g) => `<li><span class="mono">${esc(g.base)}</span>${g.keys.length ? ` <span class="muted">[${esc(g.keys.join(", "))}]</span>` : ""} = ${esc(g.values)} <span class="tag">${g.category === "cad_default" ? "CAD default" : "default"}</span> ${esc(g.reason)}</li>`).join("")}</ul>` : ""}
     ${(s.warnings || []).length ? `<ul class="warn">${s.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}`;
   $("#summary-card").hidden = false;
   renderStackup(s);
@@ -680,7 +700,10 @@ async function loadChildren() {
     for (const c of S.children.filter((x) => x.status === "done")) {
       const res = await fetch(`/api/runs/${encodeURIComponent(c.run_id)}/results`).then((r) => r.json()).catch(() => null);
       for (const r of res?.refinements || []) S.childRefs.push({ ...r, run: c.run_id });
-      for (const r of res?.refinements_not_run || []) S.childRefs.push({ quantity: "—", note: r.reason || r.status, run: c.run_id, region: r.region });
+      for (const r of res?.refinements_not_run || []) S.childRefs.push({ quantity: r.quantity || "—", loop: r.loop, note: notRunText(r), run: c.run_id, region: r.region });
+    }
+    for (const c of S.children.filter((x) => ["failed", "cancelled", "stale"].includes(x.status))) {
+      S.childRefs.push({ quantity: "—", note: `${c.status}${c.error ? ": " + c.error : ""}`, run: c.run_id, region: null, spec: (c.refine || []).join(" ") });
     }
     if (S.children.length) renderResultsTab();
     updateRefineBoxes();
@@ -846,10 +869,19 @@ function renderProvenance(f) {
     ${sens ? `<div class="sect">Sensitivity to assumed inputs</div><table class="grid"><tr><th>input</th><th>range</th><th>value</th><th>severity</th></tr>${sens}</table>` : ""}
     <div class="sect">Provenance (${esc(f.result_id)})</div>
     ${r ? provTable(r.provenance) : `<div class="muted small">result ${esc(f.result_id)} not found</div>`}
-    <div class="row-actions"><button class="btn primary small" data-testid="refine-button" id="refine-btn">Refine with tier 2 (3D FEM)</button><span class="muted small">${f.refine_region_mm ? `region ${esc(regionText(f.refine_region_mm))} mm` : "region = the finding's box"}</span></div>
+    ${refineRowHtml(f)}
     <div id="refine-out"></div>`;
-  $("#refine-btn").addEventListener("click", () => startRefine({ finding_id: f.id }, `finding ${f.id}`));
+  $("#refine-btn")?.addEventListener("click", () => startRefine({ finding_id: f.id }, `finding ${f.id}`));
   showChildRefinements(f);
+}
+
+// tier 2 drives hot loops: offer refine only where the finding's region holds one (runs before this field: loop findings)
+function refineRowHtml(f) {
+  const ok = f.tier2_refinable ?? (f.physics === "loops" && f.loop_kind !== "gate_drive");
+  const region = f.refine_region_mm ? `region ${esc(regionText(f.refine_region_mm))} mm` : "region = the finding's box";
+  if (ok) return `<div class="row-actions"><button class="btn primary small" data-testid="refine-button" id="refine-btn">Refine with tier 2 (3D FEM)</button><span class="muted small">${f.tier2_loop ? `loop ${esc(f.tier2_loop)} · ` : ""}${region}</span></div>`;
+  const note = f.tier2_note || "tier 2 solves a hot loop (port + closed switches) inside the region; this finding has none";
+  return `<div class="row-actions"><button class="btn small" data-testid="refine-button" id="refine-btn-off" disabled title="${esc(note)}">Refine with tier 2 (3D FEM)</button><span class="muted small">not available</span></div><div class="muted small refine-why">${esc(note)}</div>`;
 }
 
 function renderResultProvenance(rid) {
@@ -889,11 +921,15 @@ async function pollRefine(rid) {
   refineBox(`<div class="busy"><span class="spinner"></span>tier-2 run <span class="mono">${esc(rid)}</span>: ${esc(d.status)} ${esc(steps)} · ${dur(d.wall_time_s || 0)} <button class="btn small danger" id="refine-cancel">Cancel</button></div>`);
   $("#refine-cancel")?.addEventListener("click", () => post(`/api/runs/${encodeURIComponent(rid)}/cancel`));
   if (!TERMINAL.includes(d.status)) { setTimeout(() => pollRefine(rid), 1500); return; }
-  if (d.status !== "done") { refineBox(`<div class="error">tier-2 run ${esc(rid)} ${esc(d.status)}${d.error ? ": " + esc(d.error) : ""}</div>`); return; }
+  if (d.status !== "done") { refineBox(`<div class="sugg rej"><b>tier-2 run ${esc(d.status)}</b>${d.error ? ": " + esc(d.error) : ""} <span class="muted small">(<a href="#run=${encodeURIComponent(rid)}" data-open="${esc(rid)}">${esc(rid)}</a>, log.txt in its folder)</span></div>`); await loadChildren(); renderResultsTab(); return; }
   await loadChildren();
   const res = await fetch(`/api/runs/${encodeURIComponent(rid)}/results`).then((r) => r.json());
   refineBox(refinementHtml(rid, res));
   renderResultsTab();
+}
+function notRunText(r) {
+  const st = { no_hot_loop: "no hot loop in the region", not_resolvable: "not resolvable on the tier-2 grid" }[r.status] || r.status || "not run";
+  return `${st}${r.message || r.reason ? " — " + (r.message || r.reason) : ""}`;
 }
 function refinementHtml(rid, res) {
   const refs = res.refinements || [], nr = res.refinements_not_run || [];
@@ -906,16 +942,21 @@ function refinementHtml(rid, res) {
       ${(r.also || []).length ? `<table class="grid"><tr><th>also</th><th class="num">tier 1</th><th class="num">tier 2</th><th class="num">diff.</th><th>check</th></tr>${r.also.map((x) => `<tr><td class="mono small">${esc(x.quantity)}</td><td class="num">${x.tier1 ? esc(fmt(x.tier1.value, x.tier1.unit, 4)) : "—"}</td><td class="num">${x.tier2 ? esc(fmt(x.tier2.value, x.tier2.unit, 4)) : "—"}</td><td class="num">${x.difference_pct !== undefined && x.difference_pct !== null ? sig(x.difference_pct, 2) + " %" : ""}</td><td class="small">${x.R_dc_check ? `sheet-DC FEM ${esc(fmt(x.R_dc_check.value, "ohm", 4))} (${sig(x.R_dc_check.diff_pct, 2)} %): <b>${esc(x.R_dc_check.status)}</b>` : ""}</td></tr>`).join("")}</table>` : ""}
       ${t2.provenance ? provTable(t2.provenance) : ""}`;
   }).join("");
-  const nrs = nr.map((x) => `<div class="sugg rej"><b>not run (${esc(x.status || "")}):</b> ${esc(x.reason || x.message || JSON.stringify(x))}</div>`).join("");
+  const nrs = nr.map((x) => `<div class="sugg rej"><b>tier 2 not run${x.loop ? " (" + esc(x.loop) + ")" : ""}:</b> ${esc(notRunText(x))}</div>`).join("");
   return `${blocks}${nrs}<div class="muted small">from run <a href="#run=${encodeURIComponent(rid)}" data-open="${esc(rid)}">${esc(rid)}</a></div>` || `<div class="muted small">the tier-2 run wrote no refinement</div>`;
 }
 async function showChildRefinements(f) {
   // a refine run of this finding done earlier: show its result
   for (const c of S.children || []) {
-    if (c.status !== "done") continue;
+    const rr0 = f.refine_region_mm ? regionText(f.refine_region_mm).replace(/ /g, "") : null;
+    const mine = (c.refine || []).some((x) => x.replace(/ /g, "") === rr0 || x === `finding:${f.id}`);
+    if (c.status !== "done") {
+      if (mine && S.selectedFinding === f.id && TERMINAL.includes(c.status)) { refineBox(`<div class="sugg rej"><b>earlier tier-2 run ${esc(c.status)}</b>${c.error ? ": " + esc(c.error) : ""} <span class="muted small">(${esc(c.run_id)})</span></div>`); return; }
+      continue;
+    }
     try {
       const res = await fetch(`/api/runs/${encodeURIComponent(c.run_id)}/results`).then((r) => r.json());
-      if (!res.refinements) continue;
+      if (!res.refinements && !res.refinements_not_run) continue;
       const rr = f.refine_region_mm ? regionText(f.refine_region_mm).replace(/ /g, "") : null;
       const match = (res.settings?.refine || c.refine || []).some((s) => rr && s.replace(/ /g, "") === rr);
       if (match && S.selectedFinding === f.id) { refineBox(refinementHtml(c.run_id, res)); return; }
@@ -947,7 +988,7 @@ function tableCard(title, headers, rows, onRow, note = "") {
   const id = "t" + Math.random().toString(36).slice(2, 8);
   const html = `<div class="card"><h2>${esc(title)} <span class="cnt">${rows.length}</span>${note ? `<span class="muted small">${note}</span>` : ""}</h2>
     <div class="table-wrap"><table class="grid" id="${id}"><thead><tr>${headers.map((h) => `<th class="${h.num ? "num" : ""}">${esc(h.t)}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map((r, i) => `<tr class="${r.rid ? "click" : ""}" data-i="${i}">${r.cells.map((c, j) => `<td class="${headers[j].num ? "num" : ""} ${c.cls || ""}">${c.h ?? esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+    <tbody>${rows.map((r, i) => `<tr class="${r.rid ? "click" : ""}" data-i="${i}">${r.cells.map((c, j) => c === null ? "" : `<td class="${headers[j].num && !c.span ? "num" : ""} ${c.cls || ""}"${c.span ? ` colspan="${c.span}"` : ""}>${c.h ?? esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
   return { html, bind: () => $$(`#${id} tbody tr.click`).forEach((tr) => tr.addEventListener("click", () => onRow(rows[+tr.dataset.i]))) };
 }
 const V = (v, u, n = 3) => ({ h: esc(fmt(v, u, n)) });
@@ -977,7 +1018,7 @@ function renderResultsTab() {
   const expand = (r) => [r, ...((r.also || []).filter((x) => x.tier1 && x.tier2).map((x) => ({ loop: r.loop, region: r.region, quantity: x.quantity, tier1: x.tier1, tier2: x.tier2, difference_pct: x.difference_pct, run: r.run })))];
   const refs = [...(R.refinements || []).map((r) => ({ ...r, run: S.runId })), ...(S.childRefs || [])].flatMap(expand);
   cards.push(tableCard("Tier-1 vs tier-2 refinements", [{ t: "region / loop" }, { t: "quantity" }, { t: "tier 1", num: 1 }, { t: "tier 2", num: 1 }, { t: "difference", num: 1 }, { t: "run" }],
-    refs.map((r) => ({ rid: r.run === S.runId ? r.tier2?.result_id : null, cells: [r.loop || (r.region?.bbox_m || []).map((v) => mm(v, 1)).join(", "), r.quantity, r.note ? { h: `<span class="small muted">not run: ${esc(r.note)}</span>` } : V(r.tier1?.value, r.tier1?.unit, 4), r.note ? "" : V(r.tier2?.value, r.tier2?.unit, 4), r.difference_pct !== undefined && r.difference_pct !== null ? `${r.difference_pct >= 0 ? "+" : ""}${sig(r.difference_pct, 3)} %` : "—", { h: `<a href="#" data-open="${esc(r.run)}">${esc(r.run === S.runId ? "this run" : r.run.split("__").pop())}</a>` }] })),
+    refs.map((r) => ({ rid: r.run === S.runId ? r.tier2?.result_id : null, cells: [r.loop || (r.region?.bbox_m || []).map((v) => mm(v, 1)).join(", ") || r.spec || "", r.quantity, r.note ? { h: `<span class="small notrun">${esc(r.note)}</span>`, span: 2 } : V(r.tier1?.value, r.tier1?.unit, 4), r.note ? null : V(r.tier2?.value, r.tier2?.unit, 4), r.difference_pct !== undefined && r.difference_pct !== null ? `${r.difference_pct >= 0 ? "+" : ""}${sig(r.difference_pct, 3)} %` : "—", { h: `<a href="#" data-open="${esc(r.run)}">${esc(r.run === S.runId ? "this run" : r.run.split("__").pop())}</a>` }] })),
     go, (S.children || []).length ? `refine runs of this run: ${S.children.map((c) => `<a href="#" data-open="${esc(c.run_id)}">${esc(c.run_id.split("__").pop())} (${esc(c.status)})</a>`).join(", ")}` : "press refine on a finding or draw a region"));
   if (S.runDatasheets?.values?.length) {
     const base = `/api/runs/${encodeURIComponent(S.runId)}/pdf/`;
@@ -988,8 +1029,9 @@ function renderResultsTab() {
   }
   for (const z of T.pdn_impedance || []) cards.push({ html: pdnCard(z), bind: () => {} });
   const as = R.assumptions || [];
-  cards.push(tableCard("Assumptions, defaults and uncertain inputs", [{ t: "category" }, { t: "field" }, { t: "value", num: 1 }, { t: "reason" }],
-    as.map((a) => ({ cells: [{ h: `<span class="flag-default">${esc(a.category || "")}</span>` }, { h: `<span class="mono small">${esc(a.field)}</span>` }, typeof a.value === "number" ? fmt(a.value, a.unit || "") : `${a.value ?? ""} ${a.unit || ""}`, { h: `<span class="small">${esc(a.reason || "")}</span>` }] })), null, "never silently used"));
+  const ag = groupAssumptions(as);
+  cards.push(tableCard("Assumptions, defaults and uncertain inputs", [{ t: "category" }, { t: "field" }, { t: "value" }, { t: "reason" }],
+    ag.map((g) => ({ cells: [{ h: `<span class="flag-default">${esc(g.category || "")}</span>` }, { h: `<div class="fieldcell"><span class="mono small">${esc(g.base)}</span>${g.keys.length ? `<div class="muted small">${esc(g.keys.join(", "))}</div>` : ""}</div>` }, { h: `<div class="small valcell">${esc(g.values)}</div>` }, { h: `<div class="small desc">${esc(g.reason || "")}</div>` }] })), null, `${as.length} entries in ${ag.length} groups · never silently used`));
   const th = Object.entries(R.thresholds || {});
   cards.push(tableCard("Thresholds used", [{ t: "name" }, { t: "value", num: 1 }, { t: "source" }, { t: "description" }],
     th.map(([k, t]) => ({ cells: [{ h: `<span class="mono small">${esc(k)}</span>` }, V(t.value, t.unit), t.source || "", { h: `<span class="small muted">${esc(t.description || "")}</span>` }] }))));
@@ -1063,7 +1105,7 @@ async function loadVerification() {
     return `<tr title="${esc(r.provenance?.method || "")} · ${esc(r.provenance?.solver || "")}"><td class="mono">${esc(r.benchmark)}</td><td class="mono">${esc(r.quantity)}</td>
       <td class="num" title="${esc(String(r.tool_value))} ${esc(r.unit || "")}">${esc(fmt(r.tool_value, r.unit || "", 5))}</td><td class="num">${r.reference_value === null || r.reference_value === undefined ? "—" : esc(fmt(r.reference_value, r.unit || "", 5))}</td>
       <td class="num">${r.error_pct === null || r.error_pct === undefined ? "—" : (r.error_pct >= 0 ? "+" : "") + sig(r.error_pct, 2)}</td><td class="num">${esc(sig(r.tolerance_pct, 2))}${r.tolerance_source === "tool" ? "†" : ""}</td>
-      <td class="stc">${st}</td><td class="num">${r.peak_location_error_mm === null || r.peak_location_error_mm === undefined ? "" : sig(r.peak_location_error_mm, 2)}</td><td class="small muted refsrc" title="${esc(r.reference_source || "")}">${esc(r.reference_source || "")}</td></tr>`;
+      <td class="stc">${st}</td><td class="num">${r.peak_location_error_mm === null || r.peak_location_error_mm === undefined ? "" : sig(r.peak_location_error_mm, 2)}</td><td class="small muted refsrc" title="${esc(r.reference_source || "")}"><span class="clamp">${esc(r.reference_source || "")}</span></td></tr>`;
   });
   $("#verification-table").innerHTML = `<thead><tr><th>case</th><th>quantity</th><th class="num">tool</th><th class="num">reference</th><th class="num">error %</th><th class="num">tol. %</th><th>status</th><th class="num">peak loc. (mm)</th><th>reference source</th></tr></thead><tbody>${rows.join("")}</tbody>`;
   const ids = [...new Set(d.rows.map((r) => r.benchmark))];

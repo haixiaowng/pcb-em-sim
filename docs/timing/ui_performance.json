@@ -30,7 +30,7 @@
   "note": "frame times measured with requestAnimationFrame while wheel-zooming / drag-panning the 4-layer 100 x 100 mm MPPT board (83k copper triangles, 172 reference labels); 'renderer' is the WebGL backend (SwiftShader = CPU software rendering, as in a headless CI browser)"
  },
  "webkit_headless": {
-  "board_open_s": 0.67,
+  "board_open_s": 0.65,
   "renderer": "Apple GPU",
   "raf_idle_fps": 60.0,
   "zoom": {
@@ -41,13 +41,13 @@
   },
   "pan": {
    "frames": 175,
-   "mean_ms": 16.66,
+   "mean_ms": 16.67,
    "p95_ms": 17,
    "fps_mean": 60.0
   },
   "browser": "webkit",
   "headless": true,
-  "board": "mppt_smoke",
+  "board": "mppt_v2",
   "date": "2026-12-08",
   "machine": {
    "cpu": "Apple M3",

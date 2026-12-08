@@ -99,7 +99,8 @@ td.flag-default, .flag-default { background: rgba(255,169,77,.13); color: #ffcf9
 .stat .v { font-size: 18px; font-family: var(--mono); }
 .stat .k { color: var(--muted); font-size: 11px; }
 ul.warn { margin: 6px 0 0; padding-left: 18px; color: #ffcf99; font-size: 12px; }
-ul.assum { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); max-height: 160px; overflow: auto; }
+ul.assum { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); max-height: 220px; overflow: auto; }
+ul.assum li { margin: 2px 0; } ul.assum .tag { font-size: 10px; }
 
 /* config */
 .config-grid { display: grid; grid-template-columns: 1fr auto; gap: 14px; }
@@ -238,7 +239,8 @@ table.runs td.err { white-space: normal; max-width: 360px; color: #ffb3b3; font-
 .toast.err { border-color: #7a3434; color: #ffb3b3; }
 
 .ver-wrap { max-height: calc(100vh - 230px); }
-td.refsrc { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.refsrc { min-width: 220px; max-width: 420px; white-space: normal; line-height: 1.35; }
+td.refsrc .clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: help; }
 td.stc { white-space: nowrap; }
 .cellrow { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .cellrow .src { min-width: 44px; text-align: left; }
@@ -250,3 +252,9 @@ svg.plot text { fill: var(--muted); }
 svg.plot .gl { stroke: #262c34; stroke-width: 1; }
 svg.plot .ln { fill: none; stroke: #4da3ff; stroke-width: 1.8; }
 svg.plot .tgt { stroke: #ff5d5d; stroke-dasharray: 5 4; stroke-width: 1.2; }
+
+.notrun{color:#e0b46a}
+.refine-why{margin-top:4px;line-height:1.4}
+label.chk { display: flex; gap: 5px; align-items: center; color: var(--muted); margin: 2px 0 6px; }
+.fieldcell { min-width: 170px; max-width: 260px; overflow-wrap: break-word; }
+.valcell { min-width: 96px; max-width: 220px; font-family: var(--mono); }

@@ -155,7 +155,9 @@ def main() -> int:
                 pg.wait_for_timeout(2500)
                 pg.click("[data-testid=tab-results]")
                 pg.wait_for_timeout(800)
-                pg.locator("text=Tier-1 vs tier-2 refinements").scroll_into_view_if_needed()
+                pg.evaluate("""() => { const h = [...document.querySelectorAll('#results-wrap h2')]
+                    .find((e) => e.textContent.startsWith('Tier-1 vs tier-2')); if (h) h.closest('.card').scrollIntoView({block: 'start'}); }""")
+                pg.wait_for_timeout(300)
                 pg.screenshot(path=str(SHOTS / "ui_tour_06_refinement.png"))
             pg.click("[data-testid=tab-verification]")
             pg.wait_for_selector("[data-testid=verification-table] tr")

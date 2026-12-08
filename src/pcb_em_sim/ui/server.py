@@ -412,6 +412,17 @@ def write_overrides_yaml(path: Path, rows: list[dict]) -> int:
 # ------------------------------------------------------------------------------------------------
 # app
 # ------------------------------------------------------------------------------------------------
+LOCAL_NAMES = {"127.0.0.1", "localhost", "::1", "testserver"}   # testserver: Starlette's TestClient
+
+
+def _host_name(hostport: str) -> str:
+    """'127.0.0.1:8765' -> '127.0.0.1', '[::1]:8765' -> '::1', 'localhost' -> 'localhost' (lower case)."""
+    h = hostport.strip().split("/", 1)[0].lower()
+    if h.startswith("["):
+        return h[1:].split("]", 1)[0]
+    return h.rsplit(":", 1)[0] if h.count(":") == 1 else h
+
+
 def create_app(runs: Path):
     st = State(runs)
     app = FastAPI(title="pcb-em-sim UI", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
@@ -429,7 +440,19 @@ def create_app(runs: Path):
         host = (request.client.host if request.client else "") or ""
         if host not in LOOPBACK and host != "testclient":
             return Response("loopback only", status_code=403)
+        # DNS rebinding: a page on evil.example resolved to 127.0.0.1 still sends Host: evil.example
+        if _host_name(request.headers.get("host", "")) not in LOCAL_NAMES:
+            return Response("unexpected Host header (the UI answers only to 127.0.0.1 / localhost)", status_code=403)
+        # cross-site requests that change state (upload, run, cancel, refine, ...) from another site's page
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            if origin and origin != "null" and _host_name(origin.split("://", 1)[-1]) not in LOCAL_NAMES:
+                return Response("cross-site request refused", status_code=403)
+            if origin == "null" or request.headers.get("sec-fetch-site") == "cross-site":
+                return Response("cross-site request refused", status_code=403)
         resp = await call_next(request)
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["Referrer-Policy"] = "no-referrer"
         resp.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
         resp.headers["X-Content-Type-Options"] = "nosniff"
         return resp
@@ -851,6 +874,8 @@ def create_app(runs: Path):
             f = next((f for f in res.get("findings") or [] if f["id"] == body["finding_id"]), None)
             if f is None:
                 return bad("finding not found")
+            if f.get("tier2_refinable") is False:
+                return bad(f.get("tier2_note") or "tier 2 has no hot loop to solve in this finding's region")
             rr = f.get("refine_region_mm")
             if rr:
                 spec = rr if isinstance(rr, str) else ",".join(f"{v:.3f}" for v in rr)

@@ -64,6 +64,7 @@ def build_findings(ctx: Context) -> list[dict]:
         bb = (c["location"] or {}).get("bbox_m")
         if bb:
             f["refine_region_mm"] = ",".join(f"{v * 1e3:.3f}" for v in bb)
+        f.update(_tier2_capability(ctx, f))
         out.append(f)
     out.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], -f["impact"]))
     for k, f in enumerate(out, 1):
@@ -138,6 +139,30 @@ def _default_text(c: dict, sev: str) -> str:
 # ---------------------------------------------------------------------------------------------
 # refinement (tier 2)
 # ---------------------------------------------------------------------------------------------
+def _tier2_capability(ctx: Context, f: dict) -> dict:
+    """Whether ``--refine finding:<id>`` has something to solve: tier 2 drives a recognised hot loop (port + closed
+    switches) whose pads all lie in the finding's region. Returns {tier2_refinable, tier2_loop | tier2_note}."""
+    if f.get("loop_kind") == "gate_drive":
+        return {"tier2_refinable": False,
+                "tier2_note": "gate-drive loop: its traces are below the tier-2 hex grid (0.4 mm smoke cells), "
+                              "which opens the loop; the tier-1 PEEC value stands"}
+    try:
+        bb = (f.get("location") or {}).get("bbox_m")
+        if not bb:
+            x, y = f["location"]["x_m"], f["location"]["y_m"]
+            bb = [x - 5e-3, y - 5e-3, x + 5e-3, y + 5e-3]
+        lps = loops_in(ctx, list(bb), None)      # the UI refines the finding's region (as --refine x0,y0,x1,y1)
+    except Exception:  # noqa: BLE001 - a capability hint must never break the findings
+        lps = []
+    if lps:
+        return {"tier2_refinable": True, "tier2_loop": pick_loop(lps).name}
+    what = {"dc": "current density / IR drop", "clearance": "peak E in a gap"}.get(f.get("physics"), f.get("physics"))
+    return {"tier2_refinable": False,
+            "tier2_note": f"tier 2 solves a hot loop (port + closed switches) whose pads all lie in the region; this "
+                          f"{what} finding's region holds none. Draw a larger region around a switching loop to refine "
+                          f"its inductance, or export the region (export-reference) for a COMSOL/Maxwell check"}
+
+
 def parse_region(spec: str, findings: list[dict]) -> tuple[list[float], dict | None]:
     """``x0,y0,x1,y1`` in mm or ``finding:<id>`` -> (bbox in m, finding or None)."""
     from ..errors import PcbEmError

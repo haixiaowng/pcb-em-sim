@@ -113,7 +113,8 @@ def _job_status() -> str:
          "full benchmarks"),
         ("J7", "board analysis pipeline: recognition, tiered physics, findings, report", "<code>analyse</code>",
          "done", "analysis/index.html", "example reports"),
-        ("J8", "web UI", "<code>ui</code>", "not built yet", "", ""),
+        ("J8", "local web UI: upload, configure, run, board / field-map viewer, findings, tier-2 refine, "
+               "verification", "<code>ui</code>", "done", "#j8", "this page, below"),
     ]
     rows = "".join(
         f"<tr><td class=l><b>{j}</b></td><td class=l>{what}</td><td class=l>{cmd}</td>"
@@ -122,6 +123,78 @@ def _job_status() -> str:
         for j, what, cmd, st, href, label in jobs)
     return ("<table><tr><th>job</th><th>what</th><th>command</th><th>status</th><th>page</th></tr>"
             + rows + "</table>")
+
+
+def _ui_perf() -> dict:
+    import json
+    f = OUT / "timing" / "ui_performance.json"
+    try:
+        return json.loads(f.read_text()) if f.exists() else {}
+    except ValueError:
+        return {}
+
+
+def _perf_line(key: str, p: dict) -> str:
+    z, pa = p.get("zoom") or {}, p.get("pan") or {}
+    return (f"{html.escape(key.replace('_', ' '))}: zoom <b>{z.get('fps_mean', '?')} fps</b> (p95 {z.get('p95_ms', '?')} ms), "
+            f"pan <b>{pa.get('fps_mean', '?')} fps</b>, board open {p.get('board_open_s', '?')} s")
+
+
+def _ui_card(card: str) -> str:
+    """J8 card: how to launch the UI, its measured frame rates and a screenshot."""
+    perf = _ui_perf()
+    lines = "".join(f"<br>{_perf_line(k, v)}" for k, v in perf.items() if isinstance(v, dict) and "zoom" in v)
+    shot = OUT / "screenshots" / "ui_tour_01_H_map.png"
+    thumb = (f"<a href='#j8'><img src='screenshots/{shot.name}' alt='web UI board view with an |H| map' "
+             "style='display:block;width:100%;margin-top:6px;border:1px solid #ddd'></a>" if shot.exists() else "")
+    return card.format(w=440, body=(
+        "<a href='#j8'><b>J8: local web UI (<code>pcb-em-sim ui</code>)</b></a><br>upload a board + datasheet PDFs, "
+        "edit the stackup and datasheet values, run analyses with live progress, WebGL board with field maps, "
+        "findings with provenance, tier-2 refine, benchmarks and verify"
+        "<br><code>pcb-em-sim ui [--port 8765] [--runs runs] [--no-browser]</code> &rarr; http://127.0.0.1:8765 "
+        "(loopback only)" + (f"<br><b>measured frame rates</b> (docs/timing/ui_performance.json):{lines}" if lines else "")
+        + thumb))
+
+
+UI_SHOTS = [
+    ("ui_01_import.png", "Upload & run: import summary, editable stackup (defaults highlighted), datasheet values with "
+                         "PDF page links, confirm / override"),
+    ("ui_02_run_done.png", "a finished run with per-step progress"),
+    ("ui_tour_01_H_map.png", "board view: |H| map of the buck commutation loop, colour bar, findings, tier-2 region"),
+    ("ui_04_finding.png", "a finding: fly-to, |J| map, suggestion, sensitivity, provenance"),
+    ("ui_tour_03_cross_section.png", "the 2D cross-section behind a clearance number"),
+    ("ui_tour_05_results_tables.png", "Results tab: impedance, IR drop, loops, clearance tables"),
+    ("ui_tour_06_refinement.png", "tier 1 vs tier 2 refinement"),
+    ("ui_tour_07_verify.png", "Verification: benchmark table and a verify upload"),
+]
+
+
+def _ui_section() -> str:
+    figs = "".join(
+        f"<figure style='display:inline-block;width:48%;margin:0 1% 14px 0;vertical-align:top'>"
+        f"<a href='screenshots/{f}'><img src='screenshots/{f}' alt='{html.escape(c)}'></a>"
+        f"<figcaption>{html.escape(c)}</figcaption></figure>"
+        for f, c in UI_SHOTS if (OUT / "screenshots" / f).exists())
+    perf = _ui_perf()
+    rows = "".join(
+        f"<tr><td class=l>{html.escape(k)}</td><td class=l>{html.escape(str(v.get('renderer', '')))[:70]}</td>"
+        f"<td>{(v.get('zoom') or {}).get('fps_mean', '')}</td><td>{(v.get('zoom') or {}).get('p95_ms', '')}</td>"
+        f"<td>{(v.get('pan') or {}).get('fps_mean', '')}</td><td>{(v.get('pan') or {}).get('p95_ms', '')}</td>"
+        f"<td>{v.get('raf_idle_fps', '')}</td><td>{v.get('board_open_s', '')}</td></tr>"
+        for k, v in perf.items() if isinstance(v, dict) and "zoom" in v)
+    table = ("<table><tr><th>browser</th><th>WebGL renderer</th><th>zoom fps</th><th>zoom p95 (ms)</th><th>pan fps</th>"
+             "<th>pan p95 (ms)</th><th>idle rAF fps</th><th>board open (s)</th></tr>" + rows + "</table>"
+             "<p class=note>Frame times measured with requestAnimationFrame while wheel-zooming / drag-panning the "
+             "4-layer MPPT board (83k copper triangles) by <code>scripts/ui_tour.py</code>. The idle rAF column is "
+             "the browser's own frame pacing with nothing to draw: headless Chromium throttles it, so its numbers are "
+             "a lower bound; WebKit paces at 60 Hz.</p>") if rows else ""
+    return ("<h2 id=j8 style='font-size:20px;margin-top:30px'>Local web UI (J8)</h2>"
+            "<p class=note>Launch with <code>pcb-em-sim ui</code> (prints <code>Serving on http://127.0.0.1:&lt;port&gt;"
+            "</code> and opens the browser; <code>--no-browser</code>, <code>--port N</code>, <code>--runs DIR</code>). "
+            "The server binds to 127.0.0.1 only, uses no CDN, and every number on screen is read from a run's "
+            "results.json. Keyboard: <code>f</code> fit, <code>l</code> layers, <code>/</code> net search, "
+            "<code>1-9</code> layer toggles, <code>r</code> draw a refine region, <code>n</code>/<code>p</code> "
+            "next / previous finding, <code>?</code> help.</p>" + table + "<div>" + figs + "</div>")
 
 
 def _project_cards() -> str:
@@ -179,6 +252,9 @@ def _project_cards() -> str:
                 "turns SELF-REF rows into PASS/FAIL")))
         except (ValueError, KeyError):
             pass
+    ui = _ui_card(card)
+    if ui:
+        cards.insert(0, ui)
     cards += [
         card.format(w=440, body="<a href='verification/magnetic.html'><b>J5: loop inductance and H maps</b></a>"
                     "<br>tier-1 PEEC (L(f), R(f), |H| maps), tier-2 3D FEM region refinement (L, R, IR drop, "
@@ -200,6 +276,7 @@ def main() -> None:
              f"{html.escape(str(m['cpu']))}, {m['cores']} cores, {m['ram_gb']} GB, {html.escape(m['os'])}</div>",
              _job_status(),
              _project_cards(),
+             _ui_section(),
              "<h2 id=j2 style='font-size:20px;margin-top:30px'>Board import cross-check (J2)</h2>",
              "<p class=note>Every format is imported into the same board model (SI units, KiCad frame) and compared "
              "with the KiCad import of the same board. Copper area = union of all copper per layer, drilled holes "
@@ -272,7 +349,7 @@ def main() -> None:
     page = "\n".join(parts)
     (OUT / "index.html").write_text(page, encoding="utf-8")
     # the project root page (served by the review gate) is the same page with paths relative to the root
-    (ROOT / "index.html").write_text(page.replace("src='import/", "src='docs/import/").replace("src='verification/", "src='docs/verification/").replace("href='verification/", "href='docs/verification/")
+    (ROOT / "index.html").write_text(page.replace("src='import/", "src='docs/import/").replace("src='verification/", "src='docs/verification/").replace("href='verification/", "href='docs/verification/").replace("src='screenshots/", "src='docs/screenshots/").replace("href='screenshots/", "href='docs/screenshots/")
                                   .replace("href='datasheets/", "href='docs/datasheets/")
                                   .replace("href='analysis/", "href='docs/analysis/"), encoding="utf-8")
     print(f"wrote {OUT / 'index.html'} and {ROOT / 'index.html'}")

@@ -265,3 +265,20 @@ def test_datasheet_pdf_served_inline(mppt_upload):
     r = c.get(f"/api/uploads/{d['upload_id']}/pdf/lm5107.pdf")
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content[:4] == b"%PDF"
     assert c.get(f"/api/uploads/{d['upload_id']}/pdf/nothere.pdf").json().get("ok") is False
+
+
+def test_host_and_origin_checks(tmp_path):
+    """DNS rebinding (foreign Host) and cross-site POSTs (foreign Origin) are refused; same-origin requests pass."""
+    from fastapi.testclient import TestClient
+
+    from pcb_em_sim.ui.server import _host_name, create_app
+    c = TestClient(create_app(tmp_path / "runs"))
+    assert c.get("/api/info").status_code == 200
+    assert c.get("/api/info", headers={"host": "127.0.0.1:8765"}).status_code == 200
+    assert c.get("/api/info", headers={"host": "localhost:8765"}).status_code == 200
+    assert c.get("/api/info", headers={"host": "evil.example:8765"}).status_code == 403
+    assert c.post("/api/runs", json={}, headers={"origin": "https://evil.example"}).status_code == 403
+    assert c.post("/api/runs", json={}, headers={"origin": "null"}).status_code == 403
+    assert c.post("/api/runs", json={}, headers={"sec-fetch-site": "cross-site"}).status_code == 403
+    assert c.post("/api/runs", json={}, headers={"origin": "http://127.0.0.1:8765"}).status_code == 200
+    assert (_host_name("[::1]:80"), _host_name("LOCALHOST"), _host_name("a.b:1")) == ("::1", "localhost", "a.b")

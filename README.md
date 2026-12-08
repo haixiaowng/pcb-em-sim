@@ -124,7 +124,9 @@ interface edge times are typical values, not datasheet values (findings on them 
 ~/opt/envs/pcbem/bin/pcb-em-sim ui --port 8765 --no-browser
 ```
 
-The UI is served on **127.0.0.1 only** (other `--host` values and non-loopback clients are refused) and works fully
+The UI is served on **127.0.0.1 only** (other `--host` values and non-loopback clients are refused; requests whose
+`Host` is not 127.0.0.1 / localhost (DNS rebinding) and state-changing requests from another site's `Origin` get
+403) and works fully
 offline: FastAPI + uvicorn in the package, a frontend of plain ES modules with no build step and no CDN
 (`src/pcb_em_sim/ui/static/`: `app.js`, `board.js` = a small WebGL renderer, `format.js`, `colormaps.js` generated
 from matplotlib by `scripts/make_ui_colormaps.py`). It runs in Chrome and Safari on macOS (both checked by the
@@ -147,16 +149,21 @@ in child processes and shows the numbers of the run folders' JSON files.
   0.15 s) with drag-pan, wheel zoom to the cursor, per-layer visibility and opacity, drills, outline, courtyards and
   reference designators, net search with highlight (`/`), cursor coordinates in mm. Field maps (|J|, IR drop, |H|
   at its height, |E| of the gaps) overlay their layer with a colour bar (unit, min, max, linear / log, viridis /
-  cividis / inferno / magma; signed maps use a diverging map) and a hover readout (value, unit, x / y mm). 2D
+  cividis / inferno / magma; signed maps use a diverging map) and a hover readout (value, unit, x / y mm). Maps
+  are drawn with bilinear interpolation between the solver's cells (*smooth* off shows the raw cells); |J| and IR
+  drop are clipped to their layer's copper. Overlapping finding markers are spread on a ring with leader lines. 2D
   cross-section results (|E| or potential with the copper, laminate and plane) open in their own panel.
   Findings are ranked and filterable by severity, physics and net; a click flies to the location, highlights the
   nets, shows the related field map and the provenance panel (tier, method, solver + version, mesh, DOFs,
   frequency, boundary conditions, convergence, entities), the suggestion with its re-simulated before / after,
   rejected alternatives and the sensitivity to assumed inputs.
-- **Refine**: *Refine with tier 2* on a finding, or draw a region (`r`, then drag) and press *Refine region*:
+- **Refine**: *Refine with tier 2* on a finding (enabled only when a recognised hot loop lies inside the finding's
+  region, `findings[].tier2_refinable`; otherwise the panel says why), or draw a region (`r`, then drag) and press
+  *Refine region*:
   the UI runs `analyse --analyses loops --profile smoke --refine REGION` as a child run `<run>__refine<N>` and shows
   tier 1, tier 2 and their difference (MPPT buck loop: 5.51 nH tier 1 vs 6.00 nH tier 2, +8.8 % in the smoke
-  profile). *Export reference scripts* on a drawn region downloads the MPh / COMSOL Java / PyAEDT scripts of it.
+  profile). A refinement that does not run (`no_hot_loop`, `not_resolvable`, a failed child run) shows its
+  message inline. *Export reference scripts* on a drawn region downloads the MPh / COMSOL Java / PyAEDT scripts of it.
 - **Results**: impedance per net class, IR drop per load, loop inductance per hot loop, peak E per clearance,
   AC resistance, differential pairs, tier-1 vs tier-2 refinements, assumptions, thresholds and accuracy limits;
   a row click shows that result's provenance on the board.

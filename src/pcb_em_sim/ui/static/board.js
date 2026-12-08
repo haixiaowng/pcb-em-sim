@@ -13,8 +13,12 @@ void main(){ gl_Position = vec4((aPos + uDelta) * uScale, 0.0, 1.0); }`;
 const FS = `precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor = uColor; }`;
 const VS_TEX = `attribute vec2 aPos; attribute vec2 aUV; uniform vec2 uDelta; uniform vec2 uScale; varying vec2 vUV;
 void main(){ vUV = aUV; gl_Position = vec4((aPos + uDelta) * uScale, 0.0, 1.0); }`;
-const FS_TEX = `precision mediump float; uniform sampler2D uTex; uniform float uAlpha; varying vec2 vUV;
-void main(){ vec4 c = texture2D(uTex, vUV); gl_FragColor = vec4(c.rgb, c.a * uAlpha); }`;
+// field map: a LUMINANCE_ALPHA texture of (t * valid, valid) per cell, t = the colour-scale position 0..1 (linear or
+// log10), sampled bilinearly (or nearest); t = L / A renormalises across no-data cells, then a 256 x 1 colour LUT
+const FS_TEX = `precision mediump float; uniform sampler2D uTex; uniform sampler2D uLut; uniform float uAlpha; varying vec2 vUV;
+void main(){ vec4 s = texture2D(uTex, vUV); if (s.a < 0.04) discard;
+  float t = clamp(s.r / s.a, 0.0, 1.0); vec3 c = texture2D(uLut, vec2(t * 255.0 / 256.0 + 0.5 / 256.0, 0.5)).rgb;
+  gl_FragColor = vec4(c, uAlpha * smoothstep(0.04, 0.35, s.a)); }`;
 
 function compile(gl, vs, fs) {
   const p = gl.createProgram();
@@ -38,6 +42,27 @@ export function parseScene(buf) {
 }
 
 // value -> colour index table (CPU); null -> transparent
+// (t * valid, valid) bytes for the LUMINANCE_ALPHA map texture (see FS_TEX)
+export function scalarize(map, opts) {
+  const { nx, ny, values } = map;
+  const la = new Uint8Array(nx * ny * 2);
+  const { lo, hi, log } = opts;
+  const llo = Math.log10(lo), lspan = Math.log10(hi) - llo || 1;
+  const span = hi - lo || 1;
+  for (let j = 0; j < ny; j++) {
+    const row = values[j];
+    for (let i = 0; i < nx; i++) {
+      const v = row[i];
+      const o = (j * nx + i) * 2;
+      if (v === null || v === undefined || Number.isNaN(v)) continue;
+      let t = log ? (Math.log10(Math.max(v, lo)) - llo) / lspan : (v - lo) / span;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      la[o] = Math.round(t * 255); la[o + 1] = 255;
+    }
+  }
+  return la;
+}
+
 export function colorize(map, opts) {
   const { nx, ny, values } = map;
   const lut = COLORMAPS[opts.signed ? "coolwarm" : (opts.cmap || "viridis")];
@@ -75,7 +100,7 @@ export class BoardView {
   constructor(container, glCanvas, overlay, cb = {}) {
     this.el = container; this.cv = glCanvas; this.ov = overlay; this.cb = cb;
     this.ctx = overlay.getContext("2d");
-    const gl = glCanvas.getContext("webgl", { antialias: true, alpha: false, preserveDrawingBuffer: false });
+    const gl = glCanvas.getContext("webgl", { antialias: true, alpha: false, stencil: true, preserveDrawingBuffer: false });
     if (!gl) throw new Error("WebGL is not available in this browser");
     this.gl = gl;
     this.prog = compile(gl, VS, FS);
@@ -84,7 +109,9 @@ export class BoardView {
       uScale: gl.getUniformLocation(this.prog, "uScale"), uColor: gl.getUniformLocation(this.prog, "uColor") };
     this.locT = { aPos: gl.getAttribLocation(this.progTex, "aPos"), aUV: gl.getAttribLocation(this.progTex, "aUV"),
       uDelta: gl.getUniformLocation(this.progTex, "uDelta"), uScale: gl.getUniformLocation(this.progTex, "uScale"),
-      uTex: gl.getUniformLocation(this.progTex, "uTex"), uAlpha: gl.getUniformLocation(this.progTex, "uAlpha") };
+      uTex: gl.getUniformLocation(this.progTex, "uTex"), uLut: gl.getUniformLocation(this.progTex, "uLut"),
+      uAlpha: gl.getUniformLocation(this.progTex, "uAlpha") };
+    this.hasStencil = !!(gl.getContextAttributes() || {}).stencil;
     this.vbo = gl.createBuffer();
     this.quad = gl.createBuffer();
     this.tex = null;
@@ -147,12 +174,19 @@ export class BoardView {
   setFieldMap(map, opts) {
     const gl = this.gl;
     if (!map) { this.fieldMap = null; this.render(); return; }
-    const rgba = colorize(map, opts);
+    const la = scalarize(map, opts);
+    const filt = opts.smooth === false ? gl.NEAREST : gl.LINEAR;
     if (!this.tex) this.tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, map.nx, map.ny, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE_ALPHA, map.nx, map.ny, 0, gl.LUMINANCE_ALPHA, gl.UNSIGNED_BYTE, la);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filt], [gl.TEXTURE_MAG_FILTER, filt], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+      gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const lut = COLORMAPS[opts.signed ? "coolwarm" : (opts.cmap || "viridis")];
+    if (!this.lutTex) this.lutTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 256, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, lut instanceof Uint8Array ? lut : new Uint8Array(lut));
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
       gl.texParameteri(gl.TEXTURE_2D, k, v);
     const [ox, oy] = this.scene.origin_mm;
     const x0 = (map.x0 - map.dx / 2) * 1e3 - ox, x1 = (map.x0 + (map.nx - 0.5) * map.dx) * 1e3 - ox;
@@ -160,7 +194,8 @@ export class BoardView {
     const q = new Float32Array([x0, y0, 0, 0, x1, y0, 1, 0, x1, y1, 1, 1, x0, y0, 0, 0, x1, y1, 1, 1, x0, y1, 0, 1]);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     gl.bufferData(gl.ARRAY_BUFFER, q, gl.STATIC_DRAW);
-    this.fieldMap = { map, alpha: opts.alpha ?? 0.85 };
+    // clip: quantities that live in the copper (|J|, IR drop) are drawn only on the map layer's copper
+    this.fieldMap = { map, alpha: opts.alpha ?? 0.85, clip: !!opts.clip };
     this.render();
   }
   setMapAlpha(a) { if (this.fieldMap) { this.fieldMap.alpha = a; this.render(); } }
@@ -300,6 +335,16 @@ export class BoardView {
     };
     if (hl && this.fieldMap) drawHl();
     if (this.fieldMap) {
+      const clipL = this.fieldMap.clip && this.hasStencil && this.layers.find((L) => L.name === this.fieldMap.map.layer && L.count);
+      if (clipL) {            // stencil = the map layer's copper triangles (still bound: this.prog + this.vbo)
+        gl.enable(gl.STENCIL_TEST);
+        gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
+        gl.stencilFunc(gl.ALWAYS, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+        gl.colorMask(false, false, false, false);
+        gl.drawArrays(gl.TRIANGLES, clipL.start, clipL.count);
+        gl.colorMask(true, true, true, true);
+        gl.stencilFunc(gl.EQUAL, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      }
       gl.useProgram(this.progTex);
       gl.uniform2fv(this.locT.uDelta, delta);
       gl.uniform2fv(this.locT.uScale, scale);
@@ -307,12 +352,17 @@ export class BoardView {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.tex);
       gl.uniform1i(this.locT.uTex, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
+      gl.uniform1i(this.locT.uLut, 1);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
       gl.enableVertexAttribArray(this.locT.aPos);
       gl.enableVertexAttribArray(this.locT.aUV);
       gl.vertexAttribPointer(this.locT.aPos, 2, gl.FLOAT, false, 16, 0);
       gl.vertexAttribPointer(this.locT.aUV, 2, gl.FLOAT, false, 16, 8);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+      if (clipL) gl.disable(gl.STENCIL_TEST);
       gl.disableVertexAttribArray(this.locT.aUV);
       gl.useProgram(this.prog);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
@@ -334,6 +384,29 @@ export class BoardView {
       gl.uniform4f(this.loc.uColor, 0.86, 0.78, 0.42, 1);
       gl.drawArrays(gl.LINES, this.scene.outline[0], this.scene.outline[1]);
     }
+  }
+
+  // screen positions of the finding markers: markers closer than 18 px are spread on a ring around their cluster
+  // centre (most severe first, clockwise from the top) -> Map marker -> [sx, sy, true sx, true sy]
+  _markerPositions() {
+    const out = new Map();
+    const pts = this.markers.map((m) => { const [x, y] = this.toScreen(m.x, m.y); return { m, x, y }; });
+    const left = new Set(pts);
+    for (const p of pts) {
+      if (!left.has(p)) continue;
+      const cl = [p]; left.delete(p);
+      for (let k = 0; k < cl.length; k++)
+        for (const q of [...left]) if (Math.hypot(q.x - cl[k].x, q.y - cl[k].y) < 18) { cl.push(q); left.delete(q); }
+      if (cl.length === 1) { out.set(p.m, [p.x, p.y, p.x, p.y]); continue; }
+      cl.sort((a, b) => a.m.rank - b.m.rank);
+      const cx = cl.reduce((s, q) => s + q.x, 0) / cl.length, cy = cl.reduce((s, q) => s + q.y, 0) / cl.length;
+      const r = Math.max(16, 20 * cl.length / (2 * Math.PI) + 6);
+      cl.forEach((q, k) => {
+        const a = -Math.PI / 2 + 2 * Math.PI * k / cl.length;
+        out.set(q.m, [cx + r * Math.cos(a), cy + r * Math.sin(a), q.x, q.y]);
+      });
+    }
+    return out;
   }
 
   _drawOverlay() {
@@ -376,10 +449,15 @@ export class BoardView {
     // finding markers
     if (this.opts.markers) {
       c.font = "600 10px -apple-system, system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      const pos = this._markerPositions();
       for (const m of this.markers) {
-        const [sx, sy] = this.toScreen(m.x, m.y);
+        const [sx, sy, tx, ty] = pos.get(m);
         if (sx < -20 || sy < -20 || sx > this.cssW + 20 || sy > this.cssH + 20) continue;
         const sel = this.selected && this.selected.id === m.id;
+        if (sx !== tx || sy !== ty) {          // spread out: a leader line to the true location
+          c.beginPath(); c.moveTo(tx, ty); c.lineTo(sx, sy); c.lineWidth = 1; c.strokeStyle = "rgba(230,230,230,.7)"; c.stroke();
+          c.beginPath(); c.arc(tx, ty, 2, 0, 2 * Math.PI); c.fillStyle = SEV_COLORS[m.sev] || "#ccc"; c.fill();
+        }
         c.beginPath(); c.arc(sx, sy, sel ? 10 : 8, 0, 2 * Math.PI);
         c.fillStyle = "rgba(10,12,15,.8)"; c.fill();
         c.lineWidth = sel ? 2.5 : 1.8; c.strokeStyle = SEV_COLORS[m.sev] || "#ccc"; c.stroke();
@@ -506,8 +584,9 @@ export class BoardView {
       } else if (!d.moved && this.cb.onClick) {
         const r = el.getBoundingClientRect();
         const px = e.clientX - r.left, py = e.clientY - r.top;
+        const pos = this._markerPositions();
         for (const m of this.markers) {
-          const [sx, sy] = this.toScreen(m.x, m.y);
+          const [sx, sy] = pos.get(m);
           if (Math.hypot(sx - px, sy - py) < 11) { this.cb.onClick({ marker: m }); return; }
         }
         const [bx, by] = this.toBoard(px, py);

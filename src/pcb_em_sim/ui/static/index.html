@@ -110,6 +110,7 @@
         <label>Colours <select id="map-cmap"><option>viridis</option><option>cividis</option><option>inferno</option><option>magma</option></select></label>
       </div>
       <label class="slider">Opacity <input type="range" id="map-opacity" min="0" max="100" value="85"></label>
+      <label class="chk small" title="bilinear interpolation between the solver's grid cells; off = the raw cells"><input type="checkbox" id="map-smooth" checked> smooth (off: raw solver cells)</label>
       <div id="colorbar" data-testid="colorbar" class="colorbar" hidden></div>
       <div id="map-desc" class="muted small"></div>
     </div>
