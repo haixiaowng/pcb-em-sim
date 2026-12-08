@@ -20,6 +20,8 @@ async function api(path) {
   if (d && d.ok === false) throw new Error(d.error || "request failed");
   return d;
 }
+// engine titles use ASCII units ("A/mm^2"); show them with superscripts
+const pretty = (t) => String(t ?? "").replace(/\^2/g, "²").replace(/\^3/g, "³");
 const pct = (d) => (d === null || d === undefined ? "—" : `${d >= 0 ? "+" : ""}${sig(d, 3)} %`);
 const cls = (better) => (better === true ? "better" : better === false ? "worse" : "");
 
@@ -121,16 +123,16 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
   function renderSummary() {
     const d = C.doc, s = d.summary, f = s.findings;
     const A = d.run_a, B = d.run_b;
-    const runLine = (k, r) => `<div class="cmp-run"><span class="cmp-ab">${k}</span><span class="mono">${esc(r.run_id)}</span><span class="muted small">${esc(r.board || "")} · ${esc(r.profile || "")} · ${esc((r.analyses || []).join(", "))} · ${esc(when(r.created))} · ${r.n_findings} findings</span></div>`;
+    const runLine = (k, r) => `<div class="cmp-run"><span class="cmp-ab">${k}</span><span class="mono">${esc(r.run_id)}</span><span class="cmp-meta small">${esc(r.board || "")} · ${esc(r.profile || "")} · ${esc((r.analyses || []).join(", "))} · ${esc(when(r.created))} · ${r.n_findings} findings</span></div>`;
     const inputs = (d.input_diffs || []).map((x) => {
       const v = (y) => (typeof y === "number" ? (x.unit === "m" && Math.abs(y) < 1e-4 ? `${sig(y * 1e6, 3)} µm` : fmt(y, x.unit || "", 3)) : esc(typeof y === "string" && y.includes("/") ? y.split("/").pop() : String(y ?? "—")));
       return `<span class="chip cmp-in" title="${esc(x.category)}${x.source_a ? ` · source ${esc(x.source_a)} → ${esc(x.source_b)}` : ""}"><b>${esc(x.field)}</b> ${v(x.a)} → ${v(x.b)}</span>`;
     }).join("") || `<span class="muted small">no input differences: the deltas are numerical only</span>`;
     $("#cmp-summary").innerHTML = `${runLine("A", A)}${runLine("B", B)}
-      <div class="label">What changed in the inputs</div><div class="chips cmp-inputs">${inputs}</div>
+      <details class="cmp-indet" open><summary class="label">What changed in the inputs (${(d.input_diffs || []).length})</summary><div class="chips cmp-inputs">${inputs}</div></details>
       <div class="cmp-tiles">${["removed", "added", "changed", "unchanged"].map((k) => `<span class="cmp-st ${k}">${STATUS_LABEL[k]} <b>${f[k]}</b></span>`).join("")}
         <span class="muted small">findings ${s.n_findings_a} → ${s.n_findings_b} · ${s.n_result_diffs} result deltas · ${s.n_map_diffs} map differences</span></div>
-      <ul class="cmp-headline">${(s.headline || []).slice(1).map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
+      <ul class="cmp-headline">${(s.headline || []).slice(1).map((h) => `<li>${esc(pretty(h))}</li>`).join("")}</ul>
       ${(d.notes || []).map((n) => `<div class="cmp-note">${esc(n)}</div>`).join("")}`;
   }
 
@@ -148,7 +150,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
       const sev = `${a ? `<span class="sev ${esc(a.severity)}">${esc(a.severity)}</span>` : "—"} → ${b ? `<span class="sev ${esc(b.severity)}">${esc(b.severity)}</span>` : "—"}`;
       return `<tr class="click" data-k="${i}" data-testid="compare-finding" data-status="${esc(f.status)}" title="${esc([f.note, (f.changes || []).length ? "changed: " + f.changes.join(", ") : "", f.match ? "matched by " + f.match.by.join(" + ") : ""].filter(Boolean).join(" · "))}">
         <td><span class="cmp-st ${esc(f.status)}">${STATUS_LABEL[f.status]}</span></td>
-        <td class="cmp-title"><div class="clamp2">${esc(side.title || "")}</div><div class="muted small">${esc(f.physics)} · ${esc((f.nets || []).join(", "))} · ${esc(side.location?.layer || "")}</div></td>
+        <td class="cmp-title"><div class="clamp2">${esc(pretty(side.title || ""))}</div><div class="muted small">${esc(f.physics)} · ${esc((f.nets || []).join(", "))} · ${esc(side.location?.layer || "")}</div></td>
         <td class="sevcell">${sev}</td><td class="num${a ? "" : " muted"}" ${a ? "" : 'title="below the threshold in run A (no finding)"'}>${esc(fmt(va, u))}</td>
         <td class="num${b ? "" : " muted"}" ${b ? "" : 'title="below the threshold in run B (no finding)"'}>${esc(fmt(vb, u))}</td><td class="num ${cls(f.better)}">${pct(f.delta_pct)}</td></tr>`;
     });
@@ -221,6 +223,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
     $("#cmp-qty").innerHTML = qs.map((q) => `<option value="${esc(q)}">${esc(QTY[q] || q)} [${esc(prettyUnit(md.find((m) => m.quantity === q).unit))}]</option>`).join("");
     fillLayers();
     $("#cmp-maps-empty").hidden = md.length > 0;
+    renderMapTable();
   }
   function fillLayers() {
     const q = $("#cmp-qty").value, cur = $("#cmp-layer").value;
@@ -275,6 +278,7 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
       $("#cmp-title-b").textContent = `B · ${C.b} · ${m.layer}`;
       $("#cmp-title-d").textContent = C.rel ? `relative difference (B − A) / |A| · ${m.layer}` : `difference B − A · ${m.layer}`;
       renderStats(m);
+      $$("#cmp-maptable td[data-k]").forEach((td) => td.classList.toggle("sel", C.doc.map_diffs[+td.dataset.k] === m));
     } catch (e) { toast(`comparison map: ${e.message}`, true); }
   }
   function colorbar(el, o) {
@@ -290,6 +294,32 @@ export function initCompare({ switchTab, toast, currentRun = () => null }) {
     const c = $("canvas", el).getContext("2d"), lut = COLORMAPS[o.cmap], img = c.createImageData(256, 1);
     for (let i = 0; i < 256; i++) img.data.set([lut[3 * i], lut[3 * i + 1], lut[3 * i + 2], 255], 4 * i);
     c.putImageData(img, 0, 0);
+  }
+  // every map difference at once: rows = quantity, columns = copper layer; cell = peak change and relative L2
+  function renderMapTable() {
+    const md = C.doc.map_diffs || [];
+    const el = $("#cmp-maptable");
+    if (!md.length) { el.innerHTML = ""; return; }
+    const layers = [...new Set(md.map((m) => m.layer))];
+    const qs = [...new Set(md.map((m) => m.quantity))];
+    const cell = (m) => {
+      if (!m) return `<td class="muted">—</td>`;
+      const k = md.indexOf(m), pk = m.peak_delta_pct, l2 = m.l2_rel;
+      const c = pk === null || pk === undefined || Math.abs(pk) < 0.1 ? "" : pk < 0 ? "better" : "worse";
+      const w = l2 === null || l2 === undefined ? 0 : Math.min(54, 54 * l2);
+      const geo = m.n_only_a || m.n_only_b;
+      return `<td class="click" data-k="${k}" data-testid="compare-map-row" data-layer="${esc(m.layer)}" data-quantity="${esc(m.quantity)}" title="${esc(m.id)} · mean B−A ${esc(fmt(m.mean_delta, m.unit))} · ${m.resampled ? "B resampled onto A's grid" : "same grid"}">
+        <span class="${c}">peak ${pct(pk)}</span> <span class="muted">· L2 ${l2 === null || l2 === undefined ? "—" : sig(100 * l2, 3) + " %"}</span><span class="dbar neutral" style="width:${w}px"></span>
+        <div class="muted small">${esc(fmt(m.a_peak, m.unit))} → ${esc(fmt(m.b_peak, m.unit))}${geo ? ` · <span title="map cells with copper only in A / only in B">copper −${m.n_only_a} / +${m.n_only_b} cells</span>` : ""}${m.resampled ? " · resampled" : ""}</div></td>`;
+    };
+    el.innerHTML = `<thead><tr><th>map difference (click a cell)</th>${layers.map((l) => `<th>${esc(l)}</th>`).join("")}</tr></thead><tbody>${qs.map((q) => {
+      const u = md.find((m) => m.quantity === q).unit;
+      return `<tr><th class="rowh">${esc(QTY[q] || q)} <span class="muted small">[${esc(displayUnit(u))}]</span></th>${layers.map((l) => cell(md.find((m) => m.quantity === q && m.layer === l))).join("")}</tr>`;
+    }).join("")}</tbody>`;
+    $$("td[data-k]", el).forEach((td) => td.addEventListener("click", () => {
+      const m = md[+td.dataset.k];
+      $("#cmp-qty").value = m.quantity; fillLayers(); $("#cmp-layer").value = m.layer; showMap();
+    }));
   }
   function renderStats(m) {
     const el = $("#cmp-stats");

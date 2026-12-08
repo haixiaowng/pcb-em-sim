@@ -1,0 +1,55 @@
+{
+ "board": "examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+ "net": "/DCDC_HV+",
+ "finding": "dc:J_max:_DCDC_HV+",
+ "vias": [
+  {
+   "x": 0.11976115331913363,
+   "y": 0.08741919187644685,
+   "drill_m": 0.0003,
+   "layers": [
+    "Top",
+    "3V3"
+   ]
+  },
+  {
+   "x": 0.11915054406664449,
+   "y": 0.08685963287741429,
+   "drill_m": 0.0003,
+   "layers": [
+    "Top",
+    "3V3"
+   ]
+  },
+  {
+   "x": 0.11993881988013146,
+   "y": 0.08843620132030673,
+   "drill_m": 0.0003,
+   "layers": [
+    "Top",
+    "3V3"
+   ]
+  },
+  {
+   "x": 0.11879590309994167,
+   "y": 0.08782922217218454,
+   "drill_m": 0.0003,
+   "layers": [
+    "Top",
+    "3V3"
+   ]
+  }
+ ],
+ "rerun_of_suggestion": {
+  "before": {
+   "value": 85036972.50033565,
+   "unit": "A/m^2",
+   "result_id": "J_max:_DCDC_HV+"
+  },
+  "after": {
+   "value": 97808926.51375516,
+   "unit": "A/m^2",
+   "result_id": "J_max:_DCDC_HV+:after_add_vias"
+  }
+ }
+}

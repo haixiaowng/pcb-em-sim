@@ -662,6 +662,26 @@ copper thicknesses and the dielectric thicknesses (0.487 mm from the board file 
 
 ![Compare view: IR drop on Top for 35 µm (A) and 70 µm (B) copper on one colour scale, B − A, findings diff and result deltas](docs/screenshots/ui_10_compare.png)
 
+**A real geometry change.** The top finding of the 35 µm run (85.0 A/mm² on `/DCDC_HV+`, 3V3, at (120.5, 86.0)
+mm) re-simulated four stitching vias next to the hot spot and rejected them (|J| 85 → 98 A/mm²).
+`scripts/make_compare_examples.py` writes a copy of the board with exactly those four blind vias (Top–3V3, 0.3 mm
+drill), analyses it and compares it with the original:
+
+```bash
+~/opt/envs/pcbem/bin/python scripts/make_compare_examples.py      # both examples, ~2 min; runs in runs/compare_examples
+open docs/analysis/compare_vias/compare.html                         # committed records: docs/analysis/compare_{copper,vias}/
+```
+
+The full run on the modified board gives **97.80 A/mm²** against the in-run re-simulated 97.81 A/mm² (+15.0 %
+over 85.0), so the cheap re-simulation behind the suggestion agrees with a fresh analysis of the edited board to
+0.01 %. The compare notes the different board files, matches the three findings by id (`/DCDC_HV+` stays high,
+the other two change by −1.1 % and −0.01 %), counts the map cells whose copper changed (the drilled via holes: 1 cell only in
+A, 2 only in B on each layer), and its per-layer table shows where the field moved: |J| on 3V3 peak +5.1 %
+(relative L2 4.9 %, largest increase 14.4 A/mm² at (120.5, 88.5) mm, between the new vias and the neck), the IR
+drop only −0.9 %.
+
+![Compare view of the add-vias change: |J| on 3V3 before and after, the B − A map shows the current crowding between the new vias and the neck; per-layer map-difference table](docs/screenshots/ui_11_compare_vias.png)
+
 ## Accuracy limits per tier
 
 Numbers from the benchmark suite on this machine (`docs/verification/benchmarks_full.txt`, full profile: 13 PASS,

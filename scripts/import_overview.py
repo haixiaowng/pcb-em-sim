@@ -119,6 +119,12 @@ def _job_status() -> str:
                "dependency licences); fresh install verified on macOS; Linux spot check pending (Haixiao)",
          "<code>--version</code>, <code>doctor</code>", "done", "install/install_log_macos.txt",
          "fresh-install log</a> &middot; <a href='../README.md'>README"),
+        ("J10", "nice-to-haves 1-2: thermal maps, PDN |Z(f)|; benchmarks T1 / P1; export-reference unit tests",
+         "<code>analyse --analyses thermal,pdn</code>", "done", "#j10",
+         "this page, below"),
+        ("J11", "nice-to-have 4: compare two runs (findings diff, result deltas, map differences): CLI, report, UI",
+         "<code>compare</code>", "done", "#j11",
+         "this page, below"),
     ]
     rows = "".join(
         f"<tr><td class=l><b>{j}</b></td><td class=l>{what}</td><td class=l>{cmd}</td>"
@@ -201,6 +207,91 @@ def _ui_section() -> str:
             "next / previous finding, <code>?</code> help.</p>" + table + "<div>" + figs + "</div>")
 
 
+def _compare_record(name: str) -> dict | None:
+    import json
+    f = OUT / "analysis" / name / "compare.json"
+    try:
+        return json.loads(f.read_text()) if f.exists() else None
+    except ValueError:
+        return None
+
+
+def _rd(doc: dict, quantity: str) -> list[dict]:
+    return [r for r in doc.get("result_diffs") or [] if r["quantity"] == quantity and r.get("scenario") is None]
+
+
+def _new_job_cards(card: str) -> list[str]:
+    """J11 (compare, with the 35 vs 70 µm headline numbers) and J10 (thermal / PDN, T1 / P1) cards."""
+    import json
+    from pcb_em_sim.report.html import fmt_value
+    out = []
+    cu, vi = _compare_record("compare_copper"), _compare_record("compare_vias")
+    if cu:
+        fd = cu["findings_diff"]
+        ir = _rd(cu, "ir_drop")
+        jm = _rd(cu, "J_max")
+        irl = "".join(f"<br>&nbsp;&nbsp;{html.escape(', '.join(r['nets']))}: {fmt_value(r['a'], 'V')} &rarr; "
+                      f"{fmt_value(r['b'], 'V')} (<b>{r['delta_pct']:+.1f} %</b>)" for r in ir)
+        vline = ""
+        if vi:
+            j = next((r for r in _rd(vi, "J_max") if r["nets"] == ["/DCDC_HV+"]), None)
+            if j:
+                vline = (f"<br><b>geometry change</b> (the rejected add-vias suggestion applied to a board copy): |J| on "
+                         f"/DCDC_HV+ {fmt_value(j['a'], 'A/m^2')} &rarr; {fmt_value(j['b'], 'A/m^2')} "
+                         f"({j['delta_pct']:+.1f} %), matching the in-run re-simulation; "
+                         f"<a href='analysis/compare_vias/compare.html'>compare.html</a>")
+        shot = OUT / "screenshots" / "ui_10_compare.png"
+        thumb = (f"<a href='#j11'><img src='screenshots/{shot.name}' alt='UI compare view' style='display:block;"
+                 "width:100%;margin-top:6px;border:1px solid #ddd'></a>" if shot.exists() else "")
+        out.append(card.format(w=440, body=(
+            "<a href='#j11'><b>J11: compare two runs (<code>compare</code>)</b></a><br><code>pcb-em-sim compare RUN_A "
+            "RUN_B --out DIR</code> &rarr; compare.json, map differences, <a href='analysis/compare_copper/compare.html'>"
+            "compare.html</a>; UI: Compare tab, <code>/?compare=A,B</code><br><b>35 &micro;m vs 70 &micro;m copper</b> "
+            f"(MPPT 2420 HC, smoke DC): findings {len(fd['removed'])} resolved, {len(fd['added'])} new, "
+            f"{len(fd['changed'])} changed; peak |J| {min(r['delta_pct'] for r in jm):+.1f} to "
+            f"{max(r['delta_pct'] for r in jm):+.1f} %; IR drops:{irl}" + vline + thumb)))
+    full = OUT / "verification" / "benchmarks_full.json"
+    rows = []
+    if full.exists():
+        try:
+            rows = [r for r in json.loads(full.read_text())["rows"] if r["benchmark"] in ("T1", "P1")]
+        except (ValueError, KeyError):
+            rows = []
+    if rows:
+        npass = sum(r["status"] == "PASS" for r in rows)
+        worst = max(abs(r.get("error_pct") or 0.0) for r in rows)
+        shot = OUT / "screenshots" / "ui_j10_thermal_map.png"
+        thumb = (f"<a href='#j10'><img src='screenshots/{shot.name}' alt='temperature-rise map' style='display:block;"
+                 "width:100%;margin-top:6px;border:1px solid #ddd'></a>" if shot.exists() else "")
+        out.append(card.format(w=330, body=(
+            "<a href='#j10'><b>J10: thermal map + PDN |Z(f)|</b></a><br>Joule heat of the DC solutions &rarr; 2.5D "
+            "heat spreading per layer, IR drop at operating temperature; plane-pair cavity FEM with decaps, VRM and "
+            f"target impedance<br><b>T1 / P1: {npass} of {len(rows)} PASS</b> against exact closed forms (worst "
+            f"{worst:.2f} %, tolerance 5 %); export-reference unit tests cover the exportable benchmarks (T1 / P1 "
+            "compare to closed forms in the case)" + thumb)))
+    return out
+
+
+def _new_job_sections() -> str:
+    figs = [("ui_10_compare.png", "Compare: IR drop on Top, 35 µm (A) vs 70 µm (B) on one colour scale, B − A, the "
+                                  "per-layer map-difference table, findings diff and result deltas"),
+            ("ui_11_compare_vias.png", "Compare of a real geometry change: four stitching vias added next to the "
+                                       "/DCDC_HV+ hot spot; |J| on 3V3 rises +15 %, current crowds between vias and neck"),
+            ("ui_j10_thermal_map.png", "J10: temperature-rise map on 3V3"),
+            ("ui_j10_pdn.png", "J10: PDN |Z(f)| of +3V3 with target and the after curve")]
+    fig = "".join(f"<figure style='display:inline-block;width:48%;margin:0 1% 14px 0;vertical-align:top'>"
+                  f"<a href='screenshots/{f}'><img src='screenshots/{f}' alt='{html.escape(c)}'></a>"
+                  f"<figcaption>{html.escape(c)}</figcaption></figure>"
+                  for f, c in figs if (OUT / "screenshots" / f).exists())
+    return ("<h2 id=j11 style='font-size:20px;margin-top:30px'>Compare two runs (J11) and thermal / PDN (J10)</h2>"
+            "<p class=note><code>pcb-em-sim compare RUN_A RUN_B --out DIR</code> matches findings by physics, nets and "
+            "location (resolved / new / changed / unchanged), results by quantity and entities, and differences the "
+            "field maps per layer on run A's grid; no new solve. Records: "
+            "<a href='analysis/compare_copper/compare.html'>35 vs 70 &micro;m copper</a> &middot; "
+            "<a href='analysis/compare_vias/compare.html'>add-vias geometry change</a> "
+            "(<code>scripts/make_compare_examples.py</code>).</p><a id=j10></a><div>" + fig + "</div>")
+
+
 def _project_cards() -> str:
     """Cards linking the other project pages, with the J5 benchmark summary and H-map thumbnail when present."""
     import json
@@ -259,6 +350,7 @@ def _project_cards() -> str:
     ui = _ui_card(card)
     if ui:
         cards.insert(0, ui)
+    cards[:0] = _new_job_cards(card)
     cards += [
         card.format(w=440, body="<a href='verification/magnetic.html'><b>J5: loop inductance and H maps</b></a>"
                     "<br>tier-1 PEEC (L(f), R(f), |H| maps), tier-2 3D FEM region refinement (L, R, IR drop, "
@@ -280,6 +372,7 @@ def main() -> None:
              f"{html.escape(str(m['cpu']))}, {m['cores']} cores, {m['ram_gb']} GB, {html.escape(m['os'])}</div>",
              _job_status(),
              _project_cards(),
+             _new_job_sections(),
              _ui_section(),
              "<h2 id=j2 style='font-size:20px;margin-top:30px'>Board import cross-check (J2)</h2>",
              "<p class=note>Every format is imported into the same board model (SI units, KiCad frame) and compared "

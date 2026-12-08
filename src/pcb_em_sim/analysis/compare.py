@@ -616,9 +616,10 @@ def compare_runs(run_a: str | Path, run_b: str | Path, out: str | Path, *, html:
     if sa.get("profile") != sb.get("profile"):
         notes.append(f"profiles differ ({sa.get('profile')} vs {sb.get('profile')}): part of every delta is mesh / "
                      f"settings, not the design change")
-    if sa.get("board") != sb.get("board"):
-        notes.append(f"different boards ({sa.get('board')} vs {sb.get('board')}): findings are matched by physics, nets "
-                     f"and location only")
+    if sa.get("board") != sb.get("board") or (sa.get("board_sha256") and sa.get("board_sha256") != sb.get("board_sha256")):
+        notes.append(f"different board files ({sa.get('board')} vs {sb.get('board')}): the copper geometry changed; "
+                     f"findings are matched by id where it agrees, else by physics, nets and location, and the map "
+                     f"cells with copper in only one run are counted (n_only_a / n_only_b)")
     fd = diff_findings(A, B)
     rd, only_a, only_b = diff_results(A, B)
     md, skipped = diff_maps(A, B, out)

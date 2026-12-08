@@ -210,3 +210,56 @@ def test_ui_compare_api(pair):
     runs = c.get("/api/runs").json()["runs"]
     assert {x["run_id"] for x in runs} == {"a", "b"}         # the comparison folder is not listed as a run
     assert not math.isnan(md["l2_rel"])
+
+
+def test_geometry_change_on_a_different_grid(tmp_path):
+    """Board geometry really changed: B's maps live on another grid (other origin, pitch and size) with copper
+    removed and added, a finding moved 3 mm under a new id, one finding is new. End to end through compare_runs."""
+    f = lambda x, y: 2e-3 + 0.5 * x + 0.25 * y  # noqa: E731  linear field: bilinear resampling is exact
+    fa = [_finding("dc:J_max:N1", "J_max:N1", 90e6, "high", 0.010, 0.010, ["N1"], rank=1)]
+    ra = [_result("J_max:N1", "J_max", 90e6, "A/m^2", ["N1"], x=0.010, y=0.010),
+          _result("ir_drop:N1", "ir_drop", 0.020, "V", ["N1"])]
+    a = _run(tmp_path, "a", 1.0, fa, ra, extra_map=False)
+    fb = [_finding("dc:J_max:N1_moved", "J_max:N1m", 70e6, "high", 0.013, 0.010, ["N1"], rank=1),
+          _finding("dc:J_max:N5", "J_max:N5", 60e6, "medium", 0.004, 0.006, ["N5"], rank=2)]
+    rb = [_result("J_max:N1m", "J_max", 70e6, "A/m^2", ["N1"], x=0.013, y=0.010),
+          _result("J_max:N5", "J_max", 60e6, "A/m^2", ["N5"]), _result("ir_drop:N1", "ir_drop", 0.018, "V", ["N1"])]
+    b = _run(tmp_path, "b", 1.0, fb, rb, extra_map=False)
+    # replace B's maps: grid origin (-0.3, 0.2) mm, pitch 0.6 mm, 21 x 21, copper removed at x > 7 mm (it is in A)
+    # and added at x < 0 (not in A)
+    for layer in ("Top", "Bottom"):
+        m = _map(f"dc_V_drop_{layer}", layer, "V_drop", "V", f, x0=-0.3e-3, y0=0.2e-3, d=0.6e-3, n=21,
+                 hole=lambda i, j: -0.3e-3 + 0.6e-3 * i > 7.05e-3)
+        (b / "maps" / f"dc_V_drop_{layer}.json").write_text(json.dumps(m))
+    doc = compare_runs(a, b, tmp_path / "cmp_geo")
+    fd = doc["findings_diff"]
+    assert len(fd["changed"]) == 1 and len(fd["added"]) == 1 and not fd["removed"]
+    ch = fd["changed"][0]
+    assert ch["a"]["id"] == "dc:J_max:N1" and ch["b"]["id"] == "dc:J_max:N1_moved"
+    assert ch["match"]["by"][:2] == ["nets", "location"] and "location" in ch["changes"]
+    assert ch["distance_m"] == pytest.approx(3e-3) and ch["delta_pct"] == pytest.approx(-100 * 20 / 90)
+    assert fd["added"][0]["b"]["id"] == "dc:J_max:N5" and fd["added"][0]["a_result"] is None
+    rd = {r["id_a"]: r for r in doc["result_diffs"]}
+    assert rd["J_max:N1"]["id_b"] == "J_max:N1m" and rd["J_max:N1"]["moved_m"] == pytest.approx(3e-3)
+    assert any("different board files" in n or "copper geometry" in n for n in doc["notes"]) is False  # same sha here
+    for m in doc["map_diffs"]:
+        assert m["resampled"] is True
+        assert m["n_only_a"] > 0                       # A has copper where B's was removed (x > 7 mm)
+        d = json.loads((tmp_path / "cmp_geo" / m["file"]).read_text())
+        assert (d["nx"], d["ny"], d["x0"], d["dx"]) == (11, 11, 0.0, 1e-3)   # on A's grid
+        va = np.array([[np.nan if v is None else v for v in row] for row in d["values"]], float)
+        xs = 1e-3 * np.arange(11)
+        a_vals = (1e-3 + xs)[None, :] * np.ones((11, 1))                       # run A's field (scale 1)
+        b_vals = f(xs[None, :], xs[:, None])
+        ok = np.isfinite(va)
+        exp = np.zeros_like(ok)
+        exp[:, :8] = True
+        exp[0, 0] = False                                                      # A's own no-data cell
+        exp[:, 7] = ok[:, 7]                                                   # edge cell: half-weight rule
+        assert (ok == exp).all()                                               # removed copper -> no difference
+        inner = ok.copy()
+        inner[0, :] = False           # row y = 0 lies within half a B cell outside its grid: clamped to the edge
+        inner[:, 7] = False           # next to the removed copper only one side has data (renormalised weights)
+        assert np.allclose(va[inner], (b_vals - a_vals)[inner], rtol=1e-5, atol=1e-9)
+    html = (tmp_path / "cmp_geo" / "compare.html").read_text()
+    assert "B resampled onto A" in html and "cells with data only in A" in html

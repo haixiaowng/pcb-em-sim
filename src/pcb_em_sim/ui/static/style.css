@@ -292,7 +292,7 @@ label.chk { display: flex; gap: 5px; align-items: center; color: var(--muted); m
 .cmp-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .cmp-panel { display: flex; flex-direction: column; min-width: 0; }
 .cmp-ptitle { font: 12px var(--mono); color: var(--text); padding: 2px 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmp-board { position: relative; height: 410px; background: #0b0d10; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; cursor: grab; }
+.cmp-board { position: relative; height: 360px; background: #0b0d10; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; cursor: grab; }
 .cmp-board.panning { cursor: grabbing; }
 .cmp-board canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .cmp-panel .colorbar { margin-top: 5px; }
@@ -330,3 +330,12 @@ td.barcell { width: 66px; }
 .cmp-view .sev { font-size: 9.5px; padding: 0 3px; }
 .cmp-view td.nowrap { white-space: nowrap; }
 #cmp-results td:first-child { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-meta { color: #b4bdc7; }
+.cmp-sum #cmp-summary { max-height: 330px; overflow: auto; padding-right: 4px; }
+.cmp-indet summary.label { cursor: pointer; }
+.cmp-inputs { max-height: none !important; }
+.cmp-mt { margin-top: 8px; max-height: none; }
+#cmp-maptable td { white-space: nowrap; font-size: 12px; }
+#cmp-maptable td.sel { background: rgba(77,163,255,.16); box-shadow: inset 0 0 0 1px var(--accent); }
+#cmp-maptable th.rowh { position: static; text-align: left; color: var(--text); font-weight: 600; background: var(--panel2); }
+#cmp-maptable .dbar { margin-left: 6px; }

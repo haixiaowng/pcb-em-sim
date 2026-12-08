@@ -1,0 +1,1461 @@
+{
+ "schema": "pcbem.compare/1",
+ "tool_version": "0.2.0",
+ "created": "2026-12-08T14:38:56+0100",
+ "run_a": {
+  "run_id": "mppt_35um",
+  "path": "/private/tmp/j11/ex/mppt_35um",
+  "board": "mppt-2420-hc",
+  "board_sha256": "9cc787c4bf72e3a620f9054a10706196fd90bd5cfd4e7b544694c52b9341b28b",
+  "board_path": "/Users/haixi/mimiteam-projects/pcb-em-sim/examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+  "created": "2026-12-08T14:37:21+01:00",
+  "status": "done",
+  "profile": "smoke",
+  "analyses": [
+   "dc"
+  ],
+  "stackup": null,
+  "overrides": null,
+  "thresholds": "packaged config/thresholds.yaml",
+  "wall_time_s": 18.76,
+  "tool_version": "0.2.0",
+  "n_findings": 3,
+  "n_results": 12
+ },
+ "run_b": {
+  "run_id": "mppt_70um",
+  "path": "/private/tmp/j11/ex/mppt_70um",
+  "board": "mppt-2420-hc",
+  "board_sha256": "9cc787c4bf72e3a620f9054a10706196fd90bd5cfd4e7b544694c52b9341b28b",
+  "board_path": "/Users/haixi/mimiteam-projects/pcb-em-sim/examples/boards/mppt-2420-hc/mppt-2420-hc.kicad_pcb",
+  "created": "2026-12-08T14:37:40+01:00",
+  "status": "done",
+  "profile": "smoke",
+  "analyses": [
+   "dc"
+  ],
+  "stackup": "/tmp/j11/ex/stackup_70um.yaml",
+  "overrides": null,
+  "thresholds": "packaged config/thresholds.yaml",
+  "wall_time_s": 17.88,
+  "tool_version": "0.2.0",
+  "n_findings": 2,
+  "n_results": 10
+ },
+ "same_board": true,
+ "input_diffs": [
+  {
+   "category": "settings",
+   "field": "stackup",
+   "a": null,
+   "b": "/tmp/j11/ex/stackup_70um.yaml"
+  },
+  {
+   "category": "stackup",
+   "field": "Top.thickness_m",
+   "a": 3.5e-05,
+   "b": 7e-05,
+   "unit": "m",
+   "layer": "Top",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "Top.copper_weight_oz",
+   "a": 1.0,
+   "b": 2.0,
+   "unit": "oz",
+   "layer": "Top",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "dielectric #1 (dielectric 1 / d1).thickness_m",
+   "a": 0.0004866666666666667,
+   "b": 0.00048,
+   "unit": "m",
+   "layer": "dielectric #1 (dielectric 1 / d1)",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "GND.thickness_m",
+   "a": 3.5e-05,
+   "b": 7e-05,
+   "unit": "m",
+   "layer": "GND",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "GND.copper_weight_oz",
+   "a": 1.0,
+   "b": 2.0,
+   "unit": "oz",
+   "layer": "GND",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "dielectric #2 (dielectric 2 / d2).thickness_m",
+   "a": 0.0004866666666666667,
+   "b": 0.00048,
+   "unit": "m",
+   "layer": "dielectric #2 (dielectric 2 / d2)",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "3V3.thickness_m",
+   "a": 3.5e-05,
+   "b": 7e-05,
+   "unit": "m",
+   "layer": "3V3",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "3V3.copper_weight_oz",
+   "a": 1.0,
+   "b": 2.0,
+   "unit": "oz",
+   "layer": "3V3",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "dielectric #3 (dielectric 3 / d3).thickness_m",
+   "a": 0.0004866666666666667,
+   "b": 0.00048,
+   "unit": "m",
+   "layer": "dielectric #3 (dielectric 3 / d3)",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "Bottom.thickness_m",
+   "a": 3.5e-05,
+   "b": 7e-05,
+   "unit": "m",
+   "layer": "Bottom",
+   "source_a": "default",
+   "source_b": "user"
+  },
+  {
+   "category": "stackup",
+   "field": "Bottom.copper_weight_oz",
+   "a": 1.0,
+   "b": 2.0,
+   "unit": "oz",
+   "layer": "Bottom",
+   "source_a": "default",
+   "source_b": "user"
+  }
+ ],
+ "notes": [],
+ "summary": {
+  "findings": {
+   "added": 0,
+   "removed": 1,
+   "changed": 2,
+   "unchanged": 0
+  },
+  "n_findings_a": 3,
+  "n_findings_b": 2,
+  "n_result_diffs": 10,
+  "n_map_diffs": 8,
+  "results_only_a": 2,
+  "results_only_b": 0,
+  "headline": [
+   "Findings: 1 resolved, 0 new, 2 changed, 0 unchanged",
+   "IR drop (3): -46.6 % to -43.0 %; largest on /DC/DC/SHUNT_DCDC_P: 19.5 mV -> 10.4 mV",
+   "peak current density (3): -49.9 % to -47.9 %; largest on /DC/DC/SHUNT_DCDC_P: 56.7 A/mm\u00b2 -> 28.4 A/mm\u00b2"
+  ]
+ },
+ "findings_diff": {
+  "added": [],
+  "removed": [
+   {
+    "status": "removed",
+    "physics": "dc",
+    "quantity": "J_max",
+    "nets": [
+     "/DC/DC/SHUNT_DCDC_P"
+    ],
+    "title": "Current density 57 A/mm^2 on /DC/DC/SHUNT_DCDC_P (layer Bottom) at (132.00, 81.50) mm, 20 A",
+    "a": {
+     "id": "dc:J_max:_DC_DC_SHUNT_DCDC_P",
+     "rank": 3,
+     "severity": "medium",
+     "title": "Current density 57 A/mm^2 on /DC/DC/SHUNT_DCDC_P (layer Bottom) at (132.00, 81.50) mm, 20 A",
+     "value": 56700871.84763398,
+     "unit": "A/m^2",
+     "result_id": "J_max:_DC_DC_SHUNT_DCDC_P",
+     "location": {
+      "x_m": 0.132,
+      "y_m": 0.08149999999999999,
+      "layer": "Bottom",
+      "bbox_m": [
+       0.13,
+       0.07949999999999999,
+       0.134,
+       0.08349999999999999
+      ]
+     },
+     "threshold": {
+      "name": "current_density_max_outer",
+      "value": 50000000.0,
+      "unit": "A/m^2"
+     },
+     "nets": [
+      "/DC/DC/SHUNT_DCDC_P"
+     ],
+     "ratio_to_threshold": 1.1340174369526796,
+     "suggestion_action": "fill_copper",
+     "suggestion_text": "Widen the /DC/DC/SHUNT_DCDC_P copper around the 57 A/mm^2 neck at (132.00, 81.50) mm on Bottom: fill the free area within 1.5 mm (0.6 mm^2 of extra copper, the other nets keep 0.20 mm clearance) - e.g. move the zone outline / remove the thermal-relief spokes there. Re-simulated: |J| within 1 mm of the hot spot 57 -> 51 A/mm^2 (11 % lower), IR drop 19.55 -> 19.53 mV."
+    },
+    "b": null,
+    "unit": "A/m^2",
+    "b_result": {
+     "result_id": "J_max:_DC_DC_SHUNT_DCDC_P",
+     "value": 28417015.83238741,
+     "unit": "A/m^2",
+     "location": {
+      "x_m": 0.137,
+      "y_m": 0.096,
+      "layer": "Top",
+      "bbox_m": null
+     },
+     "delta_pct": -49.88257692271588
+    },
+    "delta_pct": -49.88257692271588,
+    "better": true,
+    "note": "run B: J_max:_DC_DC_SHUNT_DCDC_P = 28.4 A/mm\u00b2, no longer above the threshold 50.0 A/mm\u00b2"
+   }
+  ],
+  "changed": [
+   {
+    "status": "changed",
+    "physics": "dc",
+    "quantity": "J_max",
+    "nets": [
+     "/DCDC_HV+"
+    ],
+    "title": "Current density 44 A/mm^2 on /DCDC_HV+ (layer 3V3) at (120.50, 86.00) mm, 20 A",
+    "a": {
+     "id": "dc:J_max:_DCDC_HV+",
+     "rank": 1,
+     "severity": "high",
+     "title": "Current density 85 A/mm^2 on /DCDC_HV+ (layer 3V3) at (120.50, 86.00) mm, 20 A",
+     "value": 85036972.50033565,
+     "unit": "A/m^2",
+     "result_id": "J_max:_DCDC_HV+",
+     "location": {
+      "x_m": 0.12050000000000001,
+      "y_m": 0.086,
+      "layer": "3V3",
+      "bbox_m": [
+       0.11850000000000001,
+       0.08399999999999999,
+       0.12250000000000001,
+       0.088
+      ]
+     },
+     "threshold": {
+      "name": "current_density_max_inner",
+      "value": 25000000.0,
+      "unit": "A/m^2"
+     },
+     "nets": [
+      "/DCDC_HV+"
+     ],
+     "ratio_to_threshold": 3.401478900013426,
+     "suggestion_action": "widen_copper",
+     "suggestion_text": "Widen the /DCDC_HV+ copper at (120.50, 86.00) mm on 3V3 or add a parallel path on another layer: 85 A/mm^2 at 20 A against 25 A/mm^2. Re-simulated alternative: add vias here gives |J| 85 -> 98 A/mm^2 (+15 %, result J_max:_DCDC_HV+:after_add_vias), so it is not recommended; the neck needs more copper cross-section on this layer. A parallel path was re-simulated too (32.1 mm^2 of /DCDC_HV+ copper on Top over the neck, 4 stitching vias 7.2 mm apart): |J| 85 -> 86 A/mm^2, so the crowding is where the current enters 3V3 at the neck itself; widen the neck on 3V3 (more copper cross-section there) or move the connection so the current does not pass it."
+    },
+    "b": {
+     "id": "dc:J_max:_DCDC_HV+",
+     "rank": 1,
+     "severity": "medium",
+     "title": "Current density 44 A/mm^2 on /DCDC_HV+ (layer 3V3) at (120.50, 86.00) mm, 20 A",
+     "value": 44320211.2544228,
+     "unit": "A/m^2",
+     "result_id": "J_max:_DCDC_HV+",
+     "location": {
+      "x_m": 0.12050000000000001,
+      "y_m": 0.086,
+      "layer": "3V3",
+      "bbox_m": [
+       0.11850000000000001,
+       0.08399999999999999,
+       0.12250000000000001,
+       0.088
+      ]
+     },
+     "threshold": {
+      "name": "current_density_max_inner",
+      "value": 25000000.0,
+      "unit": "A/m^2"
+     },
+     "nets": [
+      "/DCDC_HV+"
+     ],
+     "ratio_to_threshold": 1.772808450176912,
+     "suggestion_action": "widen_copper",
+     "suggestion_text": "Widen the /DCDC_HV+ copper at (120.50, 86.00) mm on 3V3 or add a parallel path on another layer: 44 A/mm^2 at 20 A against 25 A/mm^2. Re-simulated alternative: add vias here gives |J| 44 -> 51 A/mm^2 (+14 %, result J_max:_DCDC_HV+:after_add_vias), so it is not recommended; the neck needs more copper cross-section on this layer. A parallel path was re-simulated too (32.1 mm^2 of /DCDC_HV+ copper on Top over the neck, 4 stitching vias 7.2 mm apart): |J| 44 -> 44 A/mm^2, so the crowding is where the current enters 3V3 at the neck itself; widen the neck on 3V3 (more copper cross-section there) or move the connection so the current does not pass it."
+    },
+    "unit": "A/m^2",
+    "delta_pct": -47.88124512047055,
+    "better": true,
+    "distance_m": 0.0,
+    "changes": [
+     "value",
+     "severity"
+    ],
+    "severity_change": "high -> medium",
+    "match": {
+     "by": [
+      "id",
+      "nets",
+      "location",
+      "layer"
+     ],
+     "score": 6.3
+    }
+   },
+   {
+    "status": "changed",
+    "physics": "dc",
+    "quantity": "J_max",
+    "nets": [
+     "GND"
+    ],
+    "title": "Current density 43 A/mm^2 on GND (layer Bottom) at (124.00, 134.50) mm, 20 A",
+    "a": {
+     "id": "dc:J_max:GND",
+     "rank": 2,
+     "severity": "medium",
+     "title": "Current density 84 A/mm^2 on GND (layer Bottom) at (124.00, 134.50) mm, 20 A",
+     "value": 84070638.55973034,
+     "unit": "A/m^2",
+     "result_id": "J_max:GND",
+     "location": {
+      "x_m": 0.124,
+      "y_m": 0.1345,
+      "layer": "Bottom",
+      "bbox_m": [
+       0.122,
+       0.1325,
+       0.126,
+       0.1365
+      ]
+     },
+     "threshold": {
+      "name": "current_density_max_outer",
+      "value": 50000000.0,
+      "unit": "A/m^2"
+     },
+     "nets": [
+      "GND"
+     ],
+     "ratio_to_threshold": 1.6814127711946067,
+     "suggestion_action": "widen_copper",
+     "suggestion_text": "Widen the GND copper at (124.00, 134.50) mm on Bottom or add a parallel path on another layer: 84 A/mm^2 at 20 A against 50 A/mm^2."
+    },
+    "b": {
+     "id": "dc:J_max:GND",
+     "rank": 2,
+     "severity": "low",
+     "title": "Current density 43 A/mm^2 on GND (layer Bottom) at (124.00, 134.50) mm, 20 A",
+     "value": 43318578.33035247,
+     "unit": "A/m^2",
+     "result_id": "J_max:GND",
+     "location": {
+      "x_m": 0.124,
+      "y_m": 0.1345,
+      "layer": "Bottom",
+      "bbox_m": [
+       0.122,
+       0.1325,
+       0.126,
+       0.1365
+      ]
+     },
+     "threshold": {
+      "name": "current_density_max_outer",
+      "value": 50000000.0,
+      "unit": "A/m^2"
+     },
+     "nets": [
+      "GND"
+     ],
+     "ratio_to_threshold": 0.8663715666070494,
+     "suggestion_action": "widen_copper",
+     "suggestion_text": "Within 87 % of the threshold current_density_max_outer (no change required; watch it if the design changes). Widen the GND copper at (124.00, 134.50) mm on Bottom or add a parallel path on another layer: 43 A/mm^2 at 20 A against 50 A/mm^2."
+    },
+    "unit": "A/m^2",
+    "delta_pct": -48.473594262549135,
+    "better": true,
+    "distance_m": 0.0,
+    "changes": [
+     "value",
+     "severity"
+    ],
+    "severity_change": "medium -> low",
+    "match": {
+     "by": [
+      "id",
+      "nets",
+      "location",
+      "layer"
+     ],
+     "score": 6.3
+    }
+   }
+  ],
+  "unchanged": []
+ },
+ "result_diffs": [
+  {
+   "quantity": "ir_drop",
+   "label": "IR drop",
+   "id_a": "ir_drop:_DC_DC_SHUNT_DCDC_P",
+   "id_b": "ir_drop:_DC_DC_SHUNT_DCDC_P",
+   "a": 0.01954778236697699,
+   "b": 0.010437414240226362,
+   "unit": "V",
+   "delta": -0.009110368126750628,
+   "delta_pct": -46.60563513404575,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DC/DC/SHUNT_DCDC_P"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.137,
+    "y_m": 0.09830000000000001,
+    "layer": "Top",
+    "bbox_m": [
+     0.11896472381958992,
+     0.061863703305156274,
+     0.137,
+     0.09830000000000001
+    ]
+   },
+   "location_b": {
+    "x_m": 0.137,
+    "y_m": 0.09830000000000001,
+    "layer": "Top",
+    "bbox_m": [
+     0.11896472381958992,
+     0.061863703305156274,
+     0.137,
+     0.09830000000000001
+    ]
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 27484,
+    "mesh": "4 layer meshes, 56941 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 27484,
+    "mesh": "4 layer meshes, 56941 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "ir_drop",
+   "label": "IR drop",
+   "id_a": "ir_drop:GND",
+   "id_b": "ir_drop:GND",
+   "a": 0.023476875574791976,
+   "b": 0.012928231676150126,
+   "unit": "V",
+   "delta": -0.01054864389864185,
+   "delta_pct": -44.93206033757036,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "GND"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.12413,
+    "y_m": 0.079675,
+    "layer": "Bottom",
+    "bbox_m": [
+     0.12413,
+     0.079675,
+     0.15475,
+     0.132
+    ]
+   },
+   "location_b": {
+    "x_m": 0.12413,
+    "y_m": 0.079675,
+    "layer": "Bottom",
+    "bbox_m": [
+     0.12413,
+     0.079675,
+     0.15475,
+     0.132
+    ]
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 116337,
+    "mesh": "4 layer meshes, 227460 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 116337,
+    "mesh": "4 layer meshes, 227460 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "ir_drop",
+   "label": "IR drop",
+   "id_a": "ir_drop:_DCDC_HV+",
+   "id_b": "ir_drop:_DCDC_HV+",
+   "a": 0.024604251224632515,
+   "b": 0.014028544188772278,
+   "unit": "V",
+   "delta": -0.010575707035860237,
+   "delta_pct": -42.983250899634704,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.12413,
+    "y_m": 0.084755,
+    "layer": "Bottom",
+    "bbox_m": [
+     0.12413,
+     0.084755,
+     0.12625,
+     0.132
+    ]
+   },
+   "location_b": {
+    "x_m": 0.12413,
+    "y_m": 0.084755,
+    "layer": "Bottom",
+    "bbox_m": [
+     0.12413,
+     0.084755,
+     0.12625,
+     0.132
+    ]
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 23788,
+    "mesh": "4 layer meshes, 47784 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 23788,
+    "mesh": "4 layer meshes, 47784 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "J_max",
+   "label": "peak current density",
+   "id_a": "J_max:_DC_DC_SHUNT_DCDC_P",
+   "id_b": "J_max:_DC_DC_SHUNT_DCDC_P",
+   "a": 56700871.84763398,
+   "b": 28417015.83238741,
+   "unit": "A/m^2",
+   "delta": -28283856.01524657,
+   "delta_pct": -49.88257692271588,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DC/DC/SHUNT_DCDC_P"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.132,
+    "y_m": 0.08149999999999999,
+    "layer": "Bottom",
+    "bbox_m": null
+   },
+   "location_b": {
+    "x_m": 0.137,
+    "y_m": 0.096,
+    "layer": "Top",
+    "bbox_m": null
+   },
+   "moved_m": 0.01533786165017798,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); max |J| on the map grid (0.5 mm) outside 0.5 mm of terminals and barrels",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 27484,
+    "mesh": "4 layer meshes, 56941 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); max |J| on the map grid (0.5 mm) outside 0.5 mm of terminals and barrels",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 27484,
+    "mesh": "4 layer meshes, 56941 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "J_max",
+   "label": "peak current density",
+   "id_a": "J_max:GND",
+   "id_b": "J_max:GND",
+   "a": 84070638.55973034,
+   "b": 43318578.33035247,
+   "unit": "A/m^2",
+   "delta": -40752060.229377866,
+   "delta_pct": -48.473594262549135,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "GND"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.124,
+    "y_m": 0.1345,
+    "layer": "Bottom",
+    "bbox_m": null
+   },
+   "location_b": {
+    "x_m": 0.124,
+    "y_m": 0.1345,
+    "layer": "Bottom",
+    "bbox_m": null
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); max |J| on the map grid (0.5 mm) outside 0.5 mm of terminals and barrels",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 116337,
+    "mesh": "4 layer meshes, 227460 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); max |J| on the map grid (0.5 mm) outside 0.5 mm of terminals and barrels",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 116337,
+    "mesh": "4 layer meshes, 227460 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "J_max",
+   "label": "peak current density",
+   "id_a": "J_max:_DCDC_HV+",
+   "id_b": "J_max:_DCDC_HV+",
+   "a": 85036972.50033565,
+   "b": 44320211.2544228,
+   "unit": "A/m^2",
+   "delta": -40716761.24591285,
+   "delta_pct": -47.88124512047055,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+"
+   ],
+   "scenario": null,
+   "location": {
+    "x_m": 0.12050000000000001,
+    "y_m": 0.086,
+    "layer": "3V3",
+    "bbox_m": null
+   },
+   "location_b": {
+    "x_m": 0.12050000000000001,
+    "y_m": 0.086,
+    "layer": "3V3",
+    "bbox_m": null
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); max |J| on the map grid (0.5 mm) outside 0.5 mm of terminals and barrels",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 23788,
+    "mesh": "4 layer meshes, 47784 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); max |J| on the map grid (0.5 mm) outside 0.5 mm of terminals and barrels",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 23788,
+    "mesh": "4 layer meshes, 47784 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "ir_drop",
+   "label": "IR drop",
+   "id_a": "ir_drop:_DCDC_HV+:after_parallel_path",
+   "id_b": "ir_drop:_DCDC_HV+:after_parallel_path",
+   "a": 0.02431677374350197,
+   "b": 0.013845844066868724,
+   "unit": "V",
+   "delta": -0.010470929676633248,
+   "delta_pct": -43.06052187301916,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+"
+   ],
+   "scenario": "after",
+   "location": {
+    "x_m": 0.12413,
+    "y_m": 0.084755,
+    "layer": "Bottom",
+    "bbox_m": null
+   },
+   "location_b": {
+    "x_m": 0.12413,
+    "y_m": 0.084755,
+    "layer": "Bottom",
+    "bbox_m": null
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 24980,
+    "mesh": "4 layer meshes, 50235 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 24980,
+    "mesh": "4 layer meshes, 50235 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "ir_drop",
+   "label": "IR drop",
+   "id_a": "ir_drop:_DCDC_HV+:after_add_vias",
+   "id_b": "ir_drop:_DCDC_HV+:after_add_vias",
+   "a": 0.024397122848078098,
+   "b": 0.01390911937602357,
+   "unit": "V",
+   "delta": -0.010488003472054528,
+   "delta_pct": -42.98868984414172,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+"
+   ],
+   "scenario": "after",
+   "location": {
+    "x_m": 0.12413,
+    "y_m": 0.084755,
+    "layer": "Bottom",
+    "bbox_m": null
+   },
+   "location_b": {
+    "x_m": 0.12413,
+    "y_m": 0.084755,
+    "layer": "Bottom",
+    "bbox_m": null
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 24776,
+    "mesh": "4 layer meshes, 49849 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors)",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 24776,
+    "mesh": "4 layer meshes, 49849 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "J_max",
+   "label": "peak current density",
+   "id_a": "J_max:_DCDC_HV+:after_parallel_path",
+   "id_b": "J_max:_DCDC_HV+:after_parallel_path",
+   "a": 86143109.56168899,
+   "b": 44402245.799170405,
+   "unit": "A/m^2",
+   "delta": -41740863.762518585,
+   "delta_pct": -48.455255417297224,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+"
+   ],
+   "scenario": "after",
+   "location": {
+    "x_m": 0.12050000000000001,
+    "y_m": 0.086,
+    "layer": "3V3",
+    "bbox_m": null
+   },
+   "location_b": {
+    "x_m": 0.12050000000000001,
+    "y_m": 0.086,
+    "layer": "3V3",
+    "bbox_m": null
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); re-simulated with a parallel copper path on Top; max |J| within 1 mm of the original hot spot",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 24980,
+    "mesh": "4 layer meshes, 50235 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); re-simulated with a parallel copper path on Top; max |J| within 1 mm of the original hot spot",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 24980,
+    "mesh": "4 layer meshes, 50235 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  },
+  {
+   "quantity": "J_max",
+   "label": "peak current density",
+   "id_a": "J_max:_DCDC_HV+:after_add_vias",
+   "id_b": "J_max:_DCDC_HV+:after_add_vias",
+   "a": 97808926.51375516,
+   "b": 50546531.85771159,
+   "unit": "A/m^2",
+   "delta": -47262394.65604357,
+   "delta_pct": -48.32114648492428,
+   "better": true,
+   "lower_is_better": true,
+   "nets": [
+    "/DCDC_HV+"
+   ],
+   "scenario": "after",
+   "location": {
+    "x_m": 0.12050000000000001,
+    "y_m": 0.086,
+    "layer": "3V3",
+    "bbox_m": null
+   },
+   "location_b": {
+    "x_m": 0.12050000000000001,
+    "y_m": 0.086,
+    "layer": "3V3",
+    "bbox_m": null
+   },
+   "moved_m": 0.0,
+   "tier_a": 1,
+   "tier_b": 1,
+   "provenance_a": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); re-simulated with the suggested change; max |J| within 1 mm of the original hot spot",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 24776,
+    "mesh": "4 layer meshes, 49849 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "provenance_b": {
+    "tier": 1,
+    "method": "2.5D multilayer DC sheet FEM (in-plane conduction t/rho per layer, via barrels as resistors); re-simulated with the suggested change; max |J| within 1 mm of the original hot spot",
+    "solver": "pcb-em-sim sheet_dc (scikit-fem P1 + gmsh + SciPy SuperLU)",
+    "dofs": 24776,
+    "mesh": "4 layer meshes, 49849 triangles, h = 0.6 mm (near terminals 0.15 mm)"
+   },
+   "matched_by": "id"
+  }
+ ],
+ "results_only_a": [
+  {
+   "id": "J_max:_DC_DC_SHUNT_DCDC_P:after_fill_copper",
+   "quantity": "J_max",
+   "value": 50570518.30973007,
+   "unit": "A/m^2",
+   "nets": [
+    "/DC/DC/SHUNT_DCDC_P"
+   ],
+   "scenario": "after",
+   "location": {
+    "x_m": 0.132,
+    "y_m": 0.08149999999999999,
+    "layer": "Bottom",
+    "bbox_m": null
+   }
+  },
+  {
+   "id": "ir_drop:_DC_DC_SHUNT_DCDC_P:after_fill_copper",
+   "quantity": "ir_drop",
+   "value": 0.01952734041389431,
+   "unit": "V",
+   "nets": [
+    "/DC/DC/SHUNT_DCDC_P"
+   ],
+   "scenario": "after",
+   "location": {
+    "x_m": 0.137,
+    "y_m": 0.09830000000000001,
+    "layer": "Top",
+    "bbox_m": null
+   }
+  }
+ ],
+ "results_only_b": [],
+ "map_diffs": [
+  {
+   "id": "diff_dc_V_drop_Top",
+   "map_id_a": "dc_V_drop_Top",
+   "map_id_b": "dc_V_drop_Top",
+   "layer": "Top",
+   "quantity": "V_drop",
+   "label": "IR drop",
+   "unit": "V",
+   "file": "maps/diff_dc_V_drop_Top.json",
+   "min": -0.010577900000000001,
+   "max": -2.53932e-05,
+   "range_abs": 0.010214042,
+   "rel_file": "maps/rel_dc_V_drop_Top.json",
+   "rel_unit": "%",
+   "rel_min": -50.198842065299935,
+   "rel_max": -36.502252482850416,
+   "rel_range_abs": 49.99082259265473,
+   "rel_floor": 0.00021949600000000001,
+   "height_m": null,
+   "loop": null,
+   "description": "IR drop below each net's source pad",
+   "resampled": false,
+   "a_min": 6.692278716928374e-05,
+   "a_max": 0.02194955188820434,
+   "b_min": 4.158836931002658e-05,
+   "b_max": 0.011738118443874741,
+   "a_peak": 0.0219496,
+   "b_peak": 0.0117381,
+   "peak_delta_pct": -46.52248788132813,
+   "mean_delta": -0.0043928117907270645,
+   "l2_rel": 0.47605504143721816,
+   "n_cells": 6093,
+   "n_only_a": 0,
+   "n_only_b": 0,
+   "max_increase": null,
+   "max_decrease": {
+    "value": -0.010577900000000001,
+    "x_m": 0.124,
+    "y_m": 0.08399999999999999
+   },
+   "provenance": {
+    "method": "difference of two runs' field maps: B resampled onto A's grid (same grid, no resampling), then B - A",
+    "solver": "pcb-em-sim 0.2.0 compare (no new solve)",
+    "source_provenance_a": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "source_provenance_b": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "entities": [
+     {
+      "run_id": "mppt_35um",
+      "map_id": "dc_V_drop_Top",
+      "file": "maps/dc_V_drop_Top.json"
+     },
+     {
+      "run_id": "mppt_70um",
+      "map_id": "dc_V_drop_Top",
+      "file": "maps/dc_V_drop_Top.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "diff_dc_V_drop_GND",
+   "map_id_a": "dc_V_drop_GND",
+   "map_id_b": "dc_V_drop_GND",
+   "layer": "GND",
+   "quantity": "V_drop",
+   "label": "IR drop",
+   "unit": "V",
+   "file": "maps/diff_dc_V_drop_GND.json",
+   "min": -0.0106473,
+   "max": -2.512599999999999e-05,
+   "range_abs": 0.0095181,
+   "rel_file": "maps/rel_dc_V_drop_GND.json",
+   "rel_unit": "%",
+   "rel_min": -48.844634673346086,
+   "rel_max": -6.145735538383755,
+   "rel_range_abs": 46.19167030633127,
+   "rel_floor": 0.000221022,
+   "height_m": null,
+   "loop": null,
+   "description": "IR drop below each net's source pad",
+   "resampled": false,
+   "a_min": 0.00033820367473845296,
+   "a_max": 0.02210221969509546,
+   "b_min": 0.0003130062746315149,
+   "b_max": 0.011817218582831886,
+   "a_peak": 0.0221022,
+   "b_peak": 0.0118172,
+   "peak_delta_pct": -46.5338292115717,
+   "mean_delta": -0.0032661942478525176,
+   "l2_rel": 0.4367387658204719,
+   "n_cells": 30268,
+   "n_only_a": 0,
+   "n_only_b": 0,
+   "max_increase": null,
+   "max_decrease": {
+    "value": -0.0106473,
+    "x_m": 0.124,
+    "y_m": 0.08399999999999999
+   },
+   "provenance": {
+    "method": "difference of two runs' field maps: B resampled onto A's grid (same grid, no resampling), then B - A",
+    "solver": "pcb-em-sim 0.2.0 compare (no new solve)",
+    "source_provenance_a": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "source_provenance_b": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "entities": [
+     {
+      "run_id": "mppt_35um",
+      "map_id": "dc_V_drop_GND",
+      "file": "maps/dc_V_drop_GND.json"
+     },
+     {
+      "run_id": "mppt_70um",
+      "map_id": "dc_V_drop_GND",
+      "file": "maps/dc_V_drop_GND.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "diff_dc_V_drop_3V3",
+   "map_id_a": "dc_V_drop_3V3",
+   "map_id_b": "dc_V_drop_3V3",
+   "layer": "3V3",
+   "quantity": "V_drop",
+   "label": "IR drop",
+   "unit": "V",
+   "file": "maps/diff_dc_V_drop_3V3.json",
+   "min": -0.0105868,
+   "max": -3.0509999999999977e-05,
+   "range_abs": 0.010183002500000001,
+   "rel_file": "maps/rel_dc_V_drop_3V3.json",
+   "rel_unit": "%",
+   "rel_min": -48.472075584071035,
+   "rel_max": -4.54094274559397,
+   "rel_range_abs": 48.39610785004675,
+   "rel_floor": 0.00022804700000000002,
+   "height_m": null,
+   "loop": null,
+   "description": "IR drop below each net's source pad",
+   "resampled": false,
+   "a_min": 0.0005471741378395252,
+   "a_max": 0.0228046670675331,
+   "b_min": 0.000516589541368175,
+   "b_max": 0.012378967388018913,
+   "a_peak": 0.0228047,
+   "b_peak": 0.012379,
+   "peak_delta_pct": -45.71733019947643,
+   "mean_delta": -0.004757767375900972,
+   "l2_rel": 0.4716129310731112,
+   "n_cells": 6382,
+   "n_only_a": 0,
+   "n_only_b": 0,
+   "max_increase": null,
+   "max_decrease": {
+    "value": -0.0105868,
+    "x_m": 0.1245,
+    "y_m": 0.08399999999999999
+   },
+   "provenance": {
+    "method": "difference of two runs' field maps: B resampled onto A's grid (same grid, no resampling), then B - A",
+    "solver": "pcb-em-sim 0.2.0 compare (no new solve)",
+    "source_provenance_a": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "source_provenance_b": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "entities": [
+     {
+      "run_id": "mppt_35um",
+      "map_id": "dc_V_drop_3V3",
+      "file": "maps/dc_V_drop_3V3.json"
+     },
+     {
+      "run_id": "mppt_70um",
+      "map_id": "dc_V_drop_3V3",
+      "file": "maps/dc_V_drop_3V3.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "diff_dc_V_drop_Bottom",
+   "map_id_a": "dc_V_drop_Bottom",
+   "map_id_b": "dc_V_drop_Bottom",
+   "layer": "Bottom",
+   "quantity": "V_drop",
+   "label": "IR drop",
+   "unit": "V",
+   "file": "maps/diff_dc_V_drop_Bottom.json",
+   "min": -0.0105758,
+   "max": -1.4280999999999994e-05,
+   "range_abs": 0.009650362000000001,
+   "rel_file": "maps/rel_dc_V_drop_Bottom.json",
+   "rel_unit": "%",
+   "rel_min": -48.94966075727731,
+   "rel_max": -2.2923689364024518,
+   "rel_range_abs": 48.691214845567195,
+   "rel_floor": 0.000246043,
+   "height_m": null,
+   "loop": null,
+   "description": "IR drop below each net's source pad",
+   "resampled": false,
+   "a_min": 0.0006229575859870984,
+   "a_max": 0.024604251224632532,
+   "b_min": 0.0006087660691727604,
+   "b_max": 0.014028544188772288,
+   "a_peak": 0.0246043,
+   "b_peak": 0.0140285,
+   "peak_delta_pct": -42.98354352694448,
+   "mean_delta": -0.0033461158972268087,
+   "l2_rel": 0.4363094248654791,
+   "n_cells": 29677,
+   "n_only_a": 0,
+   "n_only_b": 0,
+   "max_increase": null,
+   "max_decrease": {
+    "value": -0.0105758,
+    "x_m": 0.124,
+    "y_m": 0.08399999999999999
+   },
+   "provenance": {
+    "method": "difference of two runs' field maps: B resampled onto A's grid (same grid, no resampling), then B - A",
+    "solver": "pcb-em-sim 0.2.0 compare (no new solve)",
+    "source_provenance_a": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "source_provenance_b": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "entities": [
+     {
+      "run_id": "mppt_35um",
+      "map_id": "dc_V_drop_Bottom",
+      "file": "maps/dc_V_drop_Bottom.json"
+     },
+     {
+      "run_id": "mppt_70um",
+      "map_id": "dc_V_drop_Bottom",
+      "file": "maps/dc_V_drop_Bottom.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "diff_dc_J_Top",
+   "map_id_a": "dc_J_Top",
+   "map_id_b": "dc_J_Top",
+   "layer": "Top",
+   "quantity": "J",
+   "label": "|J|",
+   "unit": "A/m^2",
+   "file": "maps/diff_dc_J_Top.json",
+   "min": -45352100.0,
+   "max": 341405.0,
+   "range_abs": 29451496.0,
+   "rel_file": "maps/rel_dc_J_Top.json",
+   "rel_unit": "%",
+   "rel_min": -78.74396135265701,
+   "rel_max": -27.434399624964897,
+   "rel_range_abs": 69.81974953785713,
+   "rel_floor": 848797.0,
+   "height_m": null,
+   "loop": null,
+   "description": "|J| of the DC solutions (max over the solved nets)",
+   "resampled": false,
+   "a_min": 7.042441203487074e-09,
+   "a_max": 84879702.41400425,
+   "b_min": 1.1844924642622692e-08,
+   "b_max": 47169408.046146244,
+   "a_peak": 84879700.0,
+   "b_peak": 47169400.0,
+   "peak_delta_pct": -44.42793742202199,
+   "mean_delta": -6518231.190097653,
+   "l2_rel": 0.4963057797933113,
+   "n_cells": 6093,
+   "n_only_a": 0,
+   "n_only_b": 0,
+   "max_increase": {
+    "value": 341405.0,
+    "x_m": 0.1235,
+    "y_m": 0.07899999999999999
+   },
+   "max_decrease": {
+    "value": -45352100.0,
+    "x_m": 0.123,
+    "y_m": 0.0885
+   },
+   "provenance": {
+    "method": "difference of two runs' field maps: B resampled onto A's grid (same grid, no resampling), then B - A",
+    "solver": "pcb-em-sim 0.2.0 compare (no new solve)",
+    "source_provenance_a": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "source_provenance_b": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "entities": [
+     {
+      "run_id": "mppt_35um",
+      "map_id": "dc_J_Top",
+      "file": "maps/dc_J_Top.json"
+     },
+     {
+      "run_id": "mppt_70um",
+      "map_id": "dc_J_Top",
+      "file": "maps/dc_J_Top.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "diff_dc_J_GND",
+   "map_id_a": "dc_J_GND",
+   "map_id_b": "dc_J_GND",
+   "layer": "GND",
+   "quantity": "J",
+   "label": "|J|",
+   "unit": "A/m^2",
+   "file": "maps/diff_dc_J_GND.json",
+   "min": -45247500.0,
+   "max": 278202.0,
+   "range_abs": 15540964.000000019,
+   "rel_file": "maps/rel_dc_J_GND.json",
+   "rel_unit": "%",
+   "rel_min": -91.51140381282495,
+   "rel_max": 33.61925201931582,
+   "rel_range_abs": 67.65986537047135,
+   "rel_floor": 782143.0,
+   "height_m": null,
+   "loop": null,
+   "description": "|J| of the DC solutions (max over the solved nets)",
+   "resampled": false,
+   "a_min": 8.456993051978094e-09,
+   "a_max": 78214324.87614761,
+   "b_min": 3.851788424819255e-08,
+   "b_max": 32966779.124144267,
+   "a_peak": 78214300.0,
+   "b_peak": 32966800.0,
+   "peak_delta_pct": -57.85067436517363,
+   "mean_delta": -2081360.8760347564,
+   "l2_rel": 0.497557102000882,
+   "n_cells": 30268,
+   "n_only_a": 0,
+   "n_only_b": 0,
+   "max_increase": {
+    "value": 278202.0,
+    "x_m": 0.1315,
+    "y_m": 0.0925
+   },
+   "max_decrease": {
+    "value": -45247500.0,
+    "x_m": 0.1405,
+    "y_m": 0.08149999999999999
+   },
+   "provenance": {
+    "method": "difference of two runs' field maps: B resampled onto A's grid (same grid, no resampling), then B - A",
+    "solver": "pcb-em-sim 0.2.0 compare (no new solve)",
+    "source_provenance_a": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "source_provenance_b": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "entities": [
+     {
+      "run_id": "mppt_35um",
+      "map_id": "dc_J_GND",
+      "file": "maps/dc_J_GND.json"
+     },
+     {
+      "run_id": "mppt_70um",
+      "map_id": "dc_J_GND",
+      "file": "maps/dc_J_GND.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "diff_dc_J_3V3",
+   "map_id_a": "dc_J_3V3",
+   "map_id_b": "dc_J_3V3",
+   "layer": "3V3",
+   "quantity": "J",
+   "label": "|J|",
+   "unit": "A/m^2",
+   "file": "maps/diff_dc_J_3V3.json",
+   "min": -58027500.0,
+   "max": 562415.0,
+   "range_abs": 28675409.0,
+   "rel_file": "maps/rel_dc_J_3V3.json",
+   "rel_unit": "%",
+   "rel_min": -73.36517394692213,
+   "rel_max": -2.0091357308584685,
+   "rel_range_abs": 55.42964220557876,
+   "rel_floor": 1218370.0,
+   "height_m": null,
+   "loop": null,
+   "description": "|J| of the DC solutions (max over the solved nets)",
+   "resampled": false,
+   "a_min": 4.6241940008848145e-08,
+   "a_max": 121837135.82920296,
+   "b_min": 5.6962171872323256e-08,
+   "b_max": 63809490.37260759,
+   "a_peak": 121837000.0,
+   "b_peak": 63809500.0,
+   "peak_delta_pct": -47.62715759580423,
+   "mean_delta": -8470828.971287997,
+   "l2_rel": 0.49408794140302237,
+   "n_cells": 6382,
+   "n_only_a": 0,
+   "n_only_b": 0,
+   "max_increase": {
+    "value": 562415.0,
+    "x_m": 0.11750000000000001,
+    "y_m": 0.0605
+   },
+   "max_decrease": {
+    "value": -58027500.0,
+    "x_m": 0.1235,
+    "y_m": 0.08499999999999999
+   },
+   "provenance": {
+    "method": "difference of two runs' field maps: B resampled onto A's grid (same grid, no resampling), then B - A",
+    "solver": "pcb-em-sim 0.2.0 compare (no new solve)",
+    "source_provenance_a": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "source_provenance_b": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "entities": [
+     {
+      "run_id": "mppt_35um",
+      "map_id": "dc_J_3V3",
+      "file": "maps/dc_J_3V3.json"
+     },
+     {
+      "run_id": "mppt_70um",
+      "map_id": "dc_J_3V3",
+      "file": "maps/dc_J_3V3.json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "diff_dc_J_Bottom",
+   "map_id_a": "dc_J_Bottom",
+   "map_id_b": "dc_J_Bottom",
+   "layer": "Bottom",
+   "quantity": "J",
+   "label": "|J|",
+   "unit": "A/m^2",
+   "file": "maps/diff_dc_J_Bottom.json",
+   "min": -46533900.0,
+   "max": 309386.0,
+   "range_abs": 18730249.999999996,
+   "rel_file": "maps/rel_dc_J_Bottom.json",
+   "rel_unit": "%",
+   "rel_min": -86.4640865292971,
+   "rel_max": -18.11406364877639,
+   "rel_range_abs": 63.809312412010584,
+   "rel_floor": 1002630.0,
+   "height_m": null,
+   "loop": null,
+   "description": "|J| of the DC solutions (max over the solved nets)",
+   "resampled": false,
+   "a_min": 7.038714752510651e-07,
+   "a_max": 100263247.19748248,
+   "b_min": 5.505660678602402e-07,
+   "b_max": 55309116.74931323,
+   "a_peak": 100263000.0,
+   "b_peak": 55309100.0,
+   "peak_delta_pct": -44.83598136899953,
+   "mean_delta": -2305792.816997372,
+   "l2_rel": 0.50087752225491,
+   "n_cells": 29677,
+   "n_only_a": 0,
+   "n_only_b": 0,
+   "max_increase": {
+    "value": 309386.0,
+    "x_m": 0.126,
+    "y_m": 0.1335
+   },
+   "max_decrease": {
+    "value": -46533900.0,
+    "x_m": 0.14150000000000001,
+    "y_m": 0.08149999999999999
+   },
+   "provenance": {
+    "method": "difference of two runs' field maps: B resampled onto A's grid (same grid, no resampling), then B - A",
+    "solver": "pcb-em-sim 0.2.0 compare (no new solve)",
+    "source_provenance_a": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "source_provenance_b": "2.5D multilayer DC sheet FEM, sampled on a 0.5 mm grid",
+    "entities": [
+     {
+      "run_id": "mppt_35um",
+      "map_id": "dc_J_Bottom",
+      "file": "maps/dc_J_Bottom.json"
+     },
+     {
+      "run_id": "mppt_70um",
+      "map_id": "dc_J_Bottom",
+      "file": "maps/dc_J_Bottom.json"
+     }
+    ]
+   }
+  }
+ ],
+ "maps_not_compared": [],
+ "method": {
+  "findings": "matched within physics + result quantity: identical id, else net overlap (Jaccard) and location within 15 mm; changed = |delta| >= 1 %, a severity change or a move > 0.5 mm",
+  "results": "matched by result id, else by quantity + nets + scenario + loop (nearest location); delta_pct = 100 (b - a) / |a|",
+  "maps": "B resampled onto A's grid (normalised bilinear), signed difference B - A; relative difference 100 (B - A) / |A| where |A| >= 1% of max |A|; l2_rel = ||B - A||_2 / ||A||_2 over the cells both maps cover; colour range = 99.5th percentile of |difference|",
+  "physics": "none: every number is a value from one of the two results.json files or arithmetic on two"
+ }
+}
