@@ -18,7 +18,7 @@
 ###   The install commands were then changed to call micromamba / python / pcb-em-sim through PATH.
 ### Run 3: the log above (the committed README block, verbatim).
 ###
-### Disk: each fresh root is about 3 GB. The builder's tools do not allow recursive deletes, so the roots
-### ~/opt/fresh, ~/opt/fresh2 and ~/opt/fresh3 are still on disk (this machine had 13 GB free before run 1).
-### Remove them with:   rm -rf ~/opt/fresh ~/opt/fresh2 ~/opt/fresh3
+### Disk: each fresh root is about 3 GB (13 GB free before run 1, 1.9 GB after run 3). The builder's tools do
+### not allow recursive deletes, so Haixiao removed ~/opt/fresh, ~/opt/fresh2 and ~/opt/fresh3 afterwards
+### (question #390); 12 GB free again.
 ### ~/opt/envs/pcbem (the working environment) was never touched by these runs.
